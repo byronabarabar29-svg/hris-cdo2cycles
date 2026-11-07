@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "scratch": "vite --open /scratch/scratch.html",
     "build": "vite build",
     "preview": "vite preview"
   },

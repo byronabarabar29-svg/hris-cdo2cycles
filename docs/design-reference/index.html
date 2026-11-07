@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CDO 2 Cycles Design Reference</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;800&display=swap" />
+  <!-- Single source of truth: the real app stylesheet. Tokens and component rules are NOT copied here. -->
+  <link rel="stylesheet" href="../../client/src/index.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="ref-hero ref-wrap">
+    <h1>CDO 2 Cycles design reference</h1>
+    <p>
+      Live specimens rendered with the real <code>client/src/index.css</code>. Every value is read from the browser
+      when the page loads, so it cannot drift from the app. Rules and copy guidance live in
+      <a href="../../DESIGN.md">DESIGN.md</a>.
+    </p>
+    <div class="ref-summary" id="ref-summary" aria-label="Summary"></div>
+    <noscript><p class="ref-noscript">This page fills in colors, measurements and gaps with JavaScript. Without it, read <code>docs/design-reference/tokens.json</code> or the PNGs in <code>docs/design-reference/screenshots/</code>.</p></noscript>
+  </header>
+
+  <nav class="ref-nav" aria-label="Sections">
+    <div class="ref-wrap">
+      <ul>
+        <li><a href="#colors">Colors</a></li>
+        <li><a href="#typography">Typography</a></li>
+        <li><a href="#spacing">Spacing</a></li>
+        <li><a href="#radius">Radius</a></li>
+        <li><a href="#buttons">Buttons</a></li>
+        <li><a href="#forms">Form fields</a></li>
+        <li><a href="#cards">Cards</a></li>
+        <li><a href="#header">Header</a></li>
+        <li><a href="#responsive">Responsive</a></li>
+        <li><a href="#gaps">Known gaps</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main id="main" class="ref-wrap">
+
+    <!-- COLORS -->
+    <section id="colors" class="ref-section" data-shot>
+      <h2>Colors</h2>
+      <p class="ref-lead">Tokens from <code>:root</code>, grouped by role. WCAG AA needs 4.5:1 for normal text and 3:1 for large text and UI borders.</p>
+      <div class="swatch-group">
+        <h3 class="sub">Brand</h3>
+        <div class="swatches" data-tokens="--brand|Header, headings, buttons;--brand-deep|Dark shade;--brand-soft|Soft shade, not for text;--accent|Brand red, not for white text (3.61:1);--accent-strong|Accent button and header CTA fill;--accent-strong-hover|Accent button hover"></div>
+      </div>
+      <div class="swatch-group">
+        <h3 class="sub">Text, surfaces and lines</h3>
+        <div class="swatches" data-tokens="--ink|Body text;--muted|Secondary text;--page-bg|Page background;--surface|Cards, inputs;--surface-muted|Subtle fills;--border|Dividers, card borders;--field-border|Input borders"></div>
+      </div>
+      <div class="swatch-group">
+        <h3 class="sub">Status</h3>
+        <div class="swatches" data-tokens="--success|Success text;--success-bg|Success tint;--warning|Warning text;--warning-bg|Warning tint;--info|Info text;--info-bg|Info tint;--danger|Error text, error border;--danger-bg|Error tint"></div>
+      </div>
+      <h3 class="sub">Pairs used in the app</h3>
+      <div class="pairs" id="pair-list"></div>
+    </section>
+
+    <!-- TYPOGRAPHY -->
+    <section id="typography" class="ref-section" data-shot>
+      <h2>Typography</h2>
+      <p class="ref-lead">Family: <code id="font-family"></code>. Sizes are measured at this viewport width. <span id="h1-declared"></span></p>
+      <h3 class="sub">Type scale</h3>
+      <div id="type-table"></div>
+      <h3 class="sub">Specimens</h3>
+      <div class="demo container type-specimens" inert>
+        <div class="spec-line"><span class="spec-line__label">Heading 1</span><h1 id="t-h1" style="margin:0">Careers</h1></div>
+        <div class="spec-line"><span class="spec-line__label">Heading 2</span><h2 id="t-h2" style="margin:0">Open positions</h2></div>
+        <div class="spec-line"><span class="spec-line__label">Card title (h3)</span><div class="card bare"><h3 id="t-h3">Service mechanic</h3></div></div>
+        <div class="spec-line"><span class="spec-line__label">Body</span><p id="t-body" style="margin:0">Repair, tune and inspect Yamaha motorcycles for our customers in Cagayan de Oro.</p></div>
+        <div class="spec-line"><span class="spec-line__label">Meta</span><div class="card bare"><p class="meta" id="t-meta">Service · Cagayan de Oro · full-time</p></div></div>
+        <div class="spec-line"><span class="spec-line__label">Button label</span><button id="t-label">Apply now</button></div>
+      </div>
+    </section>
+
+    <!-- SPACING -->
+    <section id="spacing" class="ref-section" data-shot>
+      <h2>Spacing</h2>
+      <p class="ref-lead">Tokens used for padding and gaps. Bars are drawn at 3&times; so the small ones are visible.</p>
+      <h3 class="sub">Tokens</h3>
+      <div id="space-grid" class="scale"></div>
+      <h3 class="sub">Padding in context</h3>
+      <p class="ref-lead">The red band is the element's real padding, measured from the live element.</p>
+      <div class="pad-grid">
+        <div class="pad-item">
+          <div class="pad-stage container" inert><button id="p-btn" data-pad>Apply now</button></div>
+          <p class="pad-caption" data-pad-for="#p-btn">Button</p>
+        </div>
+        <div class="pad-item">
+          <div class="pad-stage container" inert><input id="p-input" data-pad placeholder="Title" aria-label="Title" /></div>
+          <p class="pad-caption" data-pad-for="#p-input">Input</p>
+        </div>
+        <div class="pad-item">
+          <div class="pad-stage container" inert>
+            <article class="card" id="p-card" data-pad><h3>Service mechanic</h3><p class="meta">Service · full-time</p></article>
+          </div>
+          <p class="pad-caption" data-pad-for="#p-card">Card</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- RADIUS -->
+    <section id="radius" class="ref-section" data-shot>
+      <h2>Radius</h2>
+      <p class="ref-lead">Each radius shown on a shape the size of the thing that uses it.</p>
+      <div class="shapes" id="radius-grid"></div>
+    </section>
+
+    <!-- BUTTONS -->
+    <section id="buttons" class="ref-section" data-shot>
+      <h2>Buttons</h2>
+      <p class="ref-lead">Pill shape, bold uppercase label. Brand and accent are the only variants defined. Sizes are measured from the live elements.</p>
+      <h3 class="sub">Current <span class="badge badge--current">Current</span></h3>
+      <div class="demo container" inert>
+        <div class="btn-row">
+          <button id="b-brand">Apply now</button>
+          <button class="accent" id="b-accent">Post job</button>
+          <a class="button" id="b-link" href="#buttons">Contact us</a>
+        </div>
+      </div>
+      <div id="btn-table"></div>
+
+      <h3 class="sub">States <span class="badge badge--current">Current</span></h3>
+      <p class="ref-lead">The real hover, focus and disabled rules from <code>index.css</code>. Hover and focus are forced with the <code>.is-hover</code> and <code>.is-focus</code> classes so they can be seen and screenshotted.</p>
+      <div class="demo container" inert>
+        <div class="state-grid">
+          <div><p class="state-label">Default</p><button id="s-default">Apply now</button></div>
+          <div><p class="state-label">Hover</p><button class="is-hover" id="s-hover">Apply now</button></div>
+          <div><p class="state-label">Focus-visible</p><button class="is-focus" id="s-focus">Apply now</button></div>
+          <div><p class="state-label">Disabled</p><button id="s-disabled" disabled>Apply now</button></div>
+          <div><p class="state-label">Accent hover</p><button class="accent is-hover" id="s-accent-hover">Post job</button></div>
+        </div>
+      </div>
+      <div id="state-table"></div>
+    </section>
+
+    <!-- FORMS -->
+    <section id="forms" class="ref-section" data-shot>
+      <h2>Form fields</h2>
+      <h3 class="sub">Current <span class="badge badge--current">Current</span></h3>
+      <p class="ref-lead">A visible label above every field, with an example as the placeholder. Required and optional are spelled out in the label.</p>
+      <div class="demo container" inert>
+        <div class="field">
+          <label for="f-input">Title <span class="note">(required)</span></label>
+          <input id="f-input" placeholder="e.g. Service mechanic" />
+        </div>
+        <div class="field">
+          <label for="f-textarea">Description <span class="note">(optional)</span></label>
+          <textarea id="f-textarea"></textarea>
+        </div>
+      </div>
+      <div id="field-table"></div>
+
+      <h3 class="sub">States <span class="badge badge--current">Current</span></h3>
+      <div class="demo container" inert>
+        <div class="field-grid">
+          <div class="field">
+            <label for="fs-focus">Focus-visible</label>
+            <input id="fs-focus" class="is-focus" value="Juan Dela Cruz" />
+          </div>
+          <div class="field is-error">
+            <label for="fs-error">Mobile number <span class="note">(required)</span></label>
+            <input id="fs-error" value="0917" />
+            <p class="hint">&#9888; Enter a valid mobile number, like 0917 123 4567.</p>
+          </div>
+        </div>
+        <p class="error" id="m-error" style="margin:0">Form-level error text: the API message shows in this style above the form.</p>
+      </div>
+    </section>
+
+    <!-- CARDS -->
+    <section id="cards" class="ref-section" data-shot>
+      <h2>Cards</h2>
+      <div class="row">
+        <div class="row__main">
+          <p class="row__label">Job card <span class="badge badge--current">Current</span></p>
+          <div class="demo container" inert>
+            <article class="card" id="c-card" style="margin:0">
+              <h3>Service mechanic</h3>
+              <p class="meta">Service · Cagayan de Oro · full-time</p>
+              <p>Repair, tune and inspect Yamaha motorcycles.</p>
+              <button>Delete</button>
+            </article>
+          </div>
+        </div>
+        <dl class="spec" data-for="#c-card" data-props="padding,gap,border-top-width,border-top-color,border-radius,background-color"></dl>
+      </div>
+      <h3 class="sub">Status badges <span class="badge badge--current">Current</span></h3>
+      <p class="ref-lead">Always a text label, never color alone. Contrast of each pair is listed under Colors.</p>
+      <div class="demo container" inert>
+        <div class="btn-row">
+          <span class="status status--success" id="st-success">Open</span>
+          <span class="status status--warning">In review</span>
+          <span class="status status--info">Interview</span>
+          <span class="status status--danger">Rejected</span>
+          <span class="status">Closed</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEADER -->
+    <section id="header" class="ref-section" data-shot>
+      <h2>Header</h2>
+      <p class="ref-lead">Shown at the width of this page. At 1024px and wider the nav is inline. Below that it collapses behind a menu button (three bars, an X when open). See Responsive for both states.</p>
+      <div class="row">
+        <div class="row__main">
+          <p class="row__label">Site header <span class="badge badge--current">Current</span></p>
+          <div class="demo demo--flush" inert>
+            <div class="site-header" id="h-header">
+              <a class="site-name" href="#header">CDO 2 Cycles</a>
+              <button type="button" class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="h-nav"><span class="nav-toggle__bar"></span><span class="nav-toggle__bar"></span><span class="nav-toggle__bar"></span></button>
+              <nav id="h-nav">
+                <a href="#header">Spare parts</a>
+                <a href="#header">News</a>
+                <a href="#header" aria-current="page">Careers</a>
+                <a href="#header" class="cta">Apply now</a>
+              </nav>
+            </div>
+          </div>
+        </div>
+        <dl class="spec" data-for="#h-header" data-props="padding,gap,background-color,color"></dl>
+      </div>
+      <h3 class="sub">Menu button <span class="badge badge--current">Current</span></h3>
+      <p class="ref-lead">Measured in the 360px frames under Responsive, because the button is hidden at desktop width.</p>
+      <dl class="spec" id="menu-spec"></dl>
+    </section>
+
+    <!-- RESPONSIVE -->
+    <section id="responsive" class="ref-section" data-shot>
+      <h2>Responsive</h2>
+      <p class="ref-lead">The real header, card and form rendered in frames at mobile, tablet and desktop widths, using the real CSS, with the menu closed and open. Wide frames are scaled down to fit, and each shows the top of the page.</p>
+      <div class="frames" id="frames"></div>
+    </section>
+
+    <!-- GAPS -->
+    <section id="gaps" class="ref-section">
+      <h2>Known gaps</h2>
+      <p class="ref-lead">Computed from the current CSS against <a href="../../DESIGN.md">DESIGN.md</a>. Fix them in <code>client/src/index.css</code>, not here.</p>
+      <ul id="gap-list" class="gaps"></ul>
+    </section>
+
+  </main>
+
+  <footer class="ref-footer ref-wrap">
+    <p>Regenerate screenshots after UI changes: <code>npm run docs:screenshots</code>. <a href="#top">Back to top</a></p>
+  </footer>
+
+  <a class="to-top" id="to-top" href="#top" hidden>&uarr; Top</a>
+
+  <!-- Classic script (not a module) so the page also works when opened straight from disk. -->
+  <script src="reference.js" defer></script>
+</body>
+</html>

@@ -8,12 +8,21 @@
   --brand-deep: #0a1f48;
   --brand-soft: #627bac;
   --accent: #f04b4c;
+  --accent-strong: #e03030; /* accent fill for white text: 4.53:1 (AA). --accent itself is only 3.61:1 with white. */
   --on-brand: #ffffff;
   --on-accent: #ffffff;
   --muted: #666666;
   --border: #e2e4e8;
   --field-border: #767676;
   --danger: #b00020;
+  --danger-bg: #fbe9ec;
+  --success: #1e7b4a;
+  --success-bg: #e6f4ec;
+  --warning: #8a4b08;
+  --warning-bg: #fdf1dc;
+  --info: #143f90;
+  --info-bg: #eaf0fb;
+  --accent-strong-hover: #c42727;
   --space-8: 8px;
   --space-14: 14px;
   --space-16: 16px;
@@ -26,12 +35,12 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-sans); }
-.site-header { display: flex; align-items: center; gap: var(--space-24); padding: var(--space-16) var(--space-24); background: var(--brand); color: var(--on-brand); font-family: var(--font-sans); }
+.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-24); padding: var(--space-16) var(--space-24); background: var(--brand); color: var(--on-brand); font-family: var(--font-sans); }
 .site-header a { white-space: nowrap; }
 .site-header .site-name { font-weight: 800; font-size: 1.5rem; line-height: 1.2; color: var(--on-brand); text-decoration: none; margin-right: auto; }
-.site-header nav { display: flex; gap: var(--space-24); align-items: center; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-24); align-items: center; }
 .site-header nav a { color: var(--on-brand); text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; }
-.site-header .cta { background: var(--accent); color: var(--on-accent); border-radius: var(--radius-pill); padding: var(--space-8) var(--space-14); }
+.site-header .cta { background: var(--accent-strong); color: var(--on-accent); border-radius: var(--radius-pill); padding: var(--space-8) var(--space-14); }
 .container { max-width: var(--container-max); margin: 0 auto; padding: var(--space-24) var(--space-16); font-family: var(--font-sans); font-size: 16px; line-height: 1.4; color: var(--ink); }
 .container h1, .container h2 { color: var(--brand); text-transform: uppercase; font-weight: 800; line-height: 1.2; }
 .container h1 { font-size: clamp(2rem, 8vw, 58px); margin: 0 0 var(--space-16); }
@@ -43,11 +52,44 @@ body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: va
 .meta { color: var(--muted); font-size: 0.9rem; }
 .error { color: var(--danger); }
 .container input, .container textarea { padding: var(--space-8); border: 1px solid var(--field-border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; }
+.container input { min-height: 44px; }
 .container textarea { min-height: 80px; }
-.container button, .container .button { align-self: flex-start; padding: var(--space-8) var(--space-16); border: 0; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); cursor: pointer; font: inherit; font-weight: 700; font-size: 12px; text-transform: uppercase; }
-.container button.accent, .container .button.accent { background: var(--accent); color: var(--on-accent); }
+/* Fields: visible label above the control, optional hint/error below */
+.field { display: flex; flex-direction: column; gap: var(--space-8); }
+.card > .field { margin-top: var(--space-8); }
+.field label { font-weight: 700; font-size: 14px; }
+.field .note { font-weight: 400; color: var(--muted); }
+.field .hint { margin: 0; font-size: 14px; color: var(--muted); }
+.field.is-error input, .field.is-error textarea { border: 2px solid var(--danger); }
+.field.is-error .hint { color: var(--danger); }
+.container button, .container .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; align-self: flex-start; padding: var(--space-8) var(--space-16); border: 0; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); cursor: pointer; font: inherit; font-weight: 700; font-size: 12px; text-transform: uppercase; }
+.container button.accent, .container .button.accent { background: var(--accent-strong); color: var(--on-accent); }
+/* Interaction states. .is-hover / .is-focus force a state for the design reference page; real use needs no class. */
+.container :is(button:not(:disabled), .button):is(:hover, .is-hover) { background: var(--brand-deep); }
+.container :is(button:not(:disabled), .button).accent:is(:hover, .is-hover) { background: var(--accent-strong-hover); }
+:is(a, button, input, textarea):is(:focus-visible, .is-focus) { outline: 3px solid var(--brand); outline-offset: 2px; }
+.site-header :is(a, button):is(:focus-visible, .is-focus) { outline-color: var(--on-brand); }
+.container button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Status badges: always pair color with a text label (never color alone) */
+.status { display: inline-flex; align-items: center; gap: var(--space-8); padding: 2px var(--space-8); border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--muted); background: var(--surface-muted); }
+.status--success { color: var(--success); background: var(--success-bg); }
+.status--warning { color: var(--warning); background: var(--warning-bg); }
+.status--info { color: var(--info); background: var(--info-bg); }
+.status--danger { color: var(--danger); background: var(--danger-bg); }
 .site-header nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 720px) {
-  .site-header { flex-wrap: wrap; gap: var(--space-8) var(--space-16); padding: var(--space-16); }
-  .site-header nav { flex-wrap: wrap; gap: var(--space-8) var(--space-16); }
+/* Menu button: hidden on desktop. Below 1024px the nav collapses behind it and opens as a vertical list. */
+.nav-toggle { display: none; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-8); width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
+.nav-toggle:is(:hover, .is-hover) { background: var(--brand-deep); }
+.nav-toggle__bar { display: block; width: 24px; height: 2px; border-radius: 2px; background: var(--on-brand); transition: transform 0.15s ease-out, opacity 0.15s ease-out; }
+.site-header.is-open .nav-toggle__bar:nth-child(1) { transform: translateY(10px) rotate(45deg); }
+.site-header.is-open .nav-toggle__bar:nth-child(2) { opacity: 0; }
+.site-header.is-open .nav-toggle__bar:nth-child(3) { transform: translateY(-10px) rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .nav-toggle__bar { transition: none; } }
+@media (max-width: 1023px) {
+  .site-header { padding: var(--space-8) var(--space-16); }
+  .nav-toggle { display: inline-flex; }
+  .site-header nav { display: none; flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 0; padding-bottom: var(--space-8); }
+  .site-header.is-open nav { display: flex; }
+  .site-header nav a { display: flex; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid var(--brand-soft); }
+  .site-header nav a.cta { justify-content: center; margin-top: var(--space-8); border-top: 0; }
 }

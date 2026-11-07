@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 const SITE = 'https://www.cdo2cycles.com';
@@ -16,10 +16,25 @@ export default function App() {
   const [jobs, setJobs] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef(null);
 
   useEffect(() => {
     api.listJobs().then(setJobs).catch((e) => setError(e.message));
   }, []);
+
+  // Escape closes the mobile/tablet menu and returns focus to the menu button.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -46,37 +61,90 @@ export default function App() {
 
   return (
     <>
-      <header className="site-header">
+      <header className={`site-header${menuOpen ? ' is-open' : ''}`}>
         <a className="site-name" href={SITE}>
           CDO 2 Cycles
         </a>
-        <nav aria-label="Main">
+        <button
+          type="button"
+          className="nav-toggle"
+          ref={toggleRef}
+          aria-expanded={menuOpen}
+          aria-controls="site-nav"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span className="nav-toggle__bar" />
+          <span className="nav-toggle__bar" />
+          <span className="nav-toggle__bar" />
+        </button>
+        <nav id="site-nav" aria-label="Main">
           {NAV.map(([label, href]) => (
-            <a key={label} href={href} aria-current={label === 'Careers' ? 'page' : undefined}>
+            <a
+              key={label}
+              href={href}
+              aria-current={label === 'Careers' ? 'page' : undefined}
+              onClick={() => setMenuOpen(false)}
+            >
               {label}
             </a>
           ))}
-          <a className="cta" href={`${SITE}/online-motorcycle-loan-application-form`}>
+          <a
+            className="cta"
+            href={`${SITE}/online-motorcycle-loan-application-form`}
+            onClick={() => setMenuOpen(false)}
+          >
             Apply now
           </a>
         </nav>
       </header>
       <main className="container">
         <h1>CDO 2 Cycles Careers</h1>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <form onSubmit={onSubmit} className="card">
           <h2>Post a job</h2>
-          <input name="title" placeholder="Title" value={form.title} onChange={onChange} required />
-          <input name="department" placeholder="Department" value={form.department} onChange={onChange} />
-          <input name="location" placeholder="Location" value={form.location} onChange={onChange} />
-          <textarea
-            name="description"
-            placeholder="Description"
-            value={form.description}
-            onChange={onChange}
-            required
-          />
+          <div className="field">
+            <label htmlFor="job-title">Title <span className="note">(required)</span></label>
+            <input
+              id="job-title"
+              name="title"
+              placeholder="e.g. Service mechanic"
+              value={form.title}
+              onChange={onChange}
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="job-department">Department <span className="note">(optional)</span></label>
+            <input
+              id="job-department"
+              name="department"
+              placeholder="e.g. Service"
+              value={form.department}
+              onChange={onChange}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="job-location">Location <span className="note">(optional)</span></label>
+            <input
+              id="job-location"
+              name="location"
+              placeholder="e.g. Cagayan de Oro"
+              value={form.location}
+              onChange={onChange}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="job-description">Description <span className="note">(required)</span></label>
+            <textarea
+              id="job-description"
+              name="description"
+              value={form.description}
+              onChange={onChange}
+              required
+            />
+          </div>
           <button type="submit">Create job</button>
         </form>
 
