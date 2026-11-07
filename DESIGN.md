@@ -1,0 +1,243 @@
+# DESIGN.md: Design reference for AI agents
+
+This file is the source of truth for how the CDO 2 Cycles Careers & HR Portal looks, reads and behaves.
+**Read it before creating or changing any UI.** If a rule here conflicts with a quick idea, follow the rule.
+If something is not covered, choose the option that is simplest, most consistent with existing components, and most accessible, then add it here.
+
+> **Where the real values live:** CDO 2 Cycles (CDO2Cycle) is a Yamaha motorcycle dealer in Cagayan de Oro, Philippines.
+> The actual tokens (brand blue, accent red, Montserrat, pill buttons, site header) are in `client/src/index.css` `:root`
+> and mirror the look of cdo2cycles.com. **That file wins over any value in this document.**
+> The live specimen page [docs/design-reference/index.html](docs/design-reference/index.html) renders those values
+> (colors with contrast pairs, type scale, spacing, radius, buttons, fields, cards, header, and responsive frames at 360/768/1280px), with screenshots in
+> `docs/design-reference/screenshots/` and a machine-readable `docs/design-reference/tokens.json`.
+> After changing `index.css`, regenerate them with `npm run docs:screenshots`.
+> Sections below that are marked **(proposed)** are guidance for things the CSS does not define yet.
+
+---
+
+## 1. Product context
+
+| | |
+|---|---|
+| What | Careers site + HR portal for a motorcycle dealership / service business |
+| Audiences | **Applicants** (public, mostly on mobile, often on slow data, English + Filipino readers), **HR staff** (desktop, repetitive tasks, accuracy matters) |
+| Typical roles | Service mechanic, parts clerk, sales consultant, cashier, loan/credit processor, admin, marketing |
+| Personality | Trustworthy, hands-on, local, no-nonsense. A reliable shop, not a Silicon Valley startup |
+| Core goals | Applicant: find a role and apply in under 2 minutes on a phone. HR: post, review and move candidates with minimal clicks |
+
+Design in this order of priority: **clarity → speed → trust → delight**. Never trade the first three for the last.
+
+## 2. Principles
+
+1. **Mobile first.** Design at 360px wide, then enhance. Most applicants are on phones.
+2. **One primary action per screen.** Exactly one filled primary button visible per view or form.
+3. **Show, don't decorate.** No decorative gradients, glassmorphism, stock-illustration blobs, or animation for its own sake.
+4. **Plain words.** Short sentences, concrete labels ("Apply for this job", not "Initiate application").
+5. **Forgiving forms.** Keep user input on error, explain how to fix, never clear a form on failure.
+6. **Every state is designed.** Loading, empty, error, success and disabled states are part of every component. Not afterthoughts.
+7. **Tokens, not values.** No hard-coded colors, font sizes, spacing or radii in components (see §3).
+
+## 3. Design tokens
+
+Define all tokens as CSS custom properties on `:root` in `client/src/index.css`. Components reference only `var(--…)`.
+
+### 3.1 Color
+
+Defined today in `client/src/index.css` (authoritative; see the reference page for live swatches and contrast):
+
+| Token | Value | Use |
+|---|---|---|
+| `--brand` | `#143f90` | Header, headings, primary buttons |
+| `--brand-deep` | `#0a1f48` | Dark brand shade |
+| `--brand-soft` | `#627bac` | Soft shade, **not for text** (4.24:1 on white) |
+| `--accent` | `#f04b4c` | Brand red for non-text use (borders, indicators). **Not** a background for white text |
+| `--accent-strong` | `#e03030` | Fill for the header CTA and accent button (white text: 4.53:1, AA) |
+| `--ink` / `--muted` | `#000000` / `#666666` | Body / secondary text |
+| `--page-bg` / `--surface` / `--surface-muted` | `#ffffff` / `#ffffff` / `#f0f0f0` | Backgrounds |
+| `--border` / `--field-border` | `#e2e4e8` / `#767676` | Dividers, cards / inputs |
+| `--danger` / `--danger-bg` | `#b00020` / `#fbe9ec` | Error text and border / tint |
+| `--success` / `--success-bg` | `#1e7b4a` / `#e6f4ec` | Status text / tint (4.64:1) |
+| `--warning` / `--warning-bg` | `#8a4b08` / `#fdf1dc` | Status text / tint (6.08:1) |
+| `--info` / `--info-bg` | `#143f90` / `#eaf0fb` | Status text / tint (8.56:1) |
+| `--accent-strong-hover` | `#c42727` | Accent button hover |
+
+Status colors are used by `.status` badges (`.status--success`, `--warning`, `--info`, `--danger`, plain = neutral). Focus uses `--brand`; hover uses `--brand-deep` (accent: `--accent-strong-hover`).
+
+Rules:
+- Brand blue = interactive things (buttons, links, selected state, focus). Do not use it for plain decoration.
+- Accent red is rare, **max one accent element per screen**, and **white text on `--accent` is 3.61:1, which fails AA for small text**. Put white text on `--accent-strong` instead. Never use red for errors (use `--danger`); brand-red and error-red must not be confused.
+- Status is never conveyed by color alone. Pair with an icon or text ("Open", "Closed", "Needs review").
+- All text/background pairs must meet **WCAG 2.1 AA** (4.5:1 body, 3:1 large text and UI borders).
+- Light theme only for v1. Keep tokens semantic so a dark theme can be added later by overriding `:root`.
+
+### 3.2 Typography
+
+- Font: `--font-sans` = Montserrat, then `"Helvetica Neue", Arial, sans-serif` (loaded via Google Fonts in `client/index.html`). Do not add other font families.
+
+Current scale (from `index.css`; measured values are on the reference page):
+
+| Element | Size | Weight | Notes |
+|---|---|---|---|
+| Page title `h1` | `clamp(2rem, 8vw, 58px)` | 800 | Uppercase, `--brand`, line-height 1.2 |
+| Section `h2` | 2rem (28px in cards) | 800 | Uppercase, `--brand` |
+| Card title `h3` | 28px | 700 | `--ink` |
+| Body | 16px | 400 | line-height 1.4 |
+| Meta | 0.9rem | 400 | `--muted` |
+| Button / nav label | 12px | 700 | Uppercase |
+
+- Left-align text. Never justify. Max line length **70ch** for paragraphs (job descriptions).
+- One `<h1>` per page; do not skip heading levels.
+- Headings, buttons and nav labels are **uppercase** (matches cdo2cycles.com). Body copy, form labels, errors and messages stay in sentence case.
+- Inputs must stay ≥ 16px (prevents iOS zoom).
+
+### 3.3 Spacing, radius, elevation
+
+- Spacing tokens (named by pixel value): `--space-8: 8px`, `--space-14: 14px`, `--space-16: 16px`, `--space-24: 24px`. Add more (e.g. `--space-32`, `--space-48`) to `:root` when needed rather than using raw values.
+- Content max-width: `--container-max: 720px`. Wider HR tables/dashboards may need a larger token (add it).
+- Radius: `--radius-sm: 4px` (inputs), `--radius-md: 8px` (cards), `--radius-pill: 20px` (buttons, header CTA).
+- Elevation is flat: cards use a 1px `--border`, not a shadow. **(proposed)** Shadows only for overlays; add a `--shadow-overlay` token first.
+
+### 3.4 Breakpoints
+
+`sm 640px · md 768px · lg 1024px · xl 1280px`. Write CSS mobile-first with `min-width` queries.
+
+### 3.5 Motion
+
+- Durations 120–200ms, `ease-out`. Only animate `opacity` and `transform`.
+- Respect `prefers-reduced-motion: reduce` by removing all non-essential motion.
+- No parallax, auto-playing carousels or looping animations.
+
+## 4. Components
+
+Build each as a small React component in `client/src/components/` with its CSS next to it. Reuse before creating new ones.
+
+### Button
+- **Defined today:** pill button (`--radius-pill`), `--brand` fill (default) or `--accent-strong` fill (`.accent`), 12px bold uppercase label, padding `--space-8` `--space-16`, 44px minimum height (content buttons and `.button` links; the header CTA is still compact). The header wraps its nav instead of overflowing on narrow screens.
+- **States, defined today:** hover (`--brand-deep`, accent `--accent-strong-hover`), focus-visible (3px `--brand` outline, 2px offset; white on the header), disabled (`disabled` attribute: 50% opacity, `not-allowed` cursor). `.is-hover` and `.is-focus` force a state for the reference page only.
+- **(proposed)** A loading state (inline spinner + label like "Submitting…", button disabled). Secondary (outlined) and danger variants are not defined yet; add tokens before building them.
+- Destructive actions (delete job, reject candidate) require a confirm dialog that names the item.
+
+### Form fields
+- Label **above** the input, always visible. Placeholders are examples, never labels.
+- Defined today (`.field`): visible 14px bold label, 1px `--field-border` input, radius `--radius-sm`, 16px text, 44px minimum height, focus outline as for buttons, error state `.field.is-error` (2px `--danger` border + `.hint` text in `--danger`).
+- Required fields marked "(required)" in the label text, not just an asterisk. Optional ones are marked "(optional)".
+- Error: red border + icon + message under the field in 14px using `--danger`; link with `aria-describedby`. Also show a summary at the top of long forms.
+- Use correct input types and `autocomplete` (`email`, `tel`, `name`). Phone fields accept PH formats (`09xx xxx xxxx`, `+63 9xx xxx xxxx`).
+- File upload (résumé): show accepted types (PDF, DOCX) and max size, show filename after pick, allow remove.
+
+### Card (job card, candidate card)
+- Surface background, 1px border, radius `--radius-md`, padding `--space-16` (mobile) / `--space-24` (desktop).
+- Whole job card is one link target to the job page; do not nest multiple links/buttons that compete.
+- Job card content order: **Title** (28px, 700, as defined for `.card h3`) → meta row (department · location · job type) → 2-line clamped summary → status badge + "Posted 3 days ago".
+
+### Badge / status chip
+- 12px, 700, `--radius-pill`, tinted background + dark text from the status pair in §3.1, with an icon or text label.
+- Job status: **Open** (success), **Closed** (neutral). Application status: **New** (info), **In review** (warning), **Interview** (info), **Offer** (success), **Rejected** (danger), **Hired** (success).
+
+### Navigation
+- Public header: logo/wordmark left, links ("Jobs", "About", "Contact"), single "HR login" ghost link right. **Defined today:** at 1024px and wider the nav is inline; below that (tablet and mobile) it collapses behind a 44×44px menu button (three bars, an X when open, `aria-expanded`, Escape closes and returns focus to the button). The open menu is a vertical list of 44px-tall links with the CTA as a full-width pill. Choosing a link closes it.
+- HR area: left sidebar on `lg+` (Jobs, Applications, Settings); bottom/top menu on mobile.
+- Mark the current page with `aria-current="page"` and a visible indicator (not color alone).
+
+### Table (HR lists)
+- Dense but readable: row height 48px, sticky header, zebra not needed (use row borders).
+- On mobile, transform rows into stacked cards. Never force horizontal scrolling for primary data.
+- Sortable columns announce state with `aria-sort`.
+
+### Feedback
+- **Toast**: brief success ("Job posted"), auto-dismiss 5s, `role="status"`. Errors that need action are **inline banners**, not toasts.
+- **Empty state**: one-line explanation + one action ("No jobs yet. Post your first job").
+- **Loading**: skeleton blocks matching the final layout for lists; spinner only inside buttons.
+- **Error state**: say what failed, what to try, offer a Retry button.
+
+### Dialog
+- Native `<dialog>` or an accessible equivalent: focus trapped, `Esc` closes, focus returns to the trigger, scroll locked behind.
+- Title states the action; buttons are verbs ("Delete job", "Cancel"), never "OK/Yes".
+
+## 5. Page patterns
+
+### Public: Careers home (`/`)
+1. Header
+2. Intro band: h1 ("Build your career with CDO 2 Cycles"), one sentence, search/filter (keyword, department, location). No hero photo required.
+3. Job list: cards in 1 column (mobile), 2 columns (≥ `lg`). Filters stay above the list, not in a hidden drawer on desktop.
+4. Short "Why work here" section (3 facts max) and footer with address, hours, contact.
+
+### Public: Job detail (`/jobs/:id`)
+- 720px text column. Title, meta, status, **sticky "Apply" button on mobile**. Sections: About the role · Responsibilities · Requirements · Benefits · How to apply.
+- If closed: show "This position is no longer open" with a link back to open jobs. Do not 404 closed jobs.
+
+### Public: Apply form
+- Single column, ≤ 6 fields to start (full name, email, mobile number, résumé, short note, consent checkbox).
+- Progress is implicit. Do not use multi-step wizards unless the form exceeds ~10 fields.
+- Success screen: confirms what was sent, what happens next, expected response time.
+- Include a short data-privacy notice consistent with the Philippine Data Privacy Act (consent checkbox + link).
+
+### HR: Dashboard / Jobs / Applications
+- Dashboard: 3–4 summary counts (open jobs, new applications, interviews this week) then a "needs attention" list. Not a chart wall.
+- Jobs: table with status, applicant count, posted date, row actions (Edit, Close, Delete).
+- Applications: table + detail side panel (desktop) or page (mobile); status change is a single select with immediate, undoable feedback.
+- Forms for posting jobs reuse the same field components as the apply form.
+
+## 6. Accessibility (non-negotiable)
+
+- WCAG 2.1 AA minimum. Test keyboard-only: every action reachable, logical tab order, no traps.
+- **Focus-visible** on all interactive elements: `outline: 3px solid var(--brand); outline-offset: 2px;`. Never `outline: none` without a replacement.
+- Touch targets ≥ 44×44px with ≥ 8px between them.
+- Semantic HTML first (`<button>`, `<a>`, `<nav>`, `<main>`, `<label>`, `<table>`). ARIA only to fill real gaps.
+- Every image has `alt` (empty `alt=""` if decorative). Icons that carry meaning have text or `aria-label`.
+- Landmarks: one `<main>`, a "Skip to content" link as the first focusable element.
+- Form errors announced (`aria-live="polite"` or focus the error summary).
+- Do not rely on hover for anything; everything works by tap and keyboard.
+- Support zoom to 200% and text-only enlargement without loss of content.
+
+## 7. Content & voice
+
+- **Tone:** friendly, direct, respectful. Speak to the reader as "you"; the company is "we".
+- **Language:** English by default. Keep wording simple so it is easy for second-language English readers. Avoid idioms and jargon. Do not mix Filipino into UI chrome unless there is an agreed translation.
+- **Buttons:** verb + object. "Apply now", "Post job", "Save changes", "Download résumé".
+- **Errors:** what happened + how to fix. ✅ "Enter a valid mobile number, like 0917 123 4567." ❌ "Invalid input."
+- **Dates:** "Posted 3 days ago" for recency; absolute dates as `Nov 7, 2026`. Times in Philippine Time (PHT, UTC+8) unless stated.
+- **Currency:** `₱25,000 – ₱32,000 / month`. Salary shown only if provided; never show "N/A".
+- **Locations:** "Cagayan de Oro City" / specific branch (e.g. "Gusa Highway branch"). Verify branch names with the business before publishing.
+- **Inclusive:** no gendered job titles ("salesperson" not "salesman"); no age or appearance requirements in sample copy.
+- Use the employer's real facts only. Do not invent benefits, salaries, addresses or phone numbers in shipped copy; use obviously-marked placeholders (`TODO:` in code, "Sample" in seed data).
+
+## 8. Imagery & iconography
+
+- Prefer real photos of the shop, team and bikes once available. Until then, use no imagery rather than generic stock.
+- Icons: one consistent outline set (e.g. Lucide), 20px default, 1.5–2px stroke, inheriting `currentColor`. Do not mix icon families.
+- Logo/wordmark: placeholder text wordmark "CDO 2 Cycles" in 24px 800 `--on-brand` (as in `.site-name`) until the official logo is provided. Keep clear space equal to the cap-height around it.
+- Compress images, set `width`/`height`, lazy-load below the fold, serve modern formats (WebP/AVIF).
+
+## 9. Implementation rules for this codebase
+
+- Stack: React 19 + Vite in `client/`, plain CSS. Tokens live in `client/src/index.css`.
+- **Do not add a UI framework** (Tailwind, MUI, Chakra, etc.) or a CSS-in-JS library without being asked. Prefer plain CSS files per component (`Button.jsx` + `Button.css`) using the tokens.
+- Do not hard-code colors, font sizes, spacing or radii. If a needed token is missing, add it to `:root` in `client/src/index.css` first, then rerun `npm run docs:screenshots`.
+- Class naming: simple BEM-ish (`.job-card`, `.job-card__title`, `.job-card--closed`).
+- Keep components presentational; data fetching stays in `client/src/api.js` and page-level components.
+- Use CSS Grid/Flex and `gap`; avoid fixed pixel widths for layout. Use `clamp()` for fluid type only if it stays within the scale above.
+- Routing (when added): `react-router`. Public routes under `/`, HR routes under `/hr/*` behind authentication.
+- Performance budget: first load JS < 200 kB gzip, LCP < 2.5s on a mid-range phone over 4G.
+- Seed/sample data must reflect a motorcycle dealership (service mechanic, parts clerk, sales consultant), not bicycles.
+
+## 10. Definition of done for any UI change
+
+- [ ] Uses only tokens from §3; no raw hex/px outside `:root`
+- [ ] Looks right at 360px, 768px and 1280px
+- [ ] Loading, empty, error and disabled states handled
+- [ ] Keyboard-operable with a visible focus indicator
+- [ ] Contrast meets AA; status not shown by color alone
+- [ ] Copy follows §7
+- [ ] Reuses existing components where possible
+
+## 11. Anti-patterns (do not do)
+
+- Multiple competing primary buttons on one screen
+- Placeholder-as-label inputs; clearing a form on error
+- Color-only status; red used for both brand and errors
+- Carousels, auto-playing media, modals on page load, cookie-wall style popups
+- Gradient hero banners, glass/blur effects, heavy shadows
+- Uppercase body copy or long labels (uppercase is for headings, buttons and nav only), centered long paragraphs, text over busy photos
+- Infinite scroll for job lists (use pagination or "Load more")
+- Inventing company facts, salaries, addresses or testimonials

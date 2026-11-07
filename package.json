@@ -7,9 +7,13 @@
     "dev": "concurrently -n server,client -c blue,green \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "install:all": "npm install && npm install --prefix server && npm install --prefix client",
     "build": "npm run build --prefix client",
-    "start": "npm start --prefix server"
+    "start": "npm start --prefix server",
+    "docs:screenshots": "node docs/design-reference/capture.mjs",
+    "scratch": "npm run scratch --prefix client",
+    "clean:scratch": "node scripts/clean-scratch.mjs"
   },
   "devDependencies": {
-    "concurrently": "^10.0.6"
+    "concurrently": "^10.0.6",
+    "puppeteer-core": "^25.16.0"
   }
 }
