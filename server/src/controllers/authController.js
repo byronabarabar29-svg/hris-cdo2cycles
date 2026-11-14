@@ -1,7 +1,13 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import {
+  getLocalAdminUser,
+  LOCAL_ADMIN_ID,
+  matchesLocalAdmin,
+} from '../config/localAdmin.js';
 import { User } from '../models/User.js';
+import { isDatabaseReady, sendDatabaseUnavailable } from '../middleware/requireDatabase.js';
 import { removeUploadedFiles, toStoredPath } from '../middleware/upload.js';
 
 const REFRESH_COOKIE = 'refreshToken';
@@ -192,6 +198,15 @@ export async function login(req, res) {
     return res.status(400).json({ message: 'Enter your username or email and password.' });
   }
 
+  // Dev-only env admin, checked first so it works while MongoDB is down.
+  if (matchesLocalAdmin(req, identifier, password)) {
+    const localAdmin = getLocalAdminUser();
+    const accessToken = issueSession(res, localAdmin);
+    return res.json({ user: localAdmin, accessToken });
+  }
+
+  if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
+
   const user = await User.findOne({
     $or: [{ username: identifier.toLowerCase() }, { email: identifier.toLowerCase() }],
   }).select('+password');
@@ -219,6 +234,19 @@ export async function refresh(req, res) {
 
   try {
     const payload = jwt.verify(token, env.jwtRefreshSecret);
+
+    if (payload.sub === LOCAL_ADMIN_ID) {
+      const localAdmin = getLocalAdminUser();
+      if (!localAdmin) {
+        clearRefreshCookie(res);
+        return res.status(401).json({ message: 'Please sign in again.' });
+      }
+      const accessToken = issueSession(res, localAdmin);
+      return res.json({ user: localAdmin, accessToken });
+    }
+
+    if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
+
     const user = await User.findById(payload.sub);
 
     if (!user) {

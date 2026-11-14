@@ -7,9 +7,17 @@ const MESSAGE = 'The database is unavailable. Start MongoDB and try again.';
  * client gets a clear error instead of a hanging request or a proxied
  * connection failure.
  */
-export function requireDatabase(req, res, next) {
-  if (mongoose.connection.readyState === 1) return next();
+export function isDatabaseReady() {
+  return mongoose.connection.readyState === 1;
+}
 
+export function sendDatabaseUnavailable(res) {
   res.set('Retry-After', '10');
   return res.status(503).json({ message: MESSAGE });
+}
+
+export function requireDatabase(req, res, next) {
+  if (isDatabaseReady()) return next();
+
+  return sendDatabaseUnavailable(res);
 }
