@@ -33,7 +33,10 @@ const userSchema = new mongoose.Schema(
     },
     phone: { type: String, trim: true, maxlength: 24 },
     // Never returned by queries unless explicitly selected.
-    password: { type: String, required: true, minlength: 8, maxlength: 128, select: false },
+    // bcrypt ignores everything past 72 bytes, so cap the length at 72.
+    password: { type: String, required: true, minlength: 8, maxlength: 72, select: false },
+    // Bumped on logout to revoke outstanding refresh tokens.
+    tokenVersion: { type: Number, default: 0, select: false },
     role: { type: String, enum: ['applicant', 'admin'], default: 'applicant' },
     position: { type: String, trim: true, maxlength: 120 },
     resume: { type: String },
@@ -55,6 +58,7 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
 userSchema.methods.toJSON = function toJSON() {
   const user = this.toObject();
   delete user.password;
+  delete user.tokenVersion;
   return user;
 };
 

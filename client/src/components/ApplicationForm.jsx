@@ -156,14 +156,14 @@ export const ApplicationForm = ({ role }) => {
             type='password'
             autoComplete='new-password'
             minLength={8}
-            maxLength={128}
+            maxLength={72}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             aria-describedby='apply-password-hint'
             required
           />
           <p className='hint' id='apply-password-hint'>
-            At least 8 characters. You will use this to sign in.
+            8 to 72 characters. You will use this to sign in.
           </p>
         </div>
 
@@ -177,7 +177,7 @@ export const ApplicationForm = ({ role }) => {
             type='password'
             autoComplete='new-password'
             minLength={8}
-            maxLength={128}
+            maxLength={72}
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             required

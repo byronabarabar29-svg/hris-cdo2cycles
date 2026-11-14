@@ -54,6 +54,30 @@ export function toStoredPath(filePath) {
   return path.relative(uploadsRoot, filePath).split(path.sep).join('/');
 }
 
+/**
+ * Deletes stored uploads by the portable paths saved on a User (see
+ * toStoredPath). Paths that resolve outside the uploads folder are ignored so a
+ * tampered database value can never delete an unrelated file.
+ */
+export async function removeStoredFiles(storedPaths) {
+  const root = path.resolve(uploadsRoot) + path.sep;
+
+  await Promise.all(
+    (storedPaths || [])
+      .filter((stored) => typeof stored === 'string' && stored)
+      .map(async (stored) => {
+        const fullPath = path.resolve(uploadsRoot, stored);
+        if (!fullPath.startsWith(root)) return;
+
+        try {
+          await fs.promises.unlink(fullPath);
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+      })
+  );
+}
+
 /** Removes files already written to disk when the request later fails. */
 export async function removeUploadedFiles(files) {
   const uploaded = Object.values(files || {}).flat();

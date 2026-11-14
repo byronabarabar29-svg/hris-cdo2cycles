@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { getLocalAdminUser, LOCAL_ADMIN_ID } from '../config/localAdmin.js';
 import { User } from '../models/User.js';
+import { isDatabaseReady, sendDatabaseUnavailable } from './requireDatabase.js';
 
 /**
  * Requires a valid `Authorization: Bearer <access token>` header.
@@ -16,6 +18,19 @@ export async function verifyAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, env.jwtAccessSecret);
+
+    // Dev-only local admin (null unless explicitly enabled outside production).
+    if (payload.sub === LOCAL_ADMIN_ID) {
+      const localAdmin = getLocalAdminUser();
+      if (!localAdmin) {
+        return res.status(401).json({ message: 'Your session is no longer valid. Please sign in again.' });
+      }
+      req.user = localAdmin;
+      return next();
+    }
+
+    if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
+
     const user = await User.findById(payload.sub);
 
     if (!user) {
