@@ -1,4 +1,5 @@
 import readline from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { stdin, stdout } from 'node:process';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
@@ -16,15 +17,34 @@ import { User } from '../models/User.js';
 async function main() {
   await connectDB();
 
-  const rl = readline.createInterface({ input: stdin, output: stdout });
+  // Output goes through a stream we can mute, so a typed password is not echoed.
+  let muted = false;
+  const output = new Writable({
+    write(chunk, encoding, callback) {
+      if (!muted) stdout.write(chunk, encoding);
+      callback();
+    },
+  });
+  const rl = readline.createInterface({ input: stdin, output, terminal: Boolean(stdin.isTTY) });
   const fromEnvOrAsk = async (envName, label) => process.env[envName] || (await rl.question(label));
+  const askPassword = async () => {
+    if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+    stdout.write('Password (min 8 chars, hidden): ');
+    muted = true;
+    try {
+      return await rl.question('');
+    } finally {
+      muted = false;
+      stdout.write('\n');
+    }
+  };
 
   try {
     const firstName = (await fromEnvOrAsk('ADMIN_FIRST_NAME', 'First name: ')).trim();
     const lastName = (await fromEnvOrAsk('ADMIN_LAST_NAME', 'Last name: ')).trim();
     const username = (await fromEnvOrAsk('ADMIN_USERNAME', 'Username: ')).trim().toLowerCase();
     const email = (await fromEnvOrAsk('ADMIN_EMAIL', 'Email: ')).trim().toLowerCase();
-    const password = await fromEnvOrAsk('ADMIN_PASSWORD', 'Password (min 8 chars): ');
+    const password = await askPassword();
 
     if (process.env.NODE_ENV === 'production' && password === 'ChangeMe!2026') {
       throw new Error('Refusing to create a production account with the default password.');
@@ -34,8 +54,12 @@ async function main() {
       throw new Error('First name, last name, username and email are required.');
     }
 
-    if (password.length < 8) {
-      throw new Error('Password must be at least 8 characters.');
+    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+      throw new Error('Password must be 8 to 72 characters.');
+    }
+
+    if (process.env.NODE_ENV === 'production' && password.length < 12) {
+      throw new Error('Use at least 12 characters for a production HR account.');
     }
 
     const existing = await User.findOne({ $or: [{ username }, { email }] });
