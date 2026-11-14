@@ -92,8 +92,8 @@ Current scale (from `index.css`; measured values are on the reference page):
 
 ### 3.3 Spacing, radius, elevation
 
-- Spacing tokens (named by pixel value): `--space-8: 8px`, `--space-14: 14px`, `--space-16: 16px`, `--space-24: 24px`. Add more (e.g. `--space-32`, `--space-48`) to `:root` when needed rather than using raw values.
-- Content max-width: `--container-max: 720px`. Wider HR tables/dashboards may need a larger token (add it).
+- Spacing tokens (named by pixel value): `--space-8: 8px`, `--space-14: 14px`, `--space-16: 16px`, `--space-24: 24px`, `--space-32: 32px`, `--space-48: 48px`. Add more to `:root` when needed rather than using raw values.
+- Content max-width: `--container-max: 720px`. The careers home uses `--container-wide: 1152px` for its two-column cards. Wider HR tables/dashboards may need a larger token (add it).
 - Radius: `--radius-sm: 4px` (inputs), `--radius-md: 8px` (cards), `--radius-pill: 20px` (buttons, header CTA).
 - Elevation is flat: cards use a 1px `--border`, not a shadow. **(proposed)** Shadows only for overlays; add a `--shadow-overlay` token first.
 

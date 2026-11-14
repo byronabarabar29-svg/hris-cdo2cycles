@@ -1,4 +1,12 @@
 /* Design tokens and rules from the CDO 2 Cycles Careers design system (cdo2cycles.com look). */
+@import "tailwindcss";
+@plugin "daisyui";
+
+html{
+  scroll-behavior: smooth;
+  animation-duration: 300ms;
+}
+
 :root {
   --page-bg: #ffffff;
   --surface: #ffffff;
@@ -27,7 +35,10 @@
   --space-14: 14px;
   --space-16: 16px;
   --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
   --container-max: 720px;
+  --container-wide: 1152px;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-pill: 20px;

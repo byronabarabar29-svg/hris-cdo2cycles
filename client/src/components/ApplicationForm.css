@@ -1,0 +1,170 @@
+/* Job application form. Tokens live in src/index.css. */
+.application-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.application-form__row {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.application-form .field {
+  min-width: 0;
+}
+
+.application-form .field label {
+  color: var(--ink);
+}
+
+.application-form .note {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.application-form :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-8);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.application-form input[type='file'] {
+  padding: var(--space-8);
+  font-size: 14px;
+}
+
+.application-form :is(input, select):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.application-form__banner {
+  margin: 0;
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.application-form__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.application-form__consent input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+}
+
+.application-form__consent a {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.application-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+.application-form__primary,
+.application-form__secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-16);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease-out;
+}
+
+.application-form__primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.application-form__primary:hover:not(:disabled) {
+  background: var(--brand-deep);
+  color: var(--on-brand);
+}
+
+.application-form__primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.application-form__secondary {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.application-form__secondary:hover {
+  background: var(--border);
+  color: var(--ink);
+}
+
+.application-form__success {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-16);
+}
+
+.application-form__success .status {
+  align-self: flex-start;
+}
+
+.application-form__success h3 {
+  margin: 0;
+  color: var(--brand-deep);
+  font-size: 1.5rem;
+}
+
+.application-form__success p {
+  max-width: 70ch;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.application-form__success .application-form__actions {
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: var(--space-8);
+}
+
+@media (min-width: 640px) {
+  .application-form__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .application-form__primary,
+  .application-form__secondary {
+    transition: none;
+  }
+}

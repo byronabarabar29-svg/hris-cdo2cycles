@@ -1,0 +1,276 @@
+import React from 'react'
+import { Link } from 'react-router-dom'
+import './Index.css'
+import logo from '../../media/images/logo.png';
+import { roles } from '../data/roles.js';
+
+// Sample reviews: replace `quote` and `detail` with real, permissioned quotes
+// from Indeed, Glassdoor or your team, then set `sample: false` and fill in
+// `source` (and optionally `sourceUrl`) so the card shows the real attribution.
+const reviews = [
+  {
+    id: 1,
+    quote:
+      'I started as a helper on the shop floor. Two years later the company sent me to training and I am now a certified technician.',
+    role: 'Motorcycle Technician',
+    detail: '3 years with CDO 2 Cycles',
+    sample: true,
+  },
+  {
+    id: 2,
+    quote:
+      'The schedule is fixed, so I know exactly when I am off. That matters a lot when you have a family waiting at home.',
+    role: 'Sales Associate',
+    detail: 'Showroom team',
+    sample: true,
+  },
+  {
+    id: 3,
+    quote:
+      'What I appreciate most is that our team leads came up the same way we did. You can actually see the path in front of you.',
+    role: 'Parts Clerk',
+    detail: 'Parts counter',
+    sample: true,
+  },
+  {
+    id: 4,
+    quote:
+      'The staff discount sounds small until you are maintaining your own bike. Parts, gear and servicing add up fast.',
+    role: 'Service Advisor',
+    detail: 'Service department',
+    sample: true,
+  },
+]
+
+const initials = (name) =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+
+
+const stats = [
+  { label: 'Open roles', value: `${roles.length}` },
+  { label: 'Location', value: 'Cagayan de Oro' },
+  { label: 'Schedule', value: 'Full-time' },
+]
+
+export const Index = () => {
+  return (
+    <div className='careers-page'>
+      <a className='careers-skip' href='#main'>Skip to content</a>
+
+      <main id='main' tabIndex={-1}>
+        {/* Intro band: one headline, a short lead, two actions and key facts. */}
+        <section className='careers-hero' aria-labelledby='hero-heading'>
+          <div className='container careers-wrap careers-hero__inner'>
+            <div className='careers-hero__copy'>
+              <p className='careers-eyebrow'>
+                <span className='careers-eyebrow__dot' aria-hidden='true' />
+                Careers at CDO 2 Cycles
+              </p>
+              <h1 id='hero-heading'>
+                Build your career with <span className='careers-highlight'>CDO 2 Cycles</span>
+              </h1>
+              <p className='careers-lead'>
+                We keep Northern Mindanao riding. Join a team of technicians, sales
+                people and parts specialists who take pride in the work.
+              </p>
+              <div className='careers-actions'>
+                <a className='button accent' href='#roles'>View open roles</a>
+                <Link className='careers-text-link' to='/login'>Already applied? Sign in</Link>
+
+              </div>
+              <dl className='careers-stats'>
+                {stats.map((stat) => (
+                  <div className='careers-stat' key={stat.label}>
+                    <dt>{stat.label}</dt>
+                    <dd>{stat.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className='careers-hero__visual' aria-hidden='true'>
+              <div className=''>
+                <img src={logo} alt='' />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Open roles: one card per role. */}
+        <section className='careers-section' id='roles' aria-labelledby='roles-heading'>
+          <div className='container careers-wrap'>
+            <div className='careers-section__head'>
+              <div>
+                <p className='careers-eyebrow' id='roles'>Open positions</p>
+                <h2>Open roles</h2>
+              </div>
+              <p className='careers-section__note'>{roles.length} positions in Cagayan de Oro</p>
+            </div>
+            <div className='careers-roles'>
+              {roles.map((role) => (
+                <article className='careers-role' key={role.id}>
+                  <div className='careers-role__top'>
+                    <div>
+                      <p className='careers-role__dept'>{role.department}</p>
+                      <h3>{role.title}</h3>
+                    </div>
+                    <span className={`status status--${role.status.tone}`}>{role.status.label}</span>
+                  </div>
+                  <ul className='careers-role__tags'>
+                    <li>{role.type}</li>
+                    <li>{role.location}</li>
+                  </ul>
+                  <p className='careers-role__summary'>{role.summary}</p>
+                  <Link
+                    className='careers-role__apply'
+                    to={`/apply?role=${role.id}`}
+                  >
+                    Apply for this role
+                    <svg
+                      className='careers-role__arrow'
+                      width='16'
+                      height='16'
+                      viewBox='0 0 24 24'
+                      fill='none'
+                      aria-hidden='true'
+                      focusable='false'
+                    >
+                      <path
+                        d='M5 12h14M13 6l6 6-6 6'
+                        stroke='currentColor'
+                        strokeWidth='2'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      />
+                    </svg>
+                  </Link>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Why work here: what the team says, pulled from review sites. */}
+        <section className='careers-section careers-section--muted' id='why' aria-labelledby='why-heading'>
+          <div className='container careers-wrap'>
+            <div className='careers-section__head'>
+              <div>
+                <p className='careers-eyebrow'>Employee voices</p>
+                <h2 id='why-heading'>Why work here</h2>
+              </div>
+              <p className='careers-section__note'>In their own words</p>
+            </div>
+            <div className='careers-reviews'>
+              {reviews.map((review) => (
+                <figure className='careers-review' key={review.id}>
+                  <blockquote className='careers-review__quote'>
+                    <p>{review.quote}</p>
+                  </blockquote>
+                  <figcaption className='careers-review__foot'>
+                    <span className='careers-review__avatar' aria-hidden='true'>
+                      {initials(review.role)}
+                    </span>
+                    <span className='careers-review__who'>
+                      <strong>{review.role}</strong>
+                      <span>{review.detail}</span>
+                    </span>
+                    {review.sample ? (
+                      <span className='careers-review__tag careers-review__tag--sample'>
+                        Sample review
+                      </span>
+                    ) : review.sourceUrl ? (
+                      <a
+                        className='careers-review__tag'
+                        href={review.sourceUrl}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                      >
+                        {review.source}
+                      </a>
+                    ) : (
+                      <span className='careers-review__tag'>{review.source}</span>
+                    )}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <p className='careers-reviews__links'>
+              <span className='careers-reviews__label'>Read verified reviews on</span>
+              <a
+                href='https://ph.indeed.com/cmp/Cdo-2-Cycles-Marketing-Corporation/reviews'
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                Indeed
+              </a>
+              <span aria-hidden='true' className='careers-reviews__dot'>&middot;</span>
+              <a
+                href='https://www.glassdoor.com/Reviews/CDO-2-Cycles-Marketing-Reviews-E4915263.htm'
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                Glassdoor
+              </a>
+            </p>
+          </div>
+        </section>
+
+        {/* Talent pool: message left, email form right. */}
+        <section className='careers-section' id='talent' aria-labelledby='talent-heading'>
+          <div className='container careers-wrap'>
+            <div className='careers-cta'>
+              <div className='careers-cta__copy'>
+                <p className='careers-eyebrow'>Talent pool</p>
+                <h2 className='text-white'>Don&rsquo;t see your role?</h2>
+                <p>Leave your email and we&rsquo;ll contact you when a matching position opens.</p>
+              </div>
+              <form className='careers-cta__form' onSubmit={(event) => event.preventDefault()}>
+                <div className='field'>
+                  <label htmlFor='talent-email'>Email address</label>
+                  <div className='careers-cta__row'>
+                    <input
+                      id='talent-email'
+                      name='email'
+                      type='email'
+                      autoComplete='email'
+                      placeholder='you@example.com'
+                      required
+                    />
+                    <button type='submit' className='careers-cta__button'>Notify me</button>
+                  </div>
+                  <p className='hint'>We only use this to contact you about jobs.</p>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className='careers-footer'>
+        <div className='container careers-wrap careers-footer__inner'>
+          <div className='careers-footer__brand-col'>
+            <img className='careers-footer__logo' src={logo} alt='' aria-hidden='true' />
+            <div>
+              <p className='careers-footer__brand text-white'>CDO 2 Cycles</p>
+              <p className='careers-footer__meta'>Cagayan de Oro City, Philippines</p>
+            </div>
+          </div>
+          <nav className='careers-footer__nav' aria-label='Footer'>
+            <a href='#roles'>Open roles</a>
+            <a href='#why'>Why work here</a>
+            <a href='#talent'>Get in touch</a>
+          </nav>
+          <p className='careers-footer__copy'>
+            &copy; {new Date().getFullYear()} CDO 2 Cycles
+          </p>
+        </div>
+      </footer>
+    </div>
+  )
+}
