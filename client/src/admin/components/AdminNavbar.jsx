@@ -7,22 +7,14 @@ const navLinkClass = ({ isActive }) =>
   `text-white hover:text-gray-900 transition-colors font-bold ${isActive ? 'underline underline-offset-4' : ''}`
 import { useNavigate } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
-import { api } from '../../api.js';
 
 export const AdminNavbar = () => {
   const location = useLocation()
   const navigate = useNavigate()
 
   const loginLocation = '/admin/login'
+
   
-  const handleLogout = async () => {
-    try {
-      await api.logout()
-    } catch {
-      // The local session is cleared by api.logout even if the request fails.
-    }
-    navigate('/admin/login', { replace: true })
-  }
 
   return (
     <header className='mb-5'>
@@ -75,7 +67,7 @@ export const AdminNavbar = () => {
           <div>
             {
               location.pathname !== loginLocation && (
-                <button onClick={() => handleLogout()} href="#" className="text-white hover:text-gray-900 transition-colors font-bold flex justify-evenly gap-1"><IoIosLogOut size={20}/>Log Out</button>
+                <button onClick={() => navigate(-1)} href="#" className="text-white hover:text-gray-900 transition-colors font-bold flex justify-evenly gap-1"><IoIosLogOut size={20}/>Log Out</button>
               )
             }
           </div>

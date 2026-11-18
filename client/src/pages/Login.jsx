@@ -3,7 +3,6 @@ import logo from '../../media/images/logo.png'
 import './Login.css'
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { useNavigate } from 'react-router-dom';
-import { api, setAccessToken } from '../api.js';
 
 
 export const Login = () => {
@@ -17,21 +16,10 @@ export const Login = () => {
     navigate(-1)
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setError('')
-    setIsSubmitting(true)
-
-    try {
-      const data = await api.login({ username, password })
-      setAccessToken(data.accessToken)
-      navigate(data.user?.role === 'admin' ? '/admin/index' : '/', { replace: true })
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setIsSubmitting(false)
-    }
+  const handleSubmit = () =>{
+    navigate('/user/index')
   }
+
 
   return (
     <div className='login-page'>
@@ -56,7 +44,7 @@ export const Login = () => {
 
         <h1 id='login-heading' className='login-heading'>Sign in</h1>
 
-        <form className='login-card__form' onSubmit={handleSubmit}>
+        <form className='login-card__form' onSubmit={() =>{console.log("TEXT")}}>
           {error && <p className='login-error' role='alert'>{error}</p>}
 
           <fieldset className='login-field'>
@@ -89,7 +77,7 @@ export const Login = () => {
           </fieldset>
 
           <div className='login-actions'>
-            <button type='submit' className='login-submit' disabled={isSubmitting}>
+            <button type='submit' className='login-submit' onClick={() => handleSubmit()}>
               {isSubmitting ? 'Signing in…' : 'Login'}
             </button>
             <a className='login-link' href='#'>Forgot Password?</a>

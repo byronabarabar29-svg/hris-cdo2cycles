@@ -1,8 +1,16 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import './Index.css'
 import logo from '../../media/images/logo.png';
-import { roles } from '../data/roles.js';
+import { locations, roles } from '../data/roles.js';
+
+// Map each role's branch to its city so the location dropdown can filter the
+// role cards by city without duplicating data.
+const cityByLocation = new Map(locations.map((location) => [location.name, location.city]))
+
+const cityForRole = (role) => cityByLocation.get(role.location) ?? role.location
+
+const roleCities = [...new Set(roles.map(cityForRole))].sort((a, b) => a.localeCompare(b))
 
 // Sample reviews: replace `quote` and `detail` with real, permissioned quotes
 // from Indeed, Glassdoor or your team, then set `sample: false` and fill in
@@ -52,13 +60,24 @@ const initials = (name) =>
     .toUpperCase()
 
 
-const stats = [
-  { label: 'Open roles', value: `${roles.length}` },
-  { label: 'Location', value: 'Cagayan de Oro' },
-  { label: 'Schedule', value: 'Full-time' },
-]
-
 export const Index = () => {
+  const [selectedCity, setSelectedCity] = useState('all')
+
+  const visibleRoles =
+    selectedCity === 'all'
+      ? roles
+      : roles.filter((role) => cityForRole(role) === selectedCity)
+
+  const stats = [
+    { label: 'Open roles', value: `${visibleRoles.length}` },
+    { label: 'Location', control: 'location' },
+    { label: 'Schedule', value: 'Full-time' },
+  ]
+
+  const handleLocationChange = (event) => {
+    setSelectedCity(event.target.value)
+  }
+
   return (
     <div className='careers-page'>
       <a className='careers-skip' href='#main'>Skip to content</a>
@@ -87,8 +106,28 @@ export const Index = () => {
               <dl className='careers-stats'>
                 {stats.map((stat) => (
                   <div className='careers-stat' key={stat.label}>
-                    <dt>{stat.label}</dt>
-                    <dd>{stat.value}</dd>
+                    <dt>{stat.label} 
+                    </dt>
+                    <dd>
+                      {stat.control === 'location' ? (
+                        <select
+                          id='location-filter'
+                          className='careers-filter__select careers-stat__select'
+                          aria-label='Filter by location'
+                          value={selectedCity}
+                          onChange={handleLocationChange}
+                        >
+                          <option value='all'>All locations</option>
+                          {roleCities.map((city) => (
+                            <option key={city} value={city}>
+                              {city}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        stat.value
+                      )}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -110,10 +149,12 @@ export const Index = () => {
                 <p className='careers-eyebrow' id='roles'>Open positions</p>
                 <h2>Open roles</h2>
               </div>
-              <p className='careers-section__note'>{roles.length} positions in Cagayan de Oro</p>
+              <p className='careers-section__note'>
+                {visibleRoles.length} position{visibleRoles.length === 1 ? '' : 's'}
+              </p>
             </div>
             <div className='careers-roles'>
-              {roles.map((role) => (
+              {visibleRoles.map((role) => (
                 <article className='careers-role' key={role.id}>
                   <div className='careers-role__top'>
                     <div>

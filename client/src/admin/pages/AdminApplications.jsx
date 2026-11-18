@@ -1,6 +1,19 @@
-import React from 'react'
-import { IoIosSearch, IoIosDownload, IoIosArrowForward } from 'react-icons/io'
+import React, { useState } from 'react'
+import {
+  IoIosSearch,
+  IoIosDownload,
+  IoIosArrowForward,
+  IoIosMail,
+  IoIosPhonePortrait,
+  IoIosTime,
+  IoIosDocument,
+  IoIosUndo,
+} from 'react-icons/io'
 import { Link, Outlet, useParams } from 'react-router-dom'
+import {
+  ApplicationTimeline,
+  badgeForStatus,
+} from '../applications-components/ApplicationTimeline'
 
 /* Sample data only — no API calls yet (design pass) */
 export const applications = [
@@ -62,12 +75,59 @@ export const applications = [
 ]
 
 const statuses = ['All', 'New', 'In review', 'Interview', 'Offer', 'Hired', 'Rejected']
+const jobFilters = ['All jobs', ...new Set(applications.map((a) => a.job))]
+
+const initialsOf = (name) =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+
+const resumeNameOf = (name) => `${name.toLowerCase().replace(/\s+/g, '-')}-resume.pdf`
 
 export const AdminApplications = () => {
   const { id } = useParams()
-  const selected = applications[0]
+  const [selectedId, setSelectedId] = useState(applications[0].id)
+  const [statusOverrides, setStatusOverrides] = useState({})
+  const [message, setMessage] = useState('')
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [jobFilter, setJobFilter] = useState('All jobs')
 
   if (id) return <Outlet />
+
+  const statusOf = (application) => statusOverrides[application.id] ?? application.status
+
+  const visibleApplications = applications.filter((a) => {
+    const matchesSearch = `${a.name} ${a.email}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase())
+    const matchesStatus = statusFilter === 'All' || statusOf(a) === statusFilter
+    const matchesJob = jobFilter === 'All jobs' || a.job === jobFilter
+    return matchesSearch && matchesStatus && matchesJob
+  })
+
+  const selected = applications.find((a) => a.id === selectedId) ?? applications[0]
+  const selectedStatus = statusOf(selected)
+  const hasOverride = Object.prototype.hasOwnProperty.call(statusOverrides, selected.id)
+
+  const handleStatusChange = (event) => {
+    const value = event.target.value
+    setStatusOverrides((current) => ({ ...current, [selected.id]: value }))
+    setMessage(`Status changed to ${value} — preview only.`)
+  }
+
+  const undoStatus = () => {
+    setStatusOverrides((current) => {
+      const next = { ...current }
+      delete next[selected.id]
+      return next
+    })
+    setMessage('Status change undone.')
+  }
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
@@ -91,26 +151,32 @@ export const AdminApplications = () => {
           />
           <input
             type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name or email"
+            aria-label="Search by name or email"
             className="w-full min-h-11 pl-10 pr-4 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
           />
         </div>
         <select
           aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
           className="min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
         >
           {statuses.map((s) => (
-            <option key={s}>{s === 'All' ? 'All statuses' : s}</option>
+            <option key={s} value={s}>{s === 'All' ? 'All statuses' : s}</option>
           ))}
         </select>
         <select
           aria-label="Filter by job"
+          value={jobFilter}
+          onChange={(event) => setJobFilter(event.target.value)}
           className="min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
         >
-          <option>All jobs</option>
-          <option>Service Mechanic</option>
-          <option>Sales Consultant</option>
-          <option>Parts Clerk</option>
+          {jobFilters.map((job) => (
+            <option key={job}>{job}</option>
+          ))}
         </select>
       </div>
 
@@ -124,28 +190,51 @@ export const AdminApplications = () => {
             <span className="text-center">Status</span>
             <span className="text-right">Received</span>
           </div>
-          <ul>
-            {applications.map((a) => (
-              <li key={a.id}>
-                <Link
-                  to={`/admin/applications/${a.id}`}
-                  className="block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors hover:bg-(--surface-muted)"
-                >
-                  <div className="mb-2 md:mb-0">
-                    <p className="font-bold text-(--ink)">{a.name}</p>
-                    <p className="text-xs text-(--muted) mt-0.5">{a.email}</p>
-                  </div>
-                  <p className="text-sm text-(--muted) md:truncate">{a.job}</p>
-                  <div className="mt-2 md:mt-0 md:text-center">
-                    <span className={`status ${a.badge}`}>{a.status}</span>
-                  </div>
-                  <p className="text-sm text-(--muted) mt-1 md:mt-0 md:text-right md:whitespace-nowrap">
-                    {a.received.split('·')[0].trim()}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {visibleApplications.length === 0 ? (
+            <p className="px-5 py-8 text-sm text-(--muted)">
+              No applications match these filters.
+            </p>
+          ) : (
+            <ul>
+              {visibleApplications.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    to={`/admin/applications/${a.id}`}
+                    onClick={() => {
+                      setSelectedId(a.id)
+                      setMessage('')
+                    }}
+                    aria-current={a.id === selectedId ? 'true' : undefined}
+                    className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors ${
+                      a.id === selectedId
+                        ? 'bg-(--info-bg) border-l-4 border-l-(--brand) pl-4'
+                        : 'hover:bg-(--surface-muted)'
+                    }`}
+                  >
+                    <div className="mb-2 md:mb-0 flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
+                      >
+                        {initialsOf(a.name)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-bold text-(--ink)">{a.name}</span>
+                        <span className="block text-xs text-(--muted) truncate">{a.email}</span>
+                      </span>
+                    </div>
+                    <p className="text-sm text-(--muted) md:truncate">{a.job}</p>
+                    <div className="mt-2 md:mt-0 md:text-center">
+                      <span className={`status ${badgeForStatus(statusOf(a))}`}>{statusOf(a)}</span>
+                    </div>
+                    <p className="text-sm text-(--muted) mt-1 md:mt-0 md:text-right md:whitespace-nowrap">
+                      {a.received.split('·')[0].trim()}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Detail panel */}
@@ -153,45 +242,77 @@ export const AdminApplications = () => {
           aria-label="Application details"
           className="bg-white border border-(--border) rounded-(--radius-md) p-5 lg:sticky lg:top-24"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-(--ink)">{selected.name}</h2>
-              <p className="text-sm text-(--muted) mt-0.5">
-                Applied for {selected.job}
-              </p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center justify-center w-12 h-12 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-sm font-extrabold text-(--info)"
+              >
+                {initialsOf(selected.name)}
+              </span>
+              <div>
+                <h2 className="text-lg font-bold text-(--ink)">{selected.name}</h2>
+                <p className="text-sm text-(--muted) mt-0.5">
+                  Applied for {selected.job}
+                </p>
+              </div>
             </div>
-            <span className={`status ${selected.badge}`}>{selected.status}</span>
+            <span className={`status ${badgeForStatus(selectedStatus)}`}>{selectedStatus}</span>
           </div>
 
           <dl className="mt-5 space-y-3 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-(--muted)">Email</dt>
+              <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <IoIosMail aria-hidden="true" /> Email
+              </dt>
               <dd className="text-(--ink) font-medium break-all text-right">
                 {selected.email}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-(--muted)">Mobile</dt>
+              <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <IoIosPhonePortrait aria-hidden="true" /> Mobile
+              </dt>
               <dd className="text-(--ink) font-medium">{selected.mobile}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-(--muted)">Received</dt>
+              <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <IoIosTime aria-hidden="true" /> Received
+              </dt>
               <dd className="text-(--ink) font-medium text-right">
                 {selected.received}
               </dd>
             </div>
           </dl>
 
-          <div className="mt-5 pt-5 border-t border-(--border)">
+          <div className="mt-5">
             <p className="text-xs font-bold uppercase text-(--muted) mb-2">
               Applicant note
             </p>
-            <p className="text-sm text-(--ink) leading-relaxed max-w-[70ch]">
+            <p className="text-sm text-(--ink) leading-relaxed max-w-[70ch] border-l-4 border-(--info) bg-(--info-bg) px-4 py-3 rounded-r-(--radius-sm)">
               {selected.note}
             </p>
           </div>
 
-          {/* Actions (design only — no handlers yet) */}
+          <div className="mt-5 pt-5 border-t border-(--border)">
+            <p className="text-xs font-bold uppercase text-(--muted) mb-3">Progress</p>
+            <ApplicationTimeline status={selectedStatus} />
+          </div>
+
+          <div className="mt-5 pt-5 border-t border-(--border)">
+            <p className="text-xs font-bold uppercase text-(--muted) mb-2">Documents</p>
+            <div className="flex items-center gap-3 rounded-(--radius-sm) border border-(--border) p-3">
+              <IoIosDocument size={22} className="text-(--brand) shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-(--ink) truncate">
+                  {resumeNameOf(selected.name)}
+                </p>
+                <p className="text-xs text-(--muted)">PDF · 128 KB · sample file</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Actions — local preview only, no requests are made */}
           <div className="mt-5 pt-5 border-t border-(--border) space-y-4">
             <div>
               <label
@@ -202,26 +323,48 @@ export const AdminApplications = () => {
               </label>
               <select
                 id="detail-status"
-                defaultValue={selected.status}
+                value={selectedStatus}
+                onChange={handleStatusChange}
                 className="w-full min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
               >
                 {statuses.filter((s) => s !== 'All').map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
+              {message && (
+                <div
+                  role="status"
+                  className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-(--muted)"
+                >
+                  <span>{message}</span>
+                  {hasOverride && (
+                    <button
+                      type="button"
+                      onClick={undoStatus}
+                      className="inline-flex items-center gap-1 min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
+                    >
+                      <IoIosUndo aria-hidden="true" /> Undo
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <button
               type="button"
+              onClick={() => setMessage('Preview only — no résumé was downloaded.')}
               className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors"
             >
               <IoIosDownload aria-hidden="true" /> Download résumé
             </button>
             <Link
               to={`/admin/applications/${selected.id}`}
-              className="flex items-center justify-center gap-1 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
+              className="flex items-center justify-center gap-1 min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
             >
               Open full profile <IoIosArrowForward aria-hidden="true" />
             </Link>
+            <p className="text-xs text-(--muted)">
+              Preview only — changes here are not saved.
+            </p>
           </div>
         </aside>
       </div>

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import logo from '../../media/images/logo.png'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api, getAccessToken, setAccessToken } from '../api.js'
 
 export const AdminLogin = () => {
   const navigate = useNavigate()
@@ -12,28 +11,6 @@ export const AdminLogin = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const redirectTarget = location.state?.from || '/admin/index'
-
-  // Already signed in as an admin? Skip the form.
-  useEffect(() => {
-    if (!getAccessToken()) return undefined
-
-    let cancelled = false
-
-    api
-      .me()
-      .then(({ user }) => {
-        if (!cancelled && user?.role === 'admin') {
-          navigate('/admin/index', { replace: true })
-        }
-      })
-      .catch(() => {
-        // Expired token; the form below handles sign in.
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [navigate])
 
   const handleLogin = async (event) => {
     event.preventDefault()

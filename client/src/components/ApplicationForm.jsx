@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api.js'
 import { roles } from '../data/roles.js'
 import './ApplicationForm.css'
 
@@ -32,17 +31,6 @@ export const ApplicationForm = ({ role }) => {
 
     setStatus({ type: 'submitting', message: '' })
 
-    try {
-      await api.register(formData)
-      setSubmitted({
-        firstName: formData.get('firstName'),
-        email: formData.get('email'),
-        position: formData.get('position'),
-      })
-      setStatus({ type: 'idle', message: '' })
-    } catch (error) {
-      setStatus({ type: 'error', message: error.message })
-    }
   }
 
   if (submitted) {

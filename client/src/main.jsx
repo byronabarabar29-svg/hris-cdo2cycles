@@ -18,6 +18,9 @@ import { AdminStatistics } from './admin/pages/AdminStatistics.jsx';
 import { AdminNotifications } from './admin/pages/AdminNotifications.jsx';
 import Profile from './admin/applications-components/Profile.jsx';
 import { Job } from './admin/jobs-components/Job.jsx';
+import { UserIndex } from './user/UserIndex.jsx';
+import { Credentials } from './user/Credentials.jsx';
+import { Exam } from './user/Exam.jsx';
 
 const router = createBrowserRouter([
     {
@@ -93,10 +96,25 @@ const router = createBrowserRouter([
         ]
       },
       {
+        path : '/user/index',
+        element : <Navigate to="/user/1/index" replace={true}/>
+      },
+      {
         path : '/user/:id',
         element : <UserAuthLayout/>,
         children : [
-        
+          {
+            path : '/user/:id/index',
+            element : <UserIndex/>
+          },
+          {
+            path : '/user/:id/credentials',
+            element : <Credentials/>
+          },
+          {
+            path : '/user/:id/exams',
+            element : <Exam/>
+          }
           ]
       }
 
