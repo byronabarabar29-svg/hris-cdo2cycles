@@ -1,4 +1,5 @@
 import { User } from '../models/User.js';
+import { removeStoredFiles } from '../middleware/upload.js';
 
 const PHONE_PATTERN = /^[+()0-9\s-]{7,24}$/;
 const ROLES = ['applicant', 'admin'];
@@ -7,8 +8,10 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// ObjectIds are hex, and Mongoose accepts upper-case hex, so compare ignoring
+// case or "/api/users/<MY-ID-UPPERCASED>" would slip past the self checks.
 function isSelf(req, id) {
-  return req.user?.id === String(id);
+  return String(req.user?.id).toLowerCase() === String(id).toLowerCase();
 }
 
 function canManage(req, id) {
@@ -108,6 +111,14 @@ export async function updateUser(req, res) {
       return res.status(400).json({ message: 'Choose a valid role.' });
     }
     updates.role = req.body.role;
+
+    // Never let the portal end up with no HR account.
+    if (req.body.role !== 'admin') {
+      const target = await User.findById(id).select('role');
+      if (target?.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) {
+        return res.status(400).json({ message: 'You cannot remove the last HR admin.' });
+      }
+    }
   }
 
   if (!Object.keys(updates).length) {
@@ -134,6 +145,9 @@ export async function deleteUser(req, res) {
 
   const user = await User.findByIdAndDelete(id);
   if (!user) return res.status(404).json({ message: 'User not found.' });
+
+  // Erase the applicant's uploaded documents too (Data Privacy Act).
+  await removeStoredFiles([user.resume, ...(user.additionalFiles || [])]);
 
   return res.status(204).end();
 }

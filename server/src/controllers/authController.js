@@ -1,7 +1,14 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
+import {
+  getLocalAdminUser,
+  LOCAL_ADMIN_ID,
+  matchesLocalAdmin,
+} from '../config/localAdmin.js';
 import { User } from '../models/User.js';
+import { isDatabaseReady, sendDatabaseUnavailable } from '../middleware/requireDatabase.js';
 import { removeUploadedFiles, toStoredPath } from '../middleware/upload.js';
 
 const REFRESH_COOKIE = 'refreshToken';
@@ -11,6 +18,7 @@ const TIMING_GUARD_HASH = bcrypt.hashSync('cdo2cycles-timing-guard', 12);
 const USERNAME_PATTERN = /^[a-z0-9._-]{3,40}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[+()0-9\s-]{7,24}$/;
+const MAX_PASSWORD_BYTES = 72;
 
 function trimmed(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -30,8 +38,10 @@ function signAccessToken(user) {
   });
 }
 
+// `tv` ties a refresh token to User.tokenVersion; logout bumps the version so
+// stolen or old refresh tokens stop working.
 function signRefreshToken(user) {
-  return jwt.sign({ sub: user.id }, env.jwtRefreshSecret, {
+  return jwt.sign({ sub: user.id, tv: user.tokenVersion ?? 0 }, env.jwtRefreshSecret, {
     expiresIn: env.refreshTokenTtl,
   });
 }
@@ -133,8 +143,10 @@ export async function register(req, res, next) {
       );
     }
 
-    if (password.length < 8 || password.length > 128) {
-      return rejectWithCleanup(req, res, 400, 'Password must be 8–128 characters long.');
+    // bcrypt only uses the first 72 bytes, so longer passwords would be
+    // silently truncated; reject them instead.
+    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+      return rejectWithCleanup(req, res, 400, 'Password must be 8–72 characters long.');
     }
 
     if (!(consent === true || consent === 'true' || consent === 'yes' || consent === 'on')) {
@@ -151,11 +163,15 @@ export async function register(req, res, next) {
     });
 
     if (existing) {
-      const message =
-        existing.username === username
-          ? 'That username is already taken. Try another one.'
-          : 'That email is already registered. Sign in instead.';
-      return rejectWithCleanup(req, res, 409, message);
+      // One generic answer for both fields so this public endpoint cannot be
+      // used to check whether a username or email is registered (login does
+      // the same). The unique indexes remain the real guard.
+      return rejectWithCleanup(
+        req,
+        res,
+        409,
+        'We could not create that account. Try a different username or email, or sign in if you already applied.'
+      );
     }
 
     const resume = req.files?.resume?.[0];
@@ -192,9 +208,18 @@ export async function login(req, res) {
     return res.status(400).json({ message: 'Enter your username or email and password.' });
   }
 
+  // Dev-only env admin, checked first so it works while MongoDB is down.
+  if (matchesLocalAdmin(req, identifier, password)) {
+    const localAdmin = getLocalAdminUser();
+    const accessToken = issueSession(res, localAdmin);
+    return res.json({ user: localAdmin, accessToken });
+  }
+
+  if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
+
   const user = await User.findOne({
     $or: [{ username: identifier.toLowerCase() }, { email: identifier.toLowerCase() }],
-  }).select('+password');
+  }).select('+password +tokenVersion');
 
   // Same message and similar timing for unknown accounts and wrong passwords
   // so the endpoint cannot be used to check whether an email is registered.
@@ -219,9 +244,23 @@ export async function refresh(req, res) {
 
   try {
     const payload = jwt.verify(token, env.jwtRefreshSecret);
-    const user = await User.findById(payload.sub);
 
-    if (!user) {
+    if (payload.sub === LOCAL_ADMIN_ID) {
+      const localAdmin = getLocalAdminUser();
+      if (!localAdmin) {
+        clearRefreshCookie(res);
+        return res.status(401).json({ message: 'Please sign in again.' });
+      }
+      const accessToken = issueSession(res, localAdmin);
+      return res.json({ user: localAdmin, accessToken });
+    }
+
+    if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
+
+    const user = await User.findById(payload.sub).select('+tokenVersion');
+
+    // Missing user, or a token issued before the last logout.
+    if (!user || (payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
       clearRefreshCookie(res);
       return res.status(401).json({ message: 'Please sign in again.' });
     }
@@ -234,7 +273,22 @@ export async function refresh(req, res) {
   }
 }
 
-export function logout(req, res) {
+export async function logout(req, res) {
+  // Revoke the refresh token that came with this request, not just the cookie.
+  // Best effort: an expired, forged or missing token just clears the cookie.
+  const token = readCookie(req, REFRESH_COOKIE);
+
+  if (token && isDatabaseReady()) {
+    try {
+      const payload = jwt.verify(token, env.jwtRefreshSecret);
+      if (payload.sub !== LOCAL_ADMIN_ID && mongoose.isValidObjectId(payload.sub)) {
+        await User.updateOne({ _id: payload.sub }, { $inc: { tokenVersion: 1 } });
+      }
+    } catch {
+      // Nothing to revoke.
+    }
+  }
+
   clearRefreshCookie(res);
   return res.status(204).end();
 }

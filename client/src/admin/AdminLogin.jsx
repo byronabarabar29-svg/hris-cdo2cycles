@@ -10,7 +10,14 @@ export const AdminLogin = () => {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const redirectTarget = location.state?.from || '/admin/index'
+  // Only follow in-app admin paths; anything else (including "//host" or
+  // "/\host" style URLs) falls back to the admin home.
+  const requestedPath = location.state?.from
+  const redirectTarget =
+    typeof requestedPath === 'string' &&
+    /^\/admin(\/[A-Za-z0-9._~\-/]*)?$/.test(requestedPath)
+      ? requestedPath
+      : '/admin/index'
 
   const handleLogin = async (event) => {
     event.preventDefault()

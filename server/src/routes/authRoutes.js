@@ -30,9 +30,11 @@ const registerLimiter = rateLimit({
 });
 
 router.post('/register', requireDatabase, registerLimiter, applyFilesUpload, register);
-router.post('/login', requireDatabase, loginLimiter, login);
-router.post('/refresh', requireDatabase, refresh);
+// login, refresh and me check the database themselves (see authController and
+// verifyAuth) so the dev-only local admin can sign in while MongoDB is down.
+router.post('/login', loginLimiter, login);
+router.post('/refresh', refresh);
 router.post('/logout', logout);
-router.get('/me', requireDatabase, verifyAuth, me);
+router.get('/me', verifyAuth, me);
 
 export default router;

@@ -21,7 +21,8 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(curl http://localhost:*)"
+      "Bash(curl http://localhost:5000/*)",
+      "Bash(curl http://localhost:5173/*)"
     ],
     "deny": [
       "Read(./server/.env)",
