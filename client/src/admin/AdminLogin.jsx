@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import logo from '../../media/images/logo.png'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { api, setAccessToken } from '../api.js'
 
 export const AdminLogin = () => {
   const navigate = useNavigate()

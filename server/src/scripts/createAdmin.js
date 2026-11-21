@@ -3,7 +3,7 @@ import { Writable } from 'node:stream';
 import { stdin, stdout } from 'node:process';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
-import { User } from '../models/User.js';
+import { Admin } from '../models/Admin.js';
 
 /*
  * Creates an HR account. Run from `server/`:
@@ -62,17 +62,18 @@ async function main() {
       throw new Error('Use at least 12 characters for a production HR account.');
     }
 
-    const existing = await User.findOne({ $or: [{ username }, { email }] });
+    const existing = await Admin.findOne({ $or: [{ username }, { email }] });
     if (existing) {
       throw new Error('That username or email is already in use.');
     }
 
-    await User.create({
+    await Admin.create({
       firstName,
       lastName,
       username,
       email,
       password,
+      department: 'HR',
       role: 'admin',
     });
 

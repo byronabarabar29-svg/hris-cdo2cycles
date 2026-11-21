@@ -55,20 +55,25 @@ export function toStoredPath(filePath) {
 }
 
 /**
- * Deletes stored uploads by the portable paths saved on a User (see
- * toStoredPath). Paths that resolve outside the uploads folder are ignored so a
- * tampered database value can never delete an unrelated file.
+ * Resolves a portable stored path to an absolute path, but only while it stays
+ * inside the uploads folder. A tampered database value can never point at an
+ * unrelated file. Returns null for unsafe or missing values.
  */
-export async function removeStoredFiles(storedPaths) {
-  const root = path.resolve(uploadsRoot) + path.sep;
+export function resolveStoredPath(stored) {
+  if (typeof stored !== 'string' || !stored) return null;
 
+  const root = path.resolve(uploadsRoot) + path.sep;
+  const fullPath = path.resolve(uploadsRoot, stored);
+  return fullPath.startsWith(root) ? fullPath : null;
+}
+
+/** Deletes stored uploads by the portable paths saved on a User or Application. */
+export async function removeStoredFiles(storedPaths) {
   await Promise.all(
     (storedPaths || [])
-      .filter((stored) => typeof stored === 'string' && stored)
-      .map(async (stored) => {
-        const fullPath = path.resolve(uploadsRoot, stored);
-        if (!fullPath.startsWith(root)) return;
-
+      .map(resolveStoredPath)
+      .filter(Boolean)
+      .map(async (fullPath) => {
         try {
           await fs.promises.unlink(fullPath);
         } catch (error) {

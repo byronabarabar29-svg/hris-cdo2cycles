@@ -363,6 +363,35 @@
   outline-offset: 2px;
 }
 
+/* The filter lives inside the translucent "Location" stat tile in the hero. */
+.careers-stat__select {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--on-brand);
+  font-size: inherit;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.careers-stat__select:hover,
+.careers-stat__select:focus {
+  border-color: transparent;
+}
+
+.careers-stat__select:focus-visible {
+  outline: 2px solid var(--on-brand);
+  outline-offset: 4px;
+}
+
+.careers-stat__select option {
+  color: #111827;
+  background-color: #ffffff;
+}
+
 /* --------------------------------------------------------- Role cards --- */
 .careers-roles {
   display: grid;

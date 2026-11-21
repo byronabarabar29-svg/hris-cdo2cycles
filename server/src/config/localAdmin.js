@@ -51,6 +51,7 @@ export function getLocalAdminUser() {
     username: admin.username,
     email: admin.email,
     role: 'admin',
+    accountType: 'admin',
     isLocalAdmin: true,
   };
 }

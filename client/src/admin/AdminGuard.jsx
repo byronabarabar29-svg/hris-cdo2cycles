@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-
+import { api, getAccessToken } from '../api.js'
 
 export const AdminGuard = () => {
   const location = useLocation()
@@ -9,9 +9,14 @@ export const AdminGuard = () => {
   // useEffect(() => {
   //   let cancelled = false
 
-  //   loadSession()
-  //     .then((user) => {
-  //       if (!cancelled) setStatus(user?.role === 'admin' ? 'allowed' : 'denied')
+  //   if (!getAccessToken()) {
+  //     setStatus('denied')
+  //     return undefined
+  //   }
+
+  //   api.me()
+  //     .then((data) => {
+  //       if (!cancelled) setStatus(data.user?.role === 'admin' ? 'allowed' : 'denied')
   //     })
   //     .catch(() => {
   //       if (!cancelled) setStatus('denied')
@@ -32,15 +37,15 @@ export const AdminGuard = () => {
   //   )
   // }
 
-  if (status === 'denied') {
-    return (
-      <Navigate
-        to="/admin/login"
-        replace
-        state={{ from: location.pathname }}
-      />
-    )
-  }
+  // if (status === 'denied') {
+  //   return (
+  //     <Navigate
+  //       to="/admin/login"
+  //       replace
+  //       state={{ from: location.pathname }}
+  //     />
+  //   )
+  // }
 
   return <Outlet />
 }

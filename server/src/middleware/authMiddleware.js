@@ -1,39 +1,44 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { getLocalAdminUser, LOCAL_ADMIN_ID } from '../config/localAdmin.js';
+import { Admin } from '../models/Admin.js';
 import { User } from '../models/User.js';
 import { isDatabaseReady, sendDatabaseUnavailable } from './requireDatabase.js';
 
+function bearerToken(req) {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  return scheme === 'Bearer' && token ? token : null;
+}
+
+async function accountFromPayload(payload) {
+  if (payload.sub === LOCAL_ADMIN_ID) return getLocalAdminUser();
+
+  // The token records which collection it came from; old tokens are looked up
+  // in users first and then admins.
+  if (payload.accountType === 'admin') return Admin.findById(payload.sub);
+  if (payload.accountType === 'user') return User.findById(payload.sub);
+  return (await User.findById(payload.sub)) || (await Admin.findById(payload.sub));
+}
+
+function accountIsUsable(user) {
+  return Boolean(user) && !(user.role === 'admin' && user.isActive === false);
+}
+
 /**
  * Requires a valid `Authorization: Bearer <access token>` header.
- * Attaches the matching user document to `req.user`.
+ * Attaches the matching account to `req.user`.
  */
 export async function verifyAuth(req, res, next) {
-  const header = req.headers.authorization || '';
-  const [scheme, token] = header.split(' ');
-
-  if (scheme !== 'Bearer' || !token) {
-    return res.status(401).json({ message: 'Please sign in to continue.' });
-  }
+  const token = bearerToken(req);
+  if (!token) return res.status(401).json({ message: 'Please sign in to continue.' });
 
   try {
     const payload = jwt.verify(token, env.jwtAccessSecret);
 
-    // Dev-only local admin (null unless explicitly enabled outside production).
-    if (payload.sub === LOCAL_ADMIN_ID) {
-      const localAdmin = getLocalAdminUser();
-      if (!localAdmin) {
-        return res.status(401).json({ message: 'Your session is no longer valid. Please sign in again.' });
-      }
-      req.user = localAdmin;
-      return next();
-    }
+    if (payload.sub !== LOCAL_ADMIN_ID && !isDatabaseReady()) return sendDatabaseUnavailable(res);
 
-    if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
-
-    const user = await User.findById(payload.sub);
-
-    if (!user) {
+    const user = await accountFromPayload(payload);
+    if (!accountIsUsable(user)) {
       return res.status(401).json({ message: 'Your session is no longer valid. Please sign in again.' });
     }
 
@@ -42,6 +47,27 @@ export async function verifyAuth(req, res, next) {
   } catch {
     return res.status(401).json({ message: 'Your session expired. Please sign in again.' });
   }
+}
+
+/**
+ * Like verifyAuth, but public routes may continue without a session. Used by
+ * the application form so a signed-in applicant is linked to their application.
+ */
+export async function optionalAuth(req, res, next) {
+  const token = bearerToken(req);
+  if (!token) return next();
+
+  try {
+    const payload = jwt.verify(token, env.jwtAccessSecret);
+    if (payload.sub === LOCAL_ADMIN_ID || isDatabaseReady()) {
+      const user = await accountFromPayload(payload);
+      if (accountIsUsable(user)) req.user = user;
+    }
+  } catch {
+    // An expired or invalid token simply means "apply as a guest".
+  }
+
+  return next();
 }
 
 /**

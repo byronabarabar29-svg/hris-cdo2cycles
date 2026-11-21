@@ -1,27 +1,56 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import {
   getLocalAdminUser,
   LOCAL_ADMIN_ID,
   matchesLocalAdmin,
 } from '../config/localAdmin.js';
+import { Admin } from '../models/Admin.js';
+import { Application } from '../models/Application.js';
+import { Job } from '../models/Job.js';
 import { User } from '../models/User.js';
 import { isDatabaseReady, sendDatabaseUnavailable } from '../middleware/requireDatabase.js';
 import { removeUploadedFiles, toStoredPath } from '../middleware/upload.js';
+import {
+  EMAIL_PATTERN,
+  escapeRegex,
+  MAX_PASSWORD_BYTES,
+  PHONE_PATTERN,
+  USERNAME_PATTERN,
+  trimmed,
+} from '../utils/input.js';
 
 const REFRESH_COOKIE = 'refreshToken';
 // Compared against when an account does not exist, so response time does not
 // reveal whether a username or email is registered.
 const TIMING_GUARD_HASH = bcrypt.hashSync('cdo2cycles-timing-guard', 12);
-const USERNAME_PATTERN = /^[a-z0-9._-]{3,40}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^[+()0-9\s-]{7,24}$/;
-const MAX_PASSWORD_BYTES = 72;
 
-function trimmed(value) {
-  return typeof value === 'string' ? value.trim() : '';
+/** Tokens record which collection they came from, so refresh/logout use the right one. */
+function accountTypeOf(user) {
+  return user?.isLocalAdmin || user instanceof Admin ? 'admin' : 'user';
+}
+
+async function findAccount(payload) {
+  if (payload.accountType === 'admin') {
+    return { account: await Admin.findById(payload.sub).select('+tokenVersion'), type: 'admin' };
+  }
+  if (payload.accountType === 'user') {
+    return { account: await User.findById(payload.sub).select('+tokenVersion'), type: 'user' };
+  }
+
+  // Tokens issued before the accountType field existed.
+  const user = await User.findById(payload.sub).select('+tokenVersion');
+  if (user) return { account: user, type: 'user' };
+  return { account: await Admin.findById(payload.sub).select('+tokenVersion'), type: 'admin' };
+}
+
+async function passwordMatches(account, password) {
+  if (!account) {
+    await bcrypt.compare(password, TIMING_GUARD_HASH);
+    return false;
+  }
+  return account.comparePassword(password);
 }
 
 function ttlToMs(ttl) {
@@ -33,17 +62,21 @@ function ttlToMs(ttl) {
 }
 
 function signAccessToken(user) {
-  return jwt.sign({ sub: user.id, role: user.role }, env.jwtAccessSecret, {
-    expiresIn: env.accessTokenTtl,
-  });
+  return jwt.sign(
+    { sub: user.id, role: user.role, accountType: accountTypeOf(user) },
+    env.jwtAccessSecret,
+    { expiresIn: env.accessTokenTtl }
+  );
 }
 
-// `tv` ties a refresh token to User.tokenVersion; logout bumps the version so
-// stolen or old refresh tokens stop working.
+// `tv` ties a refresh token to the account's tokenVersion; logout bumps the
+// version so stolen or old refresh tokens stop working.
 function signRefreshToken(user) {
-  return jwt.sign({ sub: user.id, tv: user.tokenVersion ?? 0 }, env.jwtRefreshSecret, {
-    expiresIn: env.refreshTokenTtl,
-  });
+  return jwt.sign(
+    { sub: user.id, tv: user.tokenVersion ?? 0, accountType: accountTypeOf(user) },
+    env.jwtRefreshSecret,
+    { expiresIn: env.refreshTokenTtl }
+  );
 }
 
 function refreshCookieOptions() {
@@ -106,7 +139,7 @@ export async function register(req, res, next) {
     const username = trimmed(req.body?.username).toLowerCase();
     const email = trimmed(req.body?.email).toLowerCase();
     const phone = trimmed(req.body?.phone);
-    const position = trimmed(req.body?.position);
+    const position = trimmed(req.body?.position) || 'General application';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const consent = req.body?.consent;
 
@@ -158,11 +191,12 @@ export async function register(req, res, next) {
       );
     }
 
-    const existing = await User.findOne({
-      $or: [{ username }, { email }],
-    });
+    const [existing, existingAdmin] = await Promise.all([
+      User.findOne({ $or: [{ username }, { email }] }),
+      Admin.findOne({ $or: [{ username }, { email }] }),
+    ]);
 
-    if (existing) {
+    if (existing || existingAdmin) {
       // One generic answer for both fields so this public endpoint cannot be
       // used to check whether a username or email is registered (login does
       // the same). The unique indexes remain the real guard.
@@ -176,6 +210,13 @@ export async function register(req, res, next) {
 
     const resume = req.files?.resume?.[0];
     const additionalFiles = req.files?.additionalFiles || [];
+    const resumePath = resume ? toStoredPath(resume.path) : undefined;
+    const extraPaths = additionalFiles.map((file) => toStoredPath(file.path));
+
+    // Link the application to the posted job when the title matches.
+    const job = await Job.findOne({
+      title: new RegExp(`^${escapeRegex(position)}$`, 'i'),
+    }).select('_id');
 
     const user = await User.create({
       firstName,
@@ -186,13 +227,38 @@ export async function register(req, res, next) {
       password,
       position,
       role: 'applicant',
-      resume: resume ? toStoredPath(resume.path) : undefined,
-      additionalFiles: additionalFiles.map((file) => toStoredPath(file.path)),
+      resume: resumePath,
+      additionalFiles: extraPaths,
       consentGivenAt: new Date(),
     });
 
+    let application;
+    try {
+      application = await Application.create({
+        user: user._id,
+        firstName,
+        lastName,
+        username,
+        email,
+        phone,
+        position,
+        job: job?._id,
+        note: trimmed(req.body?.note),
+        resume: resumePath,
+        additionalFiles: extraPaths,
+        consentGivenAt: new Date(),
+        status: 'New',
+        timeline: [{ status: 'New', note: 'Application received.', at: new Date() }],
+      });
+    } catch (error) {
+      // No multi-document transactions without a replica set: undo the account
+      // if the application cannot be saved. The outer catch removes the files.
+      await User.deleteOne({ _id: user._id });
+      throw error;
+    }
+
     const accessToken = issueSession(res, user);
-    return res.status(201).json({ user, accessToken });
+    return res.status(201).json({ user, application, accessToken });
   } catch (error) {
     await removeUploadedFiles(req.files);
     return next(error);
@@ -217,22 +283,30 @@ export async function login(req, res) {
 
   if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
 
-  const user = await User.findOne({
-    $or: [{ username: identifier.toLowerCase() }, { email: identifier.toLowerCase() }],
-  }).select('+password +tokenVersion');
+  // Check both collections with the same generic failure message and similar
+  // timing, so the endpoint cannot be used to enumerate accounts.
+  const lookup = { $or: [{ username: identifier.toLowerCase() }, { email: identifier.toLowerCase() }] };
+  const [admin, user] = await Promise.all([
+    Admin.findOne(lookup).select('+password +tokenVersion'),
+    User.findOne(lookup).select('+password +tokenVersion'),
+  ]);
+  const [adminMatches, userMatches] = await Promise.all([
+    passwordMatches(admin, password),
+    passwordMatches(user, password),
+  ]);
 
-  // Same message and similar timing for unknown accounts and wrong passwords
-  // so the endpoint cannot be used to check whether an email is registered.
-  const passwordMatches = user
-    ? await user.comparePassword(password)
-    : await bcrypt.compare(password, TIMING_GUARD_HASH).then(() => false);
-
-  if (!user || !passwordMatches) {
-    return res.status(401).json({ message: 'Incorrect username or password.' });
+  if (admin && admin.isActive && adminMatches) {
+    await Admin.updateOne({ _id: admin._id }, { $set: { lastLoginAt: new Date() } });
+    const accessToken = issueSession(res, admin);
+    return res.json({ user: admin, accessToken });
   }
 
-  const accessToken = issueSession(res, user);
-  return res.json({ user, accessToken });
+  if (user && userMatches) {
+    const accessToken = issueSession(res, user);
+    return res.json({ user, accessToken });
+  }
+
+  return res.status(401).json({ message: 'Incorrect username or password.' });
 }
 
 export async function refresh(req, res) {
@@ -257,16 +331,17 @@ export async function refresh(req, res) {
 
     if (!isDatabaseReady()) return sendDatabaseUnavailable(res);
 
-    const user = await User.findById(payload.sub).select('+tokenVersion');
+    const { account } = await findAccount(payload);
 
-    // Missing user, or a token issued before the last logout.
-    if (!user || (payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+    // Missing account, deactivated admin, or a token issued before the last logout.
+    if (!account || (account.role === 'admin' && account.isActive === false) ||
+        (payload.tv ?? 0) !== (account.tokenVersion ?? 0)) {
       clearRefreshCookie(res);
       return res.status(401).json({ message: 'Please sign in again.' });
     }
 
-    const accessToken = issueSession(res, user);
-    return res.json({ user, accessToken });
+    const accessToken = issueSession(res, account);
+    return res.json({ user: account, accessToken });
   } catch {
     clearRefreshCookie(res);
     return res.status(401).json({ message: 'Your session expired. Please sign in again.' });
@@ -281,8 +356,12 @@ export async function logout(req, res) {
   if (token && isDatabaseReady()) {
     try {
       const payload = jwt.verify(token, env.jwtRefreshSecret);
-      if (payload.sub !== LOCAL_ADMIN_ID && mongoose.isValidObjectId(payload.sub)) {
-        await User.updateOne({ _id: payload.sub }, { $inc: { tokenVersion: 1 } });
+      if (payload.sub !== LOCAL_ADMIN_ID) {
+        const { account, type } = await findAccount(payload);
+        if (account) {
+          const Model = type === 'admin' ? Admin : User;
+          await Model.updateOne({ _id: account._id }, { $inc: { tokenVersion: 1 } });
+        }
       }
     } catch {
       // Nothing to revoke.
