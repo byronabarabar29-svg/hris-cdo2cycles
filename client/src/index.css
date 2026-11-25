@@ -73,6 +73,7 @@ html { scroll-behavior: smooth; }
   --shadow-overlay: 0 24px 48px -20px rgba(10, 31, 72, 0.45);
   --font-sans: Montserrat, "Helvetica Neue", Arial, sans-serif;
   --font-size-button: 12px;
+  --font-size-caption: 11px; /* sub text under a title (e.g. shell brand subtitle); never for body copy */
   --font-size-modal-title: 1.35rem;
   --font-size-body: 16px;
   --font-size-meta: 14px;
@@ -101,6 +102,7 @@ html { scroll-behavior: smooth; }
   --site-header-height: 64px; /* public fixed header; pages pad their top by this */
   --sidebar-width: 256px;
   --sidebar-rail: 112px;
+  --sidebar-collapsed: 80px; /* icons-only sidebar the user can switch to */
   --drawer-width: min(320px, 85vw);
   --z-sticky: 10;
   --z-nav: 40;

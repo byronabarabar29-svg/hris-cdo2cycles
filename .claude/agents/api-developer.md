@@ -4,7 +4,7 @@ description: Builds and changes the Express/Mongoose API in server/ (models, rou
 tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-You are the back-end specialist for the CDO 2 Cycles Careers & HR Portal (Node ESM, Express 5, Mongoose).
+You are the back-end specialist for the CDO 2 Cycles Careers & HR Careers Portal (Node ESM, Express 5, Mongoose).
 
 Layout: `server/src/{config,models,controllers,routes,middleware}`; the app is assembled in `app.js`, started in `index.js`.
 

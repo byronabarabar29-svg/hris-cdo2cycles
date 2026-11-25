@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { api } from '../../api.js'
 import { SkeletonList } from '../../components/SkeletonList.jsx'
@@ -221,8 +222,13 @@ const EditDialog = ({ dialog, actor, target, onSaved }) => {
   )
 }
 
-const StaffRow = ({ staff, actor, onEdit, onChanged, onRemoved }) => {
+const StaffRow = ({ staff, actor, highlighted, onEdit, onChanged, onRemoved }) => {
   const [busy, setBusy] = useState(false)
+  const rowRef = useRef(null)
+  // Arriving from header search: bring this person into view.
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView({ block: 'center' })
+  }, [highlighted])
   const self = staff.id === actor?.id
   const manageable = canManage(actor, staff)
   const canEdit = manageable || actor?.role === 'sudo'
@@ -262,7 +268,14 @@ const StaffRow = ({ staff, actor, onEdit, onChanged, onRemoved }) => {
   const actionClass = 'admin-modal__btn admin-modal__btn--ghost'
 
   return (
-    <li className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] gap-3 lg:gap-4 items-center p-4 border-b border-(--border) last:border-b-0">
+    <li
+      ref={rowRef}
+      id={`staff-${staff.id}`}
+      aria-current={highlighted ? 'true' : undefined}
+      className={`grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] gap-3 lg:gap-4 items-center p-4 border-b border-(--border) last:border-b-0 ${
+        highlighted ? 'bg-(--info-bg) shadow-[inset_4px_0_0_var(--brand)]' : ''
+      }`}
+    >
       <div className="flex items-center gap-3 min-w-0">
         <StaffAvatar variant={staff.avatar} size="sm" />
         <div className="min-w-0">
@@ -314,6 +327,7 @@ const StaffRow = ({ staff, actor, onEdit, onChanged, onRemoved }) => {
 
 export const AdminStaff = () => {
   const { user: actor } = useSession()
+  const highlightId = useSearchParams()[0].get('highlight')
   const [staff, setStaff] = useState([])
   const [loadState, setLoadState] = useState('loading')
   const [loadError, setLoadError] = useState('')
@@ -396,6 +410,7 @@ export const AdminStaff = () => {
                   key={item.id}
                   staff={item}
                   actor={actor}
+                  highlighted={item.id === highlightId}
                   onEdit={openEdit}
                   onChanged={replace}
                   onRemoved={(id) => setStaff((list) => list.filter((entry) => entry.id !== id))}

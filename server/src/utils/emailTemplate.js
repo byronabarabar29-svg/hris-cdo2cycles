@@ -93,7 +93,7 @@ export function renderEmail({
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:${COLOR.surface};border-radius:12px;overflow:hidden;border:1px solid ${COLOR.border}">
     <tr><td style="background:${COLOR.brandDeep};padding:20px 32px">
       <div style="font-family:${FONT};font-size:18px;font-weight:700;letter-spacing:.02em;color:${COLOR.onBrand}">CDO 2 Cycles</div>
-      <div style="font-family:${FONT};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:${COLOR.onBrandMuted};padding-top:2px">Careers &amp; HR Portal</div>
+      <div style="font-family:${FONT};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:${COLOR.onBrandMuted};padding-top:2px">Careers &amp; HR Careers Portal</div>
     </td></tr>
     <tr><td style="padding:32px 32px 28px">
       <h1 style="margin:0 0 16px;font-family:${FONT};font-size:24px;line-height:1.3;font-weight:700;color:${COLOR.ink}">${escapeHtml(heading)}</h1>
@@ -101,7 +101,7 @@ export function renderEmail({
       ${detailsBlock}${button}${note}
     </td></tr>
     <tr><td style="background:${COLOR.page};padding:16px 32px;font-family:${FONT};font-size:12px;line-height:1.6;color:${COLOR.muted}">
-      This is an automated message from the CDO 2 Cycles HR Portal. Please do not reply.<br>CDO 2 Cycles Marketing Corporation &middot; Cagayan de Oro, Philippines
+      This is an automated message from the CDO 2 Cycles HR Careers Portal. Please do not reply.<br>CDO 2 Cycles Marketing Corporation &middot; Cagayan de Oro, Philippines
     </td></tr>
   </table>
 </td></tr></table></body></html>`
@@ -111,7 +111,7 @@ export function renderEmail({
     ...(details.length ? ['', ...details.map((row) => `${row.label}: ${row.value}`)] : []),
     ...(url ? ['', `${action.label}: ${url}`] : []),
     ...(footnote ? ['', footnote] : []),
-    '', '-- CDO 2 Cycles HR Portal (automated message, please do not reply)',
+    '', '-- CDO 2 Cycles HR Careers Portal (automated message, please do not reply)',
   ].join('\n')
 
   return { html, text }

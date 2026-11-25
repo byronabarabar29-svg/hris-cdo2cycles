@@ -63,11 +63,11 @@ async function send({ to, subject, ...content }) {
 export function sendStaffInvite({ to, firstName, role, invitedBy, token }) {
   return send({
     to,
-    subject: 'You are invited to the CDO 2 Cycles HR Portal',
-    preheader: `${invitedBy} invited you to the CDO 2 Cycles HR Portal.`,
+    subject: 'You are invited to the CDO 2 Cycles HR Careers Portal',
+    preheader: `${invitedBy} invited you to the CDO 2 Cycles HR Careers Portal.`,
     heading: `Hi ${firstName || 'there'},`,
     paragraphs: [
-      `${invitedBy} invited you to join the CDO 2 Cycles HR Portal.`,
+      `${invitedBy} invited you to join the CDO 2 Cycles HR Careers Portal.`,
       'Open the invitation to enter your full name and choose a password.',
     ],
     details: [
@@ -83,10 +83,10 @@ export function sendStaffInvite({ to, firstName, role, invitedBy, token }) {
 export function sendPasswordReset({ to, firstName, token }) {
   return send({
     to,
-    subject: 'Reset your HR Portal password',
+    subject: 'Reset your HR Careers Portal password',
     preheader: 'Use this link to choose a new password.',
     heading: `Hi ${firstName || 'there'},`,
-    paragraphs: ['We received a request to reset the password on your CDO 2 Cycles HR Portal account.'],
+    paragraphs: ['We received a request to reset the password on your CDO 2 Cycles HR Careers Portal account.'],
     details: [{ label: 'Link valid for', value: '1 hour, one use' }],
     action: { label: 'Reset password', url: clientLink('/admin/reset-password', token) },
     footnote: 'If you did not ask for this, ignore this email. Your password stays the same.',
@@ -99,7 +99,7 @@ export function sendEmailChangeConfirm({ to, firstName, token }) {
     subject: 'Confirm your new email address',
     preheader: 'Confirm your new email address.',
     heading: `Hi ${firstName || 'there'},`,
-    paragraphs: ['You asked to use this address for your CDO 2 Cycles HR Portal account.'],
+    paragraphs: ['You asked to use this address for your CDO 2 Cycles HR Careers Portal account.'],
     details: [{ label: 'Link valid for', value: '24 hours, one use' }],
     action: { label: 'Confirm email', url: clientLink('/admin/confirm-email', token) },
     footnote: 'If this was not you, ignore this email. Your account email stays the same.',
@@ -109,11 +109,11 @@ export function sendEmailChangeConfirm({ to, firstName, token }) {
 export function sendEmailChangedNotice({ to, firstName, newEmail }) {
   return send({
     to,
-    subject: 'Your HR Portal email was changed',
+    subject: 'Your HR Careers Portal email was changed',
     preheader: 'The email on your account was changed.',
     heading: `Hi ${firstName || 'there'},`,
     paragraphs: [
-      'The email on your CDO 2 Cycles HR Portal account was changed.',
+      'The email on your CDO 2 Cycles HR Careers Portal account was changed.',
       'If this was not you, contact your RST Admin right away.',
     ],
     tone: 'warning',
@@ -124,11 +124,11 @@ export function sendEmailChangedNotice({ to, firstName, newEmail }) {
 export function sendPasswordChangedNotice({ to, firstName }) {
   return send({
     to,
-    subject: 'Your HR Portal password was changed',
+    subject: 'Your HR Careers Portal password was changed',
     preheader: 'Your password was changed and other sessions were signed out.',
     heading: `Hi ${firstName || 'there'},`,
     paragraphs: [
-      'The password on your CDO 2 Cycles HR Portal account was just changed, and your other sessions were signed out.',
+      'The password on your CDO 2 Cycles HR Careers Portal account was just changed, and your other sessions were signed out.',
       'If this was not you, contact your RST Admin right away.',
     ],
     tone: 'warning',

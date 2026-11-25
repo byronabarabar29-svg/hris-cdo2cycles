@@ -1,4 +1,4 @@
-# CDO 2 Cycles Careers & HR Portal
+# CDO 2 Cycles Careers & HR Careers Portal
 
 MERN stack: **M**ongoDB + **E**xpress + **R**eact (Vite) + **N**ode.
 
@@ -22,7 +22,7 @@ Open http://localhost:5173. API health check: http://localhost:5000/api/health.
 The API needs MongoDB at startup and will exit with a clear error if it cannot
 connect.
 
-The HR portal lives at http://localhost:5173/admin/login. Only accounts in the
+The HR Careers Portal lives at http://localhost:5173/admin/login. Only accounts in the
 `admins` collection can sign in.
 
 ## Sample jobs

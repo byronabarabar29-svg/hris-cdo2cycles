@@ -1,6 +1,6 @@
 # Design reference
 
-A living style guide for the CDO 2 Cycles Careers & HR Portal. It renders the real `client/src/index.css`, so it cannot drift from the app.
+A living style guide for the CDO 2 Cycles Careers & HR Careers Portal. It renders the real `client/src/index.css`, so it cannot drift from the app.
 
 | File | Purpose |
 |---|---|

@@ -1,6 +1,6 @@
 # DESIGN.md: Design reference for AI agents
 
-This file is the source of truth for how the CDO 2 Cycles Careers & HR Portal looks, reads and behaves.
+This file is the source of truth for how the CDO 2 Cycles Careers & HR Careers Portal looks, reads and behaves.
 **Read it before creating or changing any UI.** If a rule here conflicts with a quick idea, follow the rule.
 If something is not covered, choose the option that is simplest, most consistent with existing components, and most accessible, then add it here.
 
@@ -19,7 +19,7 @@ If something is not covered, choose the option that is simplest, most consistent
 
 | | |
 |---|---|
-| What | Careers site + HR portal for a motorcycle dealership / service business |
+| What | Careers site + HR Careers Portal for a motorcycle dealership / service business |
 | Audiences | **Applicants** (public, mostly on mobile, often on slow data, English + Filipino readers), **HR staff** (desktop, repetitive tasks, accuracy matters) |
 | Typical roles | Service mechanic, parts clerk, sales consultant, cashier, loan/credit processor, admin, marketing |
 | Personality | Trustworthy, hands-on, local, no-nonsense. A reliable shop, not a Silicon Valley startup |
@@ -85,6 +85,7 @@ Current scale (from `index.css`; measured values are on the reference page):
 | Body | 16px | 400 | line-height 1.4 |
 | Meta | 0.9rem | 400 | `--muted` |
 | Button / nav label | 12px | 700 | Uppercase |
+| Caption (sub text under a title, e.g. the sidebar's "HR careers portal") | 11px (`--font-size-caption`) | 400 | Uppercase, +0.04em tracking, `--on-brand-muted` on blue |
 
 - Left-align text. Never justify. Max line length **70ch** for paragraphs (job descriptions).
 - One `<h1>` per page; do not skip heading levels.
@@ -172,11 +173,25 @@ Build each as a small React component in `client/src/components/` with its CSS n
 - Public header: logo/wordmark left, links ("Jobs", "About", "Contact"), single "HR login" ghost link right. **Defined today:** at 1024px and wider the nav is inline; below that (tablet and mobile) it collapses behind a 44×44px menu button (three bars, an X when open, `aria-expanded`, Escape closes and returns focus to the button). The open menu is a vertical list of 44px-tall links with the CTA as a full-width pill. Choosing a link, changing page, or tapping outside closes it; it opens with a short fade-and-drop (`--duration-base`, off under reduced motion). Implemented in `components/Navbar.jsx` as `.site-header.site-header--fixed`: fixed, exactly `--site-header-height` (64px) tall when closed, so public pages pad their top by that token; the open menu grows down over the page.
 - **Applicant area** (`user/UserNavbar.jsx`): one sticky brand-blue top bar (wordmark, "Your updates", Log out). Below 768px the four page links (Home, Roles, Credentials, Exam) become a **bottom tab bar** on `--surface` (icon above a 12px sentence-case label, current tab in `--brand` with a bar on top), `--tabbar-height` tall plus the safe-area inset. `<main class="user-main">` pads its bottom by `--bottom-nav-offset`; anything sticky to the bottom of a page uses `bottom: var(--bottom-nav-offset, 0px)` so the tab bar never covers it. At 768px and up the links sit inline in the top bar (12px uppercase, underline for the current page).
 - **Signed-in areas use `AppShell`** (`client/src/components/shell/`). **Defined today for HR** (`AdminShell`): full sidebar ≥ 1024px, icon rail 768–1023px, and below 768px a sticky top bar with a hamburger that opens a left drawer. Sidebar items are grouped by task: Overview (Dashboard) · Hiring (Applications, Jobs) · Insights (Statistics, Notifications) · Admin (Staff, managers only); account + Log out sit at the bottom.
+  - **Header (tablet and up):** a white bar (`--surface`, bottom border) above the page, sticky at `--z-nav`, with the search field (400px, shrinks on narrow screens) beside the notification bell, both aligned to the right. Below 768px it does not render; the blue top bar gets a search button (it turns the bar into the search field, with a close button) and the bell. Only one of the two bars is mounted at a time.
+  - **Collapsible sidebar:** a small round button (44px hit area, 28px circle, double-chevron icon, `aria-expanded`, `aria-controls="shell-sidebar"`) straddles the sidebar's right edge, vertically centred. It is hidden until the pointer enters the strip along the edge (16px each side) or the button receives keyboard focus; on touch screens (`hover: none`) it is always visible. It switches between the full sidebar and an icons-only strip (`--sidebar-collapsed`, 80px), and the choice is remembered in `localStorage` (`shell.sidebar.collapsed`). Collapsed: group headings become a thin rule, labels stay in the DOM but visually hidden, and each icon shows its name in a tooltip (`data-tip`) on hover and keyboard focus. The width change animates with `--duration-base` (off under reduced motion). On tablet, the labelled rail is the expanded state.
   - Sidebar labels are **sentence case, 14px bold** (easier to scan in a vertical list); group headings are 12px uppercase in `--on-brand-muted`. This is the one exception to "nav labels are uppercase".
   - The drawer is a modal: focus moves to its close button and stays inside, Esc / backdrop / any navigation closes it, focus returns to the menu button, page scroll is locked and the page behind is `inert`.
   - After moving to another section, focus goes to `<main>` and the page scrolls to the top. Child routes (`/admin/jobs/:id`) keep the parent's `pageKey` so the list keeps its state.
   - Pages rendered inside the shell must not add their own `<main>` or skip link; the shell provides both.
 - Mark the current page with `aria-current="page"` and a visible indicator (not color alone).
+
+### Header search
+- `admin/components/GlobalSearch.jsx` + `GlobalSearch.css`. A pill input (44px, `--field-border`, search icon left, a `/` key hint or a clear button right) with a results panel under it. Use this one component; do not add a second search box to the header.
+- WAI-ARIA combobox: `role="combobox"` input with `aria-expanded`, `aria-controls`, `aria-activedescendant`; the panel is a `listbox` with `group`s. Up/Down moves, Enter opens, Esc closes the panel, then clears the text, then (on phones) closes the search bar. `/` focuses the field when you are not typing elsewhere.
+- Starts at **2 characters**, waits 250 ms, and cancels the request still in flight when you type again. Results are grouped **Applicants, Employees, Staff** (the server leaves Staff out for RST Staff). Each row: initials circle (staff use their avatar), name with the typed letters underlined, and one muted line (position and status, or role). The highlighted row has a tinted fill **and** a leading bar.
+- States: searching ("Searching…" plus a spinner in the field), empty ("No people found for …"), error (danger text). A polite live region reads the result count.
+- Matches **names only**; the endpoint never returns email or phone.
+
+### Notification bell
+- `admin/components/NotificationBell.jsx` + `NotificationBell.css`. A 44px bell button with a count badge (`--accent-strong`, white 11px bold number, "9+" above 9). The count is a number, so unread is not shown by color alone, and the button's accessible name reads "Notifications, 3 unread".
+- The panel (`role="dialog"`, 380px max, full width under the top bar on phones) lists the 8 newest items: a 44px icon tile (info, success or danger tint by kind), kind label in 12px uppercase, one line of text, relative time. Unread items have an info tint **and** a leading bar. Footer link: "See all notifications". Header action: "Mark all read" (disabled when nothing is unread). Empty: "You are all caught up."
+- Esc closes it and returns focus to the bell; outside click closes it. The unread count refreshes every 60 s while the tab is visible. Items come from `/api/notifications` (derived from real activity, last 14 days); text carries names and positions only.
 
 ### Table (HR lists)
 - Dense but readable: row height 48px, sticky header, zebra not needed (use row borders).

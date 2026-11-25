@@ -73,8 +73,9 @@
 .shell-brand__title { font-size: var(--font-size-body); font-weight: 800; white-space: nowrap; }
 .shell-brand__subtitle {
   color: var(--on-brand-muted);
-  font-size: var(--font-size-button);
-  font-weight: 700;
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -260,4 +261,153 @@
 @media (prefers-reduced-motion: reduce) {
   .shell-icon-btn,
   .shell-nav__link { transition: none; }
+}
+
+/* ---------- Content column: header (tablet and up) + main ---------- */
+.shell-content { display: flex; flex-direction: column; min-width: 0; }
+.shell-content > .shell-main { flex: 1; }
+
+.shell-header { display: none; }
+@media (min-width: 768px) {
+  .shell-header {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-nav);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end; /* search sits beside the bell, at the right */
+    gap: var(--space-8);
+    min-height: var(--topbar-height);
+    padding: var(--space-8) var(--space-24);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .shell-header__search { flex: 0 1 400px; min-width: 0; }
+  .shell-header__end { display: flex; align-items: center; gap: var(--space-8); }
+}
+
+/* Phone top bar in search mode: the field takes the whole bar. */
+.shell-topbar__search { flex: 1; min-width: 0; }
+
+/* ---------- Sidebar wrapper + edge collapse button ---------- */
+.shell-sidebar-wrap { display: none; }
+@media (min-width: 768px) {
+  .shell-sidebar-wrap {
+    position: sticky;
+    top: 0;
+    z-index: calc(var(--z-nav) + 1); /* above the sticky header, so the edge button and tooltips are not covered */
+    display: block;
+    height: 100dvh;
+  }
+}
+
+/* Hover zone straddling the sidebar's right edge; the button shows while the pointer is in it. */
+.shell-edge { display: none; }
+@media (min-width: 768px) {
+  .shell-edge {
+    position: absolute;
+    top: 0;
+    right: calc(-1 * var(--space-16));
+    bottom: 0;
+    display: block;
+    width: calc(2 * var(--space-16));
+  }
+  .shell-edge__btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--on-brand);
+    cursor: pointer;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  /* The visible 28px circle; the button itself stays 44px for the hit area. */
+  .shell-edge__btn::before {
+    content: "";
+    position: absolute;
+    width: calc(var(--space-24) + var(--space-4));
+    height: calc(var(--space-24) + var(--space-4));
+    border: 1px solid var(--brand-soft);
+    border-radius: var(--radius-pill);
+    background: var(--brand-deep);
+    box-shadow: var(--shadow-overlay);
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .shell-edge__btn:hover::before { background: var(--brand); }
+  .shell-edge__icon { position: relative; width: var(--icon-size); height: var(--icon-size); }
+  .shell-edge:hover .shell-edge__btn,
+  .shell-edge:focus-within .shell-edge__btn { opacity: 1; }
+  .shell-edge__btn:focus-visible { outline: 3px solid var(--brand); outline-offset: -2px; }
+}
+/* No hover on touch screens: keep the button visible. */
+@media (min-width: 768px) and (hover: none) {
+  .shell-edge__btn { opacity: 1; }
+}
+
+/* ---------- Collapsed sidebar (user's choice): icons only ---------- */
+@media (min-width: 768px) {
+  .app-shell { transition: grid-template-columns var(--duration-base) var(--ease-out); }
+  .app-shell[data-collapsed="true"] { grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr); }
+
+  .app-shell[data-collapsed="true"] .shell-sidebar {
+    padding-right: var(--space-8);
+    padding-left: var(--space-8);
+  }
+  .app-shell[data-collapsed="true"] .shell-sidebar :is(.shell-brand__text, .shell-nav__heading, .shell-nav__label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .app-shell[data-collapsed="true"] .shell-sidebar .shell-brand { justify-content: center; }
+  .app-shell[data-collapsed="true"] .shell-sidebar .shell-nav { gap: var(--space-8); }
+  .app-shell[data-collapsed="true"] .shell-sidebar .shell-nav__link {
+    flex-direction: row;
+    justify-content: center;
+    padding: var(--space-8);
+  }
+  /* A rule stands in for each hidden group heading. */
+  .app-shell[data-collapsed="true"] .shell-sidebar .shell-nav__group + .shell-nav__group {
+    padding-top: var(--space-8);
+    border-top: 1px solid var(--brand-soft);
+  }
+  /* The hidden name, shown beside the icon on hover and keyboard focus. */
+  .app-shell[data-collapsed="true"] .shell-sidebar [data-tip]:is(:hover, :focus-visible)::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--space-8));
+    z-index: var(--z-popover);
+    padding: var(--space-4) var(--space-12);
+    border-radius: var(--radius-md);
+    background: var(--brand-deep);
+    color: var(--on-brand);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+}
+/* The sidebar scrolls (overflow-y), which would also clip the tooltips. The icon-only list is short, so on
+   screens tall enough to show all of it the clip is lifted; shorter screens keep scrolling. */
+@media (min-width: 768px) and (min-height: 640px) {
+  .app-shell[data-collapsed="true"] .shell-sidebar { overflow: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell,
+  .shell-edge__btn,
+  .shell-edge__btn::before { transition: none; }
 }
