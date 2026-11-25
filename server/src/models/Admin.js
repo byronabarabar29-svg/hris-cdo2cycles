@@ -55,6 +55,8 @@ const adminSchema = new mongoose.Schema(
     emailChange: { type: tokenSchema, select: false },
     tokenVersion: { type: Number, default: 0 },
     passwordChangedAt: { type: Date },
+    // Notifications newer than this are "unread" for this staff member.
+    notificationsReadAt: { type: Date, select: false },
   },
   { timestamps: true }
 )
@@ -84,6 +86,7 @@ adminSchema.set('toJSON', {
     delete ret.emailChange
     delete ret.pendingEmail
     delete ret.tokenVersion
+    delete ret.notificationsReadAt
     delete ret.__v
     ret.id = String(doc._id)
     return ret

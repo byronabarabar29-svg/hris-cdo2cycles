@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="../../client/src/admin/admin-modal.css" />
   <link rel="stylesheet" href="../../client/src/components/DatePicker.css" />
   <link rel="stylesheet" href="../../client/src/components/shell/AppShell.css" />
+  <link rel="stylesheet" href="../../client/src/admin/components/GlobalSearch.css" />
+  <link rel="stylesheet" href="../../client/src/admin/components/NotificationBell.css" />
   <link rel="stylesheet" href="../../client/src/components/SkeletonList.css" />
   <link rel="stylesheet" href="../../client/src/components/ResponsivePanel.css" />
   <link rel="stylesheet" href="../../client/src/components/StickyApplyBar.css" />
@@ -49,6 +51,7 @@
         <li><a href="#staff">Staff accounts</a></li>
         <li><a href="#datepicker">Date picker</a></li>
         <li><a href="#shell">App shell</a></li>
+        <li><a href="#hrheader">Header, search, bell</a></li>
         <li><a href="#patterns">Page patterns</a></li>
         <li><a href="#header">Header</a></li>
         <li><a href="#responsive">Responsive</a></li>
@@ -469,14 +472,14 @@
           <p class="ref-shell__caption">Phone top bar (below 768px)</p>
           <header class="shell-topbar">
             <button type="button" class="shell-icon-btn" aria-label="Open menu"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
-            <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span><span class="shell-brand__subtitle">HR portal</span></span></a>
+            <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span><span class="shell-brand__subtitle">HR Careers Portal</span></span></a>
             <div class="shell-topbar__actions"><a href="#" class="shell-icon-btn" aria-label="Notifications"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></a></div>
           </header>
         </div>
         <div class="ref-shell__frame">
           <p class="ref-shell__caption">Sidebar (1024px and up; the phone drawer shows the same list)</p>
           <aside class="shell-sidebar">
-            <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span><span class="shell-brand__subtitle">HR portal</span></span></a>
+            <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span><span class="shell-brand__subtitle">HR Careers Portal</span></span></a>
             <nav class="shell-nav" aria-label="HR navigation (specimen)">
               <div class="shell-nav__group"><p class="shell-nav__heading">Overview</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="shell-nav__label">Dashboard</span></a></li></ul></div>
               <div class="shell-nav__group"><p class="shell-nav__heading">Hiring</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link" aria-current="page"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="shell-nav__label">Applications</span></a></li><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span class="shell-nav__label">Jobs</span></a></li></ul></div>
@@ -485,6 +488,53 @@
             </nav>
             <ul class="shell-footer"><li><button type="button" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span class="shell-nav__label">Log out</span></button></li></ul>
           </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEADER, SEARCH, BELL, COLLAPSED SIDEBAR -->
+    <section id="hrheader" class="ref-section" data-shot>
+      <h2>HR header, search, notification bell and collapsed sidebar</h2>
+      <p class="ref-lead">Tablet and up: a white header over the page holds <code>GlobalSearch</code> (people by name) and <code>NotificationBell</code>. The sidebar can be collapsed to icons with a round button on its right edge, which appears when the pointer is near the edge (or on keyboard focus); the choice is remembered. Highlighted search rows and unread notifications use a tint <strong>and</strong> a leading bar, and the badge is a number, so neither relies on color alone.</p>
+      <div class="ref-shell" inert>
+        <div class="ref-shell__frame">
+          <p class="ref-shell__caption">Header bar</p>
+          <header class="shell-header">
+            <div class="shell-header__search"><div class="gsearch"><div class="gsearch__field"><svg class="gsearch__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="gsearch__input" type="search" placeholder="Search applicants, employees, staff" aria-label="Search people (specimen)" /><span class="gsearch__end" aria-hidden="true"><span class="gsearch__key">/</span></span></div></div></div>
+            <div class="shell-header__end"><div class="bell"><button type="button" class="bell__btn" aria-label="Notifications, 2 unread"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bell__badge" aria-hidden="true">2</span></button></div></div>
+          </header>
+        </div>
+        <div class="ref-popovers">
+          <div>
+            <p class="ref-shell__caption">Search results (typed "ju")</p>
+            <div class="gsearch"><div class="gsearch__panel" role="presentation">
+              <ul class="gsearch__group"><li><p class="gsearch__heading">Applicants</p></li>
+                <li class="gsearch__option" aria-selected="true"><span class="gsearch__initials">JD</span><span class="gsearch__text"><span class="gsearch__name"><mark>Ju</mark>an Dela Cruz</span><span class="gsearch__sub">Service Mechanic · New</span></span></li>
+                <li class="gsearch__option"><span class="gsearch__initials">JS</span><span class="gsearch__text"><span class="gsearch__name"><mark>Ju</mark>ana Santos</span><span class="gsearch__sub">Parts Clerk · Interview</span></span></li></ul>
+              <ul class="gsearch__group"><li><p class="gsearch__heading">Employees</p></li>
+                <li class="gsearch__option"><span class="gsearch__initials">JB</span><span class="gsearch__text"><span class="gsearch__name"><mark>Ju</mark>anito Bautista</span><span class="gsearch__sub">Employee · Sales Consultant</span></span></li></ul>
+              <ul class="gsearch__group"><li><p class="gsearch__heading">Staff</p></li>
+                <li class="gsearch__option"><span class="gsearch__initials">JN</span><span class="gsearch__text"><span class="gsearch__name"><mark>Ju</mark>an Navarro</span><span class="gsearch__sub">RST Staff</span></span></li></ul>
+            </div></div>
+          </div>
+          <div>
+            <p class="ref-shell__caption">Notification panel</p>
+            <div class="bell"><div class="bell__panel" role="presentation">
+              <div class="bell__head"><h3 class="bell__title">Notifications</h3><button type="button" class="bell__link">Mark all read</button></div>
+              <ul class="bell__list">
+                <li><button type="button" class="bell__item" data-unread="true"><span class="bell__icon"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg></span><span class="bell__body"><span class="bell__kind">New application</span><span class="bell__text">Juan Dela Cruz applied for Service Mechanic.</span><span class="bell__time">2 hours ago</span></span></button></li>
+                <li><button type="button" class="bell__item"><span class="bell__icon bell__icon--success"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span class="bell__body"><span class="bell__kind">Hired</span><span class="bell__text">Ana Lim was marked Hired for Cashier.</span><span class="bell__time">Yesterday</span></span></button></li>
+              </ul>
+              <div class="bell__foot"><a href="#" class="bell__link">See all notifications</a></div>
+            </div></div>
+          </div>
+          <div>
+            <p class="ref-shell__caption">Collapsed sidebar (icons only, 80px); edge button shown on hover</p>
+            <div class="ref-collapsed"><aside class="shell-sidebar">
+              <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span></span></a>
+              <nav class="shell-nav" aria-label="HR navigation (collapsed specimen)"><div class="shell-nav__group"><p class="shell-nav__heading">Overview</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link" data-tip="Dashboard"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="shell-nav__label">Dashboard</span></a></li></ul></div><div class="shell-nav__group"><p class="shell-nav__heading">Hiring</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link" aria-current="page" data-tip="Applications"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="shell-nav__label">Applications</span></a></li><li><a href="#" class="shell-nav__link" data-tip="Jobs"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span class="shell-nav__label">Jobs</span></a></li></ul></div><div class="shell-nav__group"><p class="shell-nav__heading">Insights</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link" data-tip="Statistics"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span class="shell-nav__label">Statistics</span></a></li><li><a href="#" class="shell-nav__link" data-tip="Notifications"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="shell-nav__label">Notifications</span></a></li></ul></div><div class="shell-nav__group"><p class="shell-nav__heading">Admin</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link" data-tip="Staff"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="shell-nav__label">Staff</span></a></li></ul></div></nav>
+            </aside><div class="shell-edge"><button type="button" class="shell-edge__btn" aria-label="Expand sidebar" aria-expanded="false"><svg class="shell-edge__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg></button></div></div>
+          </div>
         </div>
       </div>
     </section>

@@ -195,3 +195,21 @@ h3.sub { font-size: var(--ref-text-lg); font-weight: 700; margin: var(--ref-spac
 .ref-patterns .skeleton-list { animation: none; }
 .ref-patterns .detail-sheet { position: static; width: 100%; min-height: 220px; border: 1px solid var(--border); }
 .ref-patterns .sticky-apply { position: static; display: block; }
+
+/* Header / collapsed-sidebar specimens (independent of the viewport width) */
+.ref-shell .shell-header { position: static; display: flex; max-width: 760px; }
+.ref-collapsed { width: var(--sidebar-collapsed); }
+.ref-collapsed .shell-sidebar { width: var(--sidebar-collapsed); padding: var(--space-16) var(--space-8); }
+.ref-collapsed .shell-sidebar :is(.shell-brand__text, .shell-nav__heading, .shell-nav__label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ref-collapsed .shell-sidebar .shell-nav { gap: var(--space-8); }
+.ref-collapsed .shell-sidebar .shell-nav__link { justify-content: center; padding: var(--space-8); }
+.ref-collapsed .shell-sidebar .shell-nav__group + .shell-nav__group { padding-top: var(--space-8); border-top: 1px solid var(--brand-soft); }
+.ref-popovers { display: flex; flex-wrap: wrap; gap: var(--space-24); align-items: flex-start; }
+.ref-popovers .gsearch__panel, .ref-popovers .bell__panel { position: static; animation: none; }
+.ref-popovers .gsearch { width: min(480px, 100%); }
+.ref-popovers .bell { width: min(380px, 100%); }
+.ref-collapsed { position: relative; }
+.ref-collapsed .shell-edge { display: block; position: absolute; top: 0; bottom: 0; right: calc(-1 * var(--space-16)); width: calc(2 * var(--space-16)); }
+.ref-collapsed .shell-edge__btn { position: absolute; top: 50%; left: 50%; display: inline-flex; align-items: center; justify-content: center; width: var(--touch-target); height: var(--touch-target); padding: 0; border: 0; background: transparent; color: var(--on-brand); opacity: 1; transform: translate(-50%, -50%); }
+.ref-collapsed .shell-edge__btn::before { content: ""; position: absolute; width: calc(var(--space-24) + var(--space-4)); height: calc(var(--space-24) + var(--space-4)); border: 1px solid var(--brand-soft); border-radius: var(--radius-pill); background: var(--brand-deep); box-shadow: var(--shadow-overlay); }
+.ref-collapsed .shell-edge__icon { position: relative; width: var(--icon-size); height: var(--icon-size); }

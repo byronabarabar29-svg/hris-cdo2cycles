@@ -29,7 +29,7 @@ export const AdminLogin = () => {
     try {
       const data = await api.login({ identifier, password })
       if (!isStaff(data.user)) {
-        throw new Error('This account cannot sign in to the HR portal.')
+        throw new Error('This account cannot sign in to the HR Careers Portal.')
       }
       setAccessToken(data.accessToken)
       notify('success', 'Signed in', 'Welcome back!')

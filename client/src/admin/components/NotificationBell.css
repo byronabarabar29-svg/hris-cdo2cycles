@@ -1,0 +1,154 @@
+/* Notification bell + panel. Tokens only; see DESIGN.md "Notification bell". */
+
+.bell { position: relative; }
+
+/* 44x44 icon button. White surface by default; on the blue phone top bar it flips to light-on-blue. */
+.bell .bell__btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.bell .bell__btn:hover,
+.bell .bell__btn[aria-expanded="true"] { background: var(--info-bg); }
+.bell .bell__btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.shell-topbar .bell .bell__btn { color: var(--on-brand); }
+.shell-topbar .bell .bell__btn:hover,
+.shell-topbar .bell .bell__btn[aria-expanded="true"] { background: var(--brand-deep); }
+.shell-topbar .bell .bell__btn:focus-visible { outline-color: var(--on-brand); }
+
+/* Count badge: a number, so unread is not shown by color alone. */
+.bell__badge {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  min-width: var(--space-16);
+  height: var(--space-16);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent-strong);
+  color: var(--on-brand);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: var(--space-16);
+  text-align: center;
+  pointer-events: none;
+}
+
+.bell__panel {
+  position: absolute;
+  top: calc(100% + var(--space-8));
+  right: 0;
+  z-index: var(--z-popover);
+  width: min(380px, calc(100vw - var(--space-16)));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+  animation: bell-in var(--duration-base) var(--ease-out);
+}
+.bell__head,
+.bell__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16);
+}
+.bell__head { border-bottom: 1px solid var(--border); }
+.bell__foot { border-top: 1px solid var(--border); }
+.bell__title { margin: 0; font-size: var(--font-size-meta); font-weight: 800; text-transform: uppercase; }
+.bell .bell__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-size: var(--font-size-button);
+  font-weight: 700;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.bell .bell__link:hover:not(:disabled) { background: var(--info-bg); }
+.bell .bell__link:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+.bell .bell__link:disabled { color: var(--muted); cursor: not-allowed; }
+
+.bell__list { max-height: min(60dvh, 420px); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.bell .bell__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bell__list li:last-child .bell__item { border-bottom: 0; }
+.bell .bell__item:hover { background: var(--surface-muted); }
+.bell .bell__item:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+/* Unread: tint plus a leading bar. */
+.bell .bell__item[data-unread="true"] { background: var(--info-bg); box-shadow: inset 4px 0 0 var(--brand); }
+.bell__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-md);
+  background: var(--info-bg);
+  color: var(--info);
+}
+.bell__icon--success { background: var(--success-bg); color: var(--success); }
+.bell__icon--danger { background: var(--danger-bg); color: var(--danger); }
+.bell__item[data-unread="true"] .bell__icon { background: var(--surface); }
+.bell__body { display: flex; flex-direction: column; min-width: 0; gap: var(--space-4); }
+.bell__kind { color: var(--muted); font-size: var(--font-size-button); font-weight: 700; text-transform: uppercase; }
+.bell__text { font-size: var(--font-size-meta); line-height: 1.4; }
+.bell__time { color: var(--muted); font-size: var(--font-size-small); }
+.bell__state { margin: 0; padding: var(--space-24) var(--space-16); color: var(--muted); font-size: var(--font-size-meta); text-align: center; }
+.bell__state--error { color: var(--danger); }
+.bell__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@keyframes bell-in {
+  from { opacity: 0; transform: translateY(calc(-1 * var(--space-4))); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Phone: the panel spans the screen under the top bar. */
+@media (max-width: 767px) {
+  .shell-topbar .bell__panel {
+    position: fixed;
+    top: calc(var(--topbar-height) + env(safe-area-inset-top) + var(--space-4));
+    right: var(--space-8);
+    left: var(--space-8);
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bell__panel { animation: none; }
+  .bell .bell__btn { transition: none; }
+}

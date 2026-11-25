@@ -35,7 +35,7 @@ export const ConfirmEmail = () => {
 
         {(state === 'idle' || state === 'working') && (
           <>
-            <p className="text-sm text-(--muted)">Confirm to start using this address for your HR Portal account.</p>
+            <p className="text-sm text-(--muted)">Confirm to start using this address for your HR Careers Portal account.</p>
             <button type="button" className="admin-modal__btn" onClick={confirm} disabled={state === 'working'}>
               {state === 'working' ? 'Confirming…' : 'Confirm email'}
             </button>

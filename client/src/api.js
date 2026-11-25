@@ -195,6 +195,12 @@ export const api = {
 
   // HR staff team (Sudo > RST Admin > RST Staff)
   listAdmins: (params = '') => http.get(`/admins${params}`),
+
+  // Header: people search and the notification bell
+  searchPeople: (q, options = {}) => http.get('/search/people', { params: { q }, signal: options.signal }),
+  listNotifications: () => http.get('/notifications'),
+  notificationSummary: () => http.get('/notifications/summary'),
+  markNotificationsRead: () => http.post('/notifications/read'),
   getAdmin: (id) => http.get(`/admins/${id}`),
   inviteStaff: (payload) => http.post('/admins/invite', payload),
   resendInvite: (id) => http.post(`/admins/${id}/resend-invite`),

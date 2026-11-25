@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   LuBell,
   LuBriefcase,
@@ -16,6 +16,8 @@ import { AppShell } from '../../components/shell/AppShell.jsx'
 import { StaffAvatar } from '../../components/StaffAvatar.jsx'
 import { ROLE_LABELS, isManager } from '../../utils/roles.js'
 import { PROFILE_EVENT } from '../pages/AdminAccount.jsx'
+import { GlobalSearch } from './GlobalSearch.jsx'
+import { NotificationBell } from './NotificationBell.jsx'
 
 /* Grouped by task so HR can find things by what they are doing. */
 const navGroups = (user) => [
@@ -83,14 +85,11 @@ export const AdminShell = ({ children }) => {
   return (
     <AppShell
       navLabel="HR navigation"
-      brand={{ to: '/admin/index', title: 'CDO 2 Cycles', subtitle: 'HR portal' }}
+      brand={{ to: '/admin/index', title: 'CDO 2 Cycles', subtitle: 'HR Careers Portal' }}
       groups={navGroups(user)}
       footer={footer}
-      actions={
-        <NavLink to="/admin/notifications" className="shell-icon-btn" aria-label="Notifications">
-          <LuBell aria-hidden="true" className="shell-icon" />
-        </NavLink>
-      }
+      search={(props) => <GlobalSearch {...props} />}
+      actions={<NotificationBell />}
       // /admin/jobs and /admin/jobs/:id share a key so the list keeps its state.
       pageKey={pathname.split('/').slice(0, 3).join('/')}
     >

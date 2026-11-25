@@ -21,6 +21,9 @@ export const MANAGER_ROLES = ['sudo', 'rst_admin']
 
 export const isStaffRole = (role) => STAFF_ROLES.includes(role)
 
+/** Accepts a role string or anything with a `role` (req.auth, a user). */
+export const isManager = (subject) => MANAGER_ROLES.includes(typeof subject === 'string' ? subject : subject?.role)
+
 /** Account creation time; falls back to the ObjectId timestamp for old records. */
 export function createdTime(account) {
   if (account?.createdAt) return new Date(account.createdAt).getTime()

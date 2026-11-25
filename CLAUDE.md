@@ -1,6 +1,6 @@
-# CDO 2 Cycles Careers & HR Portal
+# CDO 2 Cycles Careers & HR Careers Portal
 
-MERN app for a Yamaha motorcycle dealership in Cagayan de Oro (PH): public careers site + HR portal.
+MERN app for a Yamaha motorcycle dealership in Cagayan de Oro (PH): public careers site + HR Careers Portal.
 
 ```
 client/   React 19 + Vite, plain CSS + Tailwind v4 via tokens only, Motion for animation (dev :5173, proxies /api -> :5000)

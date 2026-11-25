@@ -64,7 +64,7 @@ export const AcceptInvite = () => {
     setIsSubmitting(true)
     try {
       await api.acceptInvite({ token, ...names, password, confirmPassword })
-      notify('success', 'Account ready', 'Welcome to the CDO 2 Cycles HR Portal.')
+      notify('success', 'Account ready', 'Welcome to the CDO 2 Cycles HR Careers Portal.')
       navigate('/admin/index', { replace: true })
     } catch (error) {
       setFormError(error.message)
