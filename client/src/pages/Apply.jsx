@@ -1,15 +1,53 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { api } from '../api.js'
 import { ApplicationForm } from '../components/ApplicationForm.jsx'
-import { roleMeta, roles } from '../data/roles.js'
 import './Index.css'
 import './Apply.css'
 
+const typeLabel = (type) =>
+  type ? type.charAt(0).toUpperCase() + type.slice(1) : 'Full-time'
+
 export const Apply = () => {
   const [searchParams] = useSearchParams()
-  const selectedRole = roles.find(
-    (role) => String(role.id) === searchParams.get('role')
-  )
+  const jobId = searchParams.get('job')
+  const [job, setJob] = useState(null)
+  const [status, setStatus] = useState(jobId ? 'loading' : 'ready')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!jobId) {
+      setJob(null)
+      setError('')
+      setStatus('ready')
+      return undefined
+    }
+
+    let active = true
+    setError('')
+    setStatus('loading')
+    const loadJob = async () => {
+      try {
+        const data = await api.getJob(jobId)
+        if (!active) return
+        setJob(data)
+        setStatus('ready')
+      } catch (requestError) {
+        if (!active) return
+        setJob(null)
+        setError(requestError.message)
+        setStatus('ready')
+      }
+    }
+    loadJob()
+    return () => {
+      active = false
+    }
+  }, [jobId])
+
+  const meta = job
+    ? [job.department, typeLabel(job.type), job.location].filter(Boolean).join(' · ')
+    : 'Choose the role you want to apply for. It takes about 2 minutes.'
 
   return (
     <div className='careers-page apply-page'>
@@ -26,12 +64,14 @@ export const Apply = () => {
               Job application
             </p>
             <h1 id='apply-heading'>
-              {selectedRole ? selectedRole.title : 'Apply for a role'}
+              {job ? job.title : 'Apply for a role'}
             </h1>
             <p className='apply-lead'>
-              {selectedRole
-                ? roleMeta(selectedRole)
-                : 'Choose the role you want to apply for. It takes about 2 minutes.'}
+              {status === 'loading'
+                ? 'Loading the role…'
+                : error
+                  ? 'We could not load that role. You can still send a general application.'
+                  : meta}
             </p>
           </div>
         </section>
@@ -44,7 +84,7 @@ export const Apply = () => {
                 Fields marked (required) must be filled in. Your details stay private and are
                 only used to review your application.
               </p>
-              <ApplicationForm role={selectedRole} />
+              <ApplicationForm job={job} error={error} />
             </div>
 
             <aside className='apply-aside' aria-labelledby='apply-next-heading'>

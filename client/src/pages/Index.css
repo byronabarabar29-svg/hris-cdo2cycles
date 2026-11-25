@@ -158,6 +158,7 @@
 }
 
 .careers-stat {
+  min-width: 0;
   padding: var(--space-14) var(--space-16);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--radius-md);
@@ -316,6 +317,79 @@
   color: var(--muted);
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.careers-section__filter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.careers-filter__label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.careers-filter__select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  color: black;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.careers-filter__select::-moz-focus-inner {
+  color: white;
+  min-width: fit-content;
+
+}
+
+.careers-filter__select:hover {
+  border-color: var(--brand);
+}
+
+.careers-filter__select:focus-visible {
+  outline: 3px solid var(--on-brand);
+  outline-offset: 2px;
+}
+
+/* The filter lives inside the translucent "Location" stat tile in the hero. */
+.careers-stat__select {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--on-brand);
+  font-size: inherit;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.careers-stat__select:hover,
+.careers-stat__select:focus {
+  border-color: transparent;
+}
+
+.careers-stat__select:focus-visible {
+  outline: 2px solid var(--on-brand);
+  outline-offset: 4px;
+}
+
+.careers-stat__select option {
+  color: #111827;
+  background-color: #ffffff;
 }
 
 /* --------------------------------------------------------- Role cards --- */
@@ -793,6 +867,9 @@ a.careers-review__tag:hover {
 
 /* ------------------------------------------------- Application modal --- */
 .application-form.modal-box {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(560px, calc(100vw - var(--space-32)));
   max-width: 560px;
   max-height: calc(100vh - var(--space-32));

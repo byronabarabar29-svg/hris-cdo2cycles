@@ -1,8 +1,28 @@
-import React from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { api } from '../api.js'
+import { useSession } from '../layout/SessionGuard.jsx'
 import './Index.css'
 import logo from '../../media/images/logo.png';
-import { roles } from '../data/roles.js';
+
+const summaryOf = (description = '') => {
+  const text = String(description).replace(/\s+/g, ' ').trim()
+  return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text
+}
+
+// The API stores lowercase type/status values; the cards show readable labels.
+const toRole = (job) => ({
+  id: job._id,
+  title: job.title,
+  department: job.department || 'General',
+  type: job.type ? job.type.charAt(0).toUpperCase() + job.type.slice(1) : 'Full-time',
+  location: job.location || 'Cagayan de Oro City',
+  status: {
+    label: job.status === 'open' ? 'Hiring now' : 'Closed',
+    tone: job.status === 'open' ? 'success' : '',
+  },
+  summary: summaryOf(job.description),
+})
 
 // Sample reviews: replace `quote` and `detail` with real, permissioned quotes
 // from Indeed, Glassdoor or your team, then set `sample: false` and fill in
@@ -52,13 +72,56 @@ const initials = (name) =>
     .toUpperCase()
 
 
-const stats = [
-  { label: 'Open roles', value: `${roles.length}` },
-  { label: 'Location', value: 'Cagayan de Oro' },
-  { label: 'Schedule', value: 'Full-time' },
-]
-
 export const Index = () => {
+  const [selectedCity, setSelectedCity] = useState('all')
+  const [jobs, setJobs] = useState([])
+  const [loadState, setLoadState] = useState('loading')
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const { user } = useSession()
+
+  useEffect(() => {
+    let active = true
+    setError('')
+    const loadJobs = async () => {
+      try {
+        const data = await api.listJobs('?status=open')
+        if (!active) return
+        setJobs(data)
+        setLoadState('ready')
+      } catch (requestError) {
+        if (!active) return
+        setError(requestError.message)
+        setLoadState('error')
+      }
+    }
+    loadJobs()
+    return () => {
+      active = false
+    }
+  }, [reloadKey])
+
+  const roles = useMemo(() => jobs.filter((job) => job.status === 'open').map(toRole), [jobs])
+  const roleCities = useMemo(
+    () => [...new Set(roles.map((role) => role.location))].sort((a, b) => a.localeCompare(b)),
+    [roles]
+  )
+
+  const visibleRoles =
+    selectedCity === 'all'
+      ? roles
+      : roles.filter((role) => role.location === selectedCity)
+
+  const stats = [
+    { label: 'Open roles', value: `${visibleRoles.length}` },
+    { label: 'Location', control: 'location' },
+    { label: 'Schedule', value: 'Full-time' },
+  ]
+
+  const handleLocationChange = (event) => {
+    setSelectedCity(event.target.value)
+  }
+
   return (
     <div className='careers-page'>
       <a className='careers-skip' href='#main'>Skip to content</a>
@@ -81,14 +144,40 @@ export const Index = () => {
               </p>
               <div className='careers-actions'>
                 <a className='button accent' href='#roles'>View open roles</a>
-                <Link className='careers-text-link' to='/login'>Already applied? Sign in</Link>
+                {user ? (
+                  <Link className='careers-text-link' to={`/user/${user.id}/index`}>
+                    Back to your dashboard
+                  </Link>
+                ) : (
+                  <Link className='careers-text-link' to='/login'>Already applied? Sign in</Link>
+                )}
 
               </div>
               <dl className='careers-stats'>
                 {stats.map((stat) => (
                   <div className='careers-stat' key={stat.label}>
-                    <dt>{stat.label}</dt>
-                    <dd>{stat.value}</dd>
+                    <dt>{stat.label} 
+                    </dt>
+                    <dd>
+                      {stat.control === 'location' ? (
+                        <select
+                          id='location-filter'
+                          className='careers-filter__select careers-stat__select'
+                          aria-label='Filter by location'
+                          value={selectedCity}
+                          onChange={handleLocationChange}
+                        >
+                          <option value='all'>All locations</option>
+                          {roleCities.map((city) => (
+                            <option key={city} value={city}>
+                              {city}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        stat.value
+                      )}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -110,10 +199,30 @@ export const Index = () => {
                 <p className='careers-eyebrow' id='roles'>Open positions</p>
                 <h2>Open roles</h2>
               </div>
-              <p className='careers-section__note'>{roles.length} positions in Cagayan de Oro</p>
+              <p className='careers-section__note'>
+                {visibleRoles.length} position{visibleRoles.length === 1 ? '' : 's'}
+              </p>
             </div>
+            {loadState === 'error' && (
+              <div className='careers-section__head' role='alert'>
+                <p className='careers-section__note'>
+                  We could not load open roles. {error} Check your connection and try again.
+                </p>
+                <button className='button' type='button' onClick={() => setReloadKey((key) => key + 1)}>
+                  Retry
+                </button>
+              </div>
+            )}
+            {loadState === 'loading' && (
+              <p className='careers-section__note' role='status'>Loading open roles…</p>
+            )}
+            {loadState === 'ready' && visibleRoles.length === 0 && (
+              <p className='careers-section__note'>
+                No open roles right now. Please check back soon.
+              </p>
+            )}
             <div className='careers-roles'>
-              {roles.map((role) => (
+              {visibleRoles.map((role) => (
                 <article className='careers-role' key={role.id}>
                   <div className='careers-role__top'>
                     <div>
@@ -129,7 +238,7 @@ export const Index = () => {
                   <p className='careers-role__summary'>{role.summary}</p>
                   <Link
                     className='careers-role__apply'
-                    to={`/apply?role=${role.id}`}
+                    to={`/apply?job=${role.id}`}
                   >
                     Apply for this role
                     <svg

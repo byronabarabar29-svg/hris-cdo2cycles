@@ -25,7 +25,7 @@ After changing UI or `client/src/index.css`, run `npm run docs:screenshots`, loo
 - Never read or commit `.env`; add new variables to `server/.env.example`.
 - Sample data should reflect a motorcycle dealership (service mechanic, parts clerk, sales consultant), not bicycles.
 - Applicant data is personal data (Philippine Data Privacy Act): collect the minimum, protect HR routes with auth.
-- Auth: JWT access token (Bearer) + httpOnly refresh cookie. Public applicant sign-up is `POST /api/auth/register`; HR writes need an admin account (`npm run create-admin --prefix server`).
+- Auth: JWT access token (Bearer) + httpOnly refresh cookie. Applicants live in `users`, HR staff in `admins` (bootstrapped from `ADMIN_*` env on startup, or `npm run create-admin --prefix server`). Public applicant sign-up is `POST /api/auth/register`; HR writes need an admin account.
 
 ## Subagents (`.claude/agents/`)
 - `ui-designer`: front-end/CSS work, follows DESIGN.md

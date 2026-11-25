@@ -3,7 +3,8 @@ import logo from '../../media/images/logo.png'
 import './Login.css'
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { useNavigate } from 'react-router-dom';
-import { api, setAccessToken } from '../api.js';
+import { api, setAccessToken } from '../api.js'
+import { notify } from '../utils/notify.js'
 
 
 export const Login = () => {
@@ -21,17 +22,20 @@ export const Login = () => {
     event.preventDefault()
     setError('')
     setIsSubmitting(true)
-
     try {
       const data = await api.login({ username, password })
       setAccessToken(data.accessToken)
-      navigate(data.user?.role === 'admin' ? '/admin/index' : '/', { replace: true })
+      notify('success', 'Signed in', 'Welcome back!')
+      if (data.user?.role === 'admin') navigate('/admin/index')
+      else navigate(`/user/${data.user.id}/index`)
     } catch (requestError) {
       setError(requestError.message)
+      notify('error', 'Sign in failed', requestError.message)
     } finally {
       setIsSubmitting(false)
     }
   }
+
 
   return (
     <div className='login-page'>
@@ -45,7 +49,7 @@ export const Login = () => {
             onClick={goBack}
             aria-label='Go back'
           >
-            <IoIosArrowRoundBack size={30} aria-hidden='true' />
+            <IoIosArrowRoundBack onClick={() => navigate(-1)} size={30} aria-hidden='true' />
           </button>
           <p>Go Back</p>
         </div>

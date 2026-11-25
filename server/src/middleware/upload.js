@@ -1,87 +1,87 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import multer from 'multer';
-import { env } from '../config/env.js';
+import fs from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import multer from 'multer'
+import { env } from '../config/env.js'
+import { ApiError } from './error.js'
 
-export const uploadsRoot = fileURLToPath(new URL('../../uploads', import.meta.url));
-const applicationDir = path.join(uploadsRoot, 'applications');
+const here = path.dirname(fileURLToPath(import.meta.url))
+export const uploadDir = path.resolve(here, '../../uploads')
 
-fs.mkdirSync(applicationDir, { recursive: true });
+fs.mkdirSync(uploadDir, { recursive: true })
 
-const allowedExtensions = new Set(['.pdf', '.doc', '.docx']);
-const allowedMimeTypes = new Set([
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]);
+const documentTypes = {
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+}
+
+const imageTypes = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+}
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, applicationDir),
+  destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    cb(null, `${Date.now()}-${crypto.randomUUID()}${extension}`);
+    const extension = path.extname(file.originalname).toLowerCase()
+    cb(null, `${randomUUID()}${extension}`)
   },
-});
+})
 
-function fileFilter(req, file, cb) {
-  const extension = path.extname(file.originalname).toLowerCase();
-
-  if (!allowedExtensions.has(extension) || !allowedMimeTypes.has(file.mimetype)) {
-    const error = new Error('Only PDF, DOC or DOCX files are allowed.');
-    error.status = 400;
-    return cb(error);
+function makeFilter(types, message) {
+  return (req, file, cb) => {
+    const extension = path.extname(file.originalname).toLowerCase()
+    if (!types[extension] || file.mimetype !== types[extension]) {
+      return cb(new ApiError(400, message))
+    }
+    return cb(null, true)
   }
-
-  return cb(null, true);
 }
 
-export const applyFilesUpload = multer({
+const documentFilter = makeFilter(documentTypes, 'Upload PDF, DOC or DOCX files only.')
+const imageFilter = makeFilter(imageTypes, 'Upload a JPG, PNG or WEBP image only.')
+
+export const upload = multer({
   storage,
-  fileFilter,
+  fileFilter: documentFilter,
   limits: {
-    fileSize: env.maxUploadSizeMb * 1024 * 1024,
+    fileSize: env.maxUploadMb * 1024 * 1024,
     files: 4,
   },
-}).fields([
+})
+
+export const applicationUpload = upload.fields([
   { name: 'resume', maxCount: 1 },
   { name: 'additionalFiles', maxCount: 3 },
-]);
+])
 
-/** Stores a portable path (forward slashes) for the database. */
-export function toStoredPath(filePath) {
-  return path.relative(uploadsRoot, filePath).split(path.sep).join('/');
-}
+// Extra files an applicant adds after applying. They are appended to the
+// latest application so HR sees them in the existing review screen.
+export const userDocumentUpload = multer({
+  storage,
+  fileFilter: documentFilter,
+  limits: {
+    fileSize: env.maxUploadMb * 1024 * 1024,
+    files: 3,
+  },
+}).array('documents', 3)
 
-/**
- * Deletes stored uploads by the portable paths saved on a User (see
- * toStoredPath). Paths that resolve outside the uploads folder are ignored so a
- * tampered database value can never delete an unrelated file.
- */
-export async function removeStoredFiles(storedPaths) {
-  const root = path.resolve(uploadsRoot) + path.sep;
+export const profilePictureUpload = multer({
+  storage,
+  fileFilter: imageFilter,
+  limits: {
+    fileSize: env.profilePhotoMaxMb * 1024 * 1024,
+    files: 1,
+  },
+}).single('profilePicture')
 
-  await Promise.all(
-    (storedPaths || [])
-      .filter((stored) => typeof stored === 'string' && stored)
-      .map(async (stored) => {
-        const fullPath = path.resolve(uploadsRoot, stored);
-        if (!fullPath.startsWith(root)) return;
-
-        try {
-          await fs.promises.unlink(fullPath);
-        } catch (error) {
-          if (error.code !== 'ENOENT') throw error;
-        }
-      })
-  );
-}
-
-/** Removes files already written to disk when the request later fails. */
-export async function removeUploadedFiles(files) {
-  const uploaded = Object.values(files || {}).flat();
-  await Promise.all(
-    uploaded.map((file) => fs.promises.unlink(file.path).catch(() => undefined))
-  );
+export function safeUploadPath(filename) {
+  if (!filename || typeof filename !== 'string') return null
+  const base = path.basename(filename)
+  if (base !== filename || !/^[a-f0-9-]+\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i.test(base)) return null
+  return path.join(uploadDir, base)
 }

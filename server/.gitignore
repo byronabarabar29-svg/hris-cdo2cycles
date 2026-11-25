@@ -1,0 +1,14 @@
+node_modules/
+.env
+dist/
+
+# Applicant uploads (résumés and attachments are personal data)
+server/uploads/
+*.log
+.DS_Store
+
+# Scratch folders: ignore everything except .gitkeep
+scratch/*
+!scratch/.gitkeep
+client/scratch/*
+!client/scratch/.gitkeep

@@ -11,58 +11,85 @@ server/   Express + Mongoose API (:5000)
 
 1. Install MongoDB locally, or create a free MongoDB Atlas cluster.
 2. `npm run install:all`
-3. Edit `server/.env` (copy of `server/.env.example`) and set `MONGODB_URI` plus the JWT secrets.
-4. Create an HR account: `npm run create-admin --prefix server`.
-5. `npm run dev` — runs API and client together.
+3. Copy `server/.env.example` to `server/.env`. Set `MONGODB_URI`, two different
+   long random JWT secrets, and the `ADMIN_*` values. On startup the server
+   creates the HR account in the `admins` collection if it does not exist yet.
+   Set `BOOTSTRAP_ADMIN=false` to disable this. Existing passwords are never
+   overwritten.
+4. `npm run dev` — runs the API and client together.
 
-Open http://localhost:5173. API health check: http://localhost:5000/api/health
+Open http://localhost:5173. API health check: http://localhost:5000/api/health.
+The API needs MongoDB at startup and will exit with a clear error if it cannot
+connect.
 
-The API starts even when MongoDB is not running. Endpoints that need the
-database return `503` with a clear message until MongoDB becomes reachable, and
-the server retries the connection every 10 seconds. Registration and sign-in
-require MongoDB.
+The HR portal lives at http://localhost:5173/admin/login. Only accounts in the
+`admins` collection can sign in.
 
-The HR portal lives at http://localhost:5173/admin/login and signs in through the
-same `/api/auth/login` endpoint. Only accounts with the `admin` role are allowed
-in; other `/admin/*` pages redirect to that login screen without a session.
+## Sample jobs
+
+With MongoDB running, seed a few motorcycle-dealership roles:
+
+```
+npm run seed --prefix server
+```
+
+The seed is idempotent: jobs whose titles already exist are skipped. HR staff
+accounts are bootstrapped from `ADMIN_*` on server startup.
+
+## Data models
+
+| Collection | Purpose |
+| ---------- | ------- |
+| `users` | Applicant accounts (reserved for the applicant portal; not created by the current apply endpoint). |
+| `admins` | HR staff accounts. |
+| `applications` | Job applications, status, HR timeline and document filenames. |
+| `jobs` | Posted roles with department, location, type, status and `postedBy`. |
+
+Applicant data is personal data (Philippine Data Privacy Act): password hashes
+are excluded from queries and JSON, uploads are validated by type and size,
+HR routes require an admin access token, and applying requires consent.
 
 ## API
 
-| Method | Path            | Description    |
-| ------ | --------------- | -------------- |
-| GET    | /api/health     | Health check   |
-| GET    | /api/jobs       | List jobs (optional `?status=open\|closed`) |
-| POST   | /api/jobs       | Create a job (admin only) |
-| GET    | /api/jobs/:id   | Get a job      |
-| PUT    | /api/jobs/:id   | Update a job (admin only) |
-| PATCH  | /api/jobs/:id   | Update a job (admin only) |
-| DELETE | /api/jobs/:id   | Delete a job (admin only) |
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| GET | `/api/health` | Health check | public |
+| POST | `/api/auth/register` | Applicant sign-up; access token + refresh cookie | public |
+| POST | `/api/auth/login` | Sign in (applicant or HR); access token + httpOnly refresh cookie | public |
+| POST | `/api/auth/refresh` | Get a new access token from the refresh cookie | cookie |
+| POST | `/api/auth/logout` | Clear the refresh cookie | public |
+| GET | `/api/auth/me` | Current account | auth |
+| GET/PATCH | `/api/users/:id` | Applicant profile | self/admin |
+| GET | `/api/jobs?status=open\|closed` | List jobs with `applicantCount` | public |
+| POST | `/api/jobs` | Create a job | admin |
+| GET | `/api/jobs/:id` | Get a job | public |
+| PUT / PATCH | `/api/jobs/:id` | Update a job | admin |
+| DELETE | `/api/jobs/:id` | Delete a job (applications remain as history) | admin |
+| POST | `/api/applications` | Apply (multipart, optional résumé + 3 attachments) | public |
+| GET | `/api/applications/mine` | Current applicant’s applications | auth |
+| GET | `/api/applications?status=&q=&job=` | List applications + `counts` | admin |
+| GET | `/api/applications/:id` | Get one application | admin |
+| PUT / PATCH | `/api/applications/:id` | Change status and/or append an HR note | admin |
+| DELETE | `/api/applications/:id` | Delete application and its files | admin |
+| GET | `/api/applications/:id/resume` | Download résumé | admin |
+| GET | `/api/applications/:id/files/:index` | Download attachment | admin |
+| GET | `/api/admins`, `/api/admins/:id` | List/get HR accounts | admin |
+| GET | `/api/statistics?period=1m\|3m\|6m` | Hiring KPIs, funnel and weekly totals | admin |
 
-Malformed Mongo IDs return `404` for the requested resource. Unknown fields in a
-job body are ignored; `title` and `description` are required on create.
+All errors are `{ "message": "..." }`. Writes require
+`Authorization: Bearer <accessToken>`; `client/src/api.js` is an axios wrapper
+that handles tokens, refresh and downloads.
 
-Job writes (`POST`, `PUT`, `DELETE`) require an admin access token:
-`Authorization: Bearer <accessToken>`.
+`POST /api/applications` accepts `firstName`, `lastName`, `username`, `email`,
+`phone`, `position`, `job` (optional job id), `note`, `consent` and up to four
+files (`resume` plus `additionalFiles`). Files must be PDF, DOC or DOCX and at
+most `MAX_UPLOAD_SIZE_MB` (default 5 MB). They are stored in `server/uploads/`
+(gitignored) and only served through the authenticated download routes.
 
-### Auth and users
+Access tokens last 15 minutes; the refresh cookie lasts 7 days. Logout clears
+the browser cookie only — there is no server-side token revocation in this
+version.
 
-| Method | Path                 | Description                                      |
-| ------ | -------------------- | ------------------------------------------------ |
-| POST   | /api/auth/register   | Apply / create an applicant account (multipart)  |
-| POST   | /api/auth/login      | Sign in; returns an access token + refresh cookie |
-| POST   | /api/auth/refresh    | Rotate the refresh cookie and get a new token     |
-| POST   | /api/auth/logout     | Clear the refresh cookie                          |
-| GET    | /api/auth/me         | Current signed-in user                            |
-| GET    | /api/users           | List users (admin only)                           |
-| GET    | /api/users/:id       | Get a user (self or admin)                        |
-| PUT    | /api/users/:id       | Update profile fields (self or admin)             |
-| PATCH  | /api/users/:id       | Update profile fields (self or admin)             |
-| DELETE | /api/users/:id       | Delete a user (admin only)                        |
-
-`/api/employees` is reserved for HR staff management and requires an admin
-session. Its handlers return `501` until the feature is implemented.
-
-`POST /api/auth/register` accepts `multipart/form-data` with `firstName`,
-`lastName`, `username`, `email`, `password`, `phone`, `position`, `consent`,
-`resume` (one file) and `additionalFiles` (up to three files). Files must be
-PDF, DOC or DOCX and no larger than `MAX_UPLOAD_SIZE_MB` (default 5 MB).
+The careers, apply, login, applicant dashboard, HR and statistics pages are
+wired to these endpoints. `AdminNotifications` and the practice exam still use
+local sample data.

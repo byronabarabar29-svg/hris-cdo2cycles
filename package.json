@@ -15,8 +15,5 @@
   "devDependencies": {
     "concurrently": "^10.0.6",
     "puppeteer-core": "^25.16.0"
-  },
-  "dependencies": {
-    "jsonwebtoken": "^9.0.3"
   }
 }

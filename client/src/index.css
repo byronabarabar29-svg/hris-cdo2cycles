@@ -42,7 +42,23 @@ html{
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-pill: 20px;
+  /* Overlay tokens for modal dialogs */
+  --overlay-bg: rgba(10, 31, 72, 0.6);
+  --shadow-overlay: 0 24px 48px -20px rgba(10, 31, 72, 0.45);
   --font-sans: Montserrat, "Helvetica Neue", Arial, sans-serif;
+  --font-size-button: 12px;
+  --font-size-modal-title: 1.35rem;
+  --font-size-body: 16px;
+  --font-size-meta: 14px;
+  --font-size-small: 13px;
+  --font-size-heading: 1.15rem;
+  --font-size-icon: 1.25rem;
+  --icon-size: 18px;
+  --icon-size-lg: 24px;
+  --touch-target: 44px;
+  --field-height: 52px;
+  --avatar-column: 160px;
+  --avatar-size: 64px;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-sans); }
@@ -78,11 +94,14 @@ body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: va
 /* Interaction states. .is-hover / .is-focus force a state for the design reference page; real use needs no class. */
 .container :is(button:not(:disabled), .button):is(:hover, .is-hover) { background: var(--brand-deep); }
 .container :is(button:not(:disabled), .button).accent:is(:hover, .is-hover) { background: var(--accent-strong-hover); }
-:is(a, button, input, textarea):is(:focus-visible, .is-focus) { outline: 3px solid var(--brand); outline-offset: 2px; }
+:is(a, button, input, select, textarea):is(:focus-visible, .is-focus) { outline: 3px solid var(--brand); outline-offset: 2px; }
 .site-header :is(a, button):is(:focus-visible, .is-focus) { outline-color: var(--on-brand); }
 .container button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Status badges: always pair color with a text label (never color alone) */
-.status { display: inline-flex; align-items: center; gap: var(--space-8); padding: 2px var(--space-8); border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--muted); background: var(--surface-muted); }
+/* Full reset of DaisyUI's same-named `.status` dot utility: without these,
+   badges inherit an 8px width/height, aspect-ratio and dot shadow. */
+.status { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: var(--space-8); width: auto; height: auto; min-height: 24px; aspect-ratio: auto; padding: 2px var(--space-8); border-radius: var(--radius-pill); background: var(--surface-muted); background-image: none; box-shadow: none; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; vertical-align: middle; }
+.status::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: var(--radius-pill); background: currentColor; }
 .status--success { color: var(--success); background: var(--success-bg); }
 .status--warning { color: var(--warning); background: var(--warning-bg); }
 .status--info { color: var(--info); background: var(--info-bg); }
@@ -103,4 +122,49 @@ body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: va
   .site-header.is-open nav { display: flex; }
   .site-header nav a { display: flex; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid var(--brand-soft); }
   .site-header nav a.cta { justify-content: center; margin-top: var(--space-8); border-top: 0; }
+}
+
+/* SweetAlert2, themed with the same tokens as the native dialogs. */
+:root {
+  --swal2-backdrop: var(--overlay-bg);
+}
+body .swal2-popup {
+  --swal2-background: var(--surface);
+  --swal2-color: var(--ink);
+  --swal2-border: 1px solid var(--border);
+  --swal2-border-radius: var(--radius-md);
+  --swal2-width: min(32rem, calc(100vw - var(--space-32)));
+  --swal2-padding: var(--space-24);
+  --swal2-confirm-button-background-color: var(--brand);
+  --swal2-confirm-button-color: var(--on-brand);
+  --swal2-confirm-button-border-radius: var(--radius-pill);
+  --swal2-cancel-button-background-color: var(--surface-muted);
+  --swal2-cancel-button-color: var(--ink);
+  --swal2-cancel-button-border-radius: var(--radius-pill);
+  --swal2-deny-button-background-color: var(--danger);
+  --swal2-deny-button-color: var(--on-brand);
+  font-family: var(--font-sans);
+}
+body .swal2-title {
+  color: var(--brand);
+  font-size: var(--font-size-modal-title);
+  text-transform: uppercase;
+}
+body .swal2-html-container { color: var(--muted); }
+body .swal2-styled {
+  min-height: 44px;
+  padding: var(--space-8) var(--space-16);
+  font-size: var(--font-size-button);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+body .swal2-icon.swal2-success { border-color: var(--success); color: var(--success); }
+body .swal2-icon.swal2-error { border-color: var(--danger); color: var(--danger); }
+body .swal2-icon.swal2-warning { border-color: var(--warning); color: var(--warning); }
+body .swal2-icon.swal2-info,
+body .swal2-icon.swal2-question { border-color: var(--info); color: var(--info); }
+body .swal2-styled:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  body .swal2-popup,
+  body .swal2-container { animation: none !important; transition: none !important; }
 }

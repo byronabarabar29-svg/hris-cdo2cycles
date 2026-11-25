@@ -1,51 +1,83 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
-import { roles } from '../data/roles.js'
+import { useSession } from '../layout/SessionGuard.jsx'
+import { notify } from '../utils/notify.js'
 import './ApplicationForm.css'
 
 const MAX_FILE_MB = 5
 
-export const ApplicationForm = ({ role }) => {
-  const [position, setPosition] = useState(role?.title ?? '')
+export const ApplicationForm = ({ job, error }) => {
+  const [jobs, setJobs] = useState([])
+  const [position, setPosition] = useState(job?.title ?? '')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [submitted, setSubmitted] = useState(null)
-
+  const { status: sessionStatus, user: account } = useSession()
+  const isSignedIn = Boolean(account)
   const isSubmitting = status.type === 'submitting'
+  const positionOptions = job && !jobs.some((item) => item._id === job._id) ? [job, ...jobs] : jobs
+
+
+  useEffect(() => {
+    if (job?.title) setPosition(job.title)
+  }, [job?.title])
+
+  useEffect(() => {
+    let active = true
+    const loadJobs = async () => {
+      try {
+        const data = await api.listJobs('?status=open')
+        if (active) setJobs(data)
+      } catch {
+        // The form still works with the linked job or a general application.
+      }
+    }
+    loadJobs()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-
     if (password !== confirmPassword) {
-      setStatus({
-        type: 'error',
-        message: 'Passwords do not match. Please check both password fields.',
-      })
+      setStatus({ type: 'error', message: 'Passwords do not match.' })
+      notify('error', 'Passwords do not match', 'Enter the same password in both fields.')
       return
     }
 
     const formData = new FormData(event.currentTarget)
     formData.delete('confirmPassword')
-    formData.set('position', position)
-
+    // Signed-in applicants already have an account; the server links the new
+    // application to it from the access token.
+    if (isSignedIn) {
+      formData.delete('username')
+      formData.delete('password')
+    }
     setStatus({ type: 'submitting', message: '' })
-
     try {
-      await api.register(formData)
-      setSubmitted({
-        firstName: formData.get('firstName'),
-        email: formData.get('email'),
-        position: formData.get('position'),
-      })
+      const data = await api.createApplication(formData)
+      setSubmitted(data)
       setStatus({ type: 'idle', message: '' })
-    } catch (error) {
-      setStatus({ type: 'error', message: error.message })
+      notify(
+        'success',
+        'Application sent',
+        'We received your application and will email you within 5 working days.'
+      )
+    } catch (requestError) {
+      setStatus({ type: 'error', message: requestError.message })
+      notify('error', 'Application not sent', requestError.message)
     }
   }
 
+  if (sessionStatus === 'checking') {
+    return <p className='application-form__banner' role='status'>Checking your account…</p>
+  }
+
   if (submitted) {
+    const accountLinkId = submitted.accountId || account?.id
     return (
       <section className='application-form__success' role='status' aria-live='polite'>
         <span className='status status--success'>Application sent</span>
@@ -54,17 +86,22 @@ export const ApplicationForm = ({ role }) => {
           We received your application for <strong>{submitted.position}</strong>. We will
           review it and email you at <strong>{submitted.email}</strong> within 5 working days.
         </p>
-        <p>
-          You can sign in with the username and password you just created to keep your details
-          up to date.
-        </p>
+        {accountLinkId && (
+          <p>
+            {isSignedIn
+              ? 'This application has been added to your account so you can track it in your dashboard.'
+              : 'Your account is ready. Use the username and password you just created to sign in and track your application.'}
+          </p>
+        )}
         <div className='application-form__actions'>
-          <Link className='application-form__secondary' to='/'>
-            Back to careers
+          <Link className='application-form__secondary' to={isSignedIn ? `/user/${accountLinkId}/index` : '/'}>
+            {isSignedIn ? 'Back to dashboard' : 'Back to careers'}
           </Link>
-          <Link className='application-form__primary' to='/login'>
-            Sign in
-          </Link>
+          {accountLinkId && (
+            <Link className='application-form__primary' to={`/user/${accountLinkId}/index`}>
+              Track application
+            </Link>
+          )}
         </div>
       </section>
     )
@@ -72,9 +109,16 @@ export const ApplicationForm = ({ role }) => {
 
   return (
     <form className='application-form' onSubmit={handleSubmit}>
-      {status.type === 'error' && (
+      {job?._id && <input type='hidden' name='job' value={job._id} />}
+      {(status.type === 'error' || error) && (
         <p className='application-form__banner' role='alert'>
-          {status.message}
+          {status.message || `We could not load that role. ${error} You can still send a general application.`}
+        </p>
+      )}
+      {isSignedIn && (
+        <p className='hint'>
+          You’re signed in{account.firstName ? ` as ${account.firstName}` : ''}. This application will
+          be added to your account automatically.
         </p>
       )}
 
@@ -89,6 +133,7 @@ export const ApplicationForm = ({ role }) => {
             type='text'
             autoComplete='given-name'
             maxLength={80}
+            defaultValue={account?.firstName || ''}
             required
           />
         </div>
@@ -103,31 +148,34 @@ export const ApplicationForm = ({ role }) => {
             type='text'
             autoComplete='family-name'
             maxLength={80}
+            defaultValue={account?.lastName || ''}
             required
           />
         </div>
       </div>
 
       <div className='application-form__row'>
-        <div className='field'>
-          <label htmlFor='apply-username'>
-            Username <span className='note'>(required)</span>
-          </label>
-          <input
-            id='apply-username'
-            name='username'
-            type='text'
-            autoComplete='username'
-            minLength={3}
-            maxLength={40}
-            pattern='[A-Za-z0-9._-]+'
-            aria-describedby='apply-username-hint'
-            required
-          />
-          <p className='hint' id='apply-username-hint'>
-            3–40 characters: letters, numbers, dots, dashes or underscores.
-          </p>
-        </div>
+        {!isSignedIn && (
+          <div className='field'>
+            <label htmlFor='apply-username'>
+              Username <span className='note'>(optional)</span>
+            </label>
+            <input
+              id='apply-username'
+              name='username'
+              type='text'
+              autoComplete='username'
+              minLength={3}
+              maxLength={40}
+              pattern='[A-Za-z0-9._-]+'
+              aria-describedby='apply-username-hint'
+            />
+            <p className='hint' id='apply-username-hint'>
+              3–40 characters: letters, numbers, dots, dashes or underscores. Add a password to
+              create an account and track your application.
+            </p>
+          </div>
+        )}
 
         <div className='field'>
           <label htmlFor='apply-email'>
@@ -140,50 +188,51 @@ export const ApplicationForm = ({ role }) => {
             autoComplete='email'
             maxLength={254}
             placeholder='you@example.com'
+            defaultValue={account?.email || ''}
             required
           />
         </div>
       </div>
 
-      <div className='application-form__row'>
-        <div className='field'>
-          <label htmlFor='apply-password'>
-            Password <span className='note'>(required)</span>
-          </label>
-          <input
-            id='apply-password'
-            name='password'
-            type='password'
-            autoComplete='new-password'
-            minLength={8}
-            maxLength={72}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-describedby='apply-password-hint'
-            required
-          />
-          <p className='hint' id='apply-password-hint'>
-            8 to 72 characters. You will use this to sign in.
-          </p>
-        </div>
+      {!isSignedIn && (
+        <div className='application-form__row'>
+          <div className='field'>
+            <label htmlFor='apply-password'>
+              Password <span className='note'>(optional)</span>
+            </label>
+            <input
+              id='apply-password'
+              name='password'
+              type='password'
+              autoComplete='new-password'
+              minLength={8}
+              maxLength={72}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-describedby='apply-password-hint'
+            />
+            <p className='hint' id='apply-password-hint'>
+              8 to 72 characters. Leave blank if you do not want an account.
+            </p>
+          </div>
 
-        <div className='field'>
-          <label htmlFor='apply-confirm-password'>
-            Confirm password <span className='note'>(required)</span>
-          </label>
-          <input
-            id='apply-confirm-password'
-            name='confirmPassword'
-            type='password'
-            autoComplete='new-password'
-            minLength={8}
-            maxLength={72}
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            required
-          />
+          <div className='field'>
+            <label htmlFor='apply-confirm-password'>
+              Confirm password <span className='note'>(optional)</span>
+            </label>
+            <input
+              id='apply-confirm-password'
+              name='confirmPassword'
+              type='password'
+              autoComplete='new-password'
+              minLength={8}
+              maxLength={72}
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className='application-form__row'>
         <div className='field'>
@@ -198,6 +247,7 @@ export const ApplicationForm = ({ role }) => {
             inputMode='tel'
             maxLength={24}
             placeholder='0917 123 4567'
+            defaultValue={account?.phone || ''}
           />
         </div>
 
@@ -213,14 +263,27 @@ export const ApplicationForm = ({ role }) => {
             required
           >
             <option value=''>Choose a role</option>
-            {roles.map((item) => (
-              <option key={item.id} value={item.title}>
+            {positionOptions.map((item) => (
+              <option key={item._id} value={item.title}>
                 {item.title}
               </option>
             ))}
             <option value='General application'>General application</option>
           </select>
         </div>
+      </div>
+
+      <div className='field'>
+        <label htmlFor='apply-note'>
+          Short note <span className='note'>(optional)</span>
+        </label>
+        <textarea
+          id='apply-note'
+          name='note'
+          rows={3}
+          maxLength={2000}
+          placeholder='Tell us about your experience or why this role interests you.'
+        />
       </div>
 
       <div className='application-form__row'>
@@ -268,8 +331,11 @@ export const ApplicationForm = ({ role }) => {
       </label>
 
       <div className='application-form__actions'>
-        <Link className='application-form__secondary' to='/'>
-          Cancel
+        <Link
+          className='application-form__secondary'
+          to={isSignedIn ? `/user/${account.id}/index` : '/'}
+        >
+          {isSignedIn ? 'Back to dashboard' : 'Cancel'}
         </Link>
         <button type='submit' className='application-form__primary' disabled={isSubmitting}>
           {isSubmitting ? 'Sending application…' : 'Send application'}

@@ -1,0 +1,87 @@
+/* Shared profile-picture control (dashboard + credentials). */
+
+.photo-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.photo-picker__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.photo-picker__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-modal-title);
+  font-weight: 800;
+}
+
+.photo-picker__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.photo-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.photo-picker__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.photo-picker__file button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: var(--font-size-body);
+  line-height: 1;
+}
+
+.photo-picker__file button:hover {
+  background: var(--border);
+}
+
+.photo-picker__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+/* Match the old avatar column width inside the dashboard profile grid. */
+@media (min-width: 768px) {
+  .photo-picker {
+    width: var(--avatar-column);
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .photo-picker__body {
+    align-items: center;
+  }
+  .photo-picker__actions {
+    justify-content: center;
+  }
+}
