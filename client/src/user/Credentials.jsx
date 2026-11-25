@@ -5,6 +5,7 @@ import { notify } from '../utils/notify.js'
 import { IoIosAdd, IoIosArrowForward, IoIosCreate, IoIosTrash } from 'react-icons/io'
 import { ProfilePhotoPicker } from './ProfilePhotoPicker.jsx'
 import './User.css'
+import { DatePicker, thisMonthISO, todayISO } from '../components/DatePicker.jsx'
 import './Credentials.css'
 
 const capabilityOptions = [
@@ -292,12 +293,12 @@ export const Credentials = () => {
                   <ProfilePhotoPicker user={user} onUpdated={handlePhotoUpdated} />
                   <div className="creds-grid">
                     <div className="user-field">
-                      <label htmlFor="cred-birthday">Birthday (DD/MM/YY)</label>
-                      <input
+                      <label htmlFor="cred-birthday">Birthday</label>
+                      <DatePicker
                         id="cred-birthday"
-                        type="date"
                         value={credentials.birthday}
-                        onChange={(event) => updateField('birthday', event.target.value)}
+                        max={todayISO()}
+                        onChange={(birthday) => updateField('birthday', birthday)}
                       />
                     </div>
                     <div className="user-field">
@@ -500,11 +501,24 @@ export const Credentials = () => {
                       </div>
                       <div className="user-field">
                         <label htmlFor={`start-${item.id}`}>From</label>
-                        <input id={`start-${item.id}`} type="month" value={parseMonth(item.start)} onChange={(event) => updateExperience(item.id, 'start', parseMonth(event.target.value))} />
+                        <DatePicker
+                          id={`start-${item.id}`}
+                          mode="month"
+                          value={parseMonth(item.start)}
+                          max={parseMonth(item.end) || thisMonthISO()}
+                          onChange={(start) => updateExperience(item.id, 'start', start)}
+                        />
                       </div>
                       <div className="user-field">
                         <label htmlFor={`end-${item.id}`}>To</label>
-                        <input id={`end-${item.id}`} type="month" value={parseMonth(item.end)} onChange={(event) => updateExperience(item.id, 'end', parseMonth(event.target.value))} />
+                        <DatePicker
+                          id={`end-${item.id}`}
+                          mode="month"
+                          value={parseMonth(item.end)}
+                          min={parseMonth(item.start) || undefined}
+                          max={thisMonthISO()}
+                          onChange={(end) => updateExperience(item.id, 'end', end)}
+                        />
                       </div>
                       <div className="user-field creds-field--full">
                         <label htmlFor={`details-${item.id}`}>What did you do?</label>

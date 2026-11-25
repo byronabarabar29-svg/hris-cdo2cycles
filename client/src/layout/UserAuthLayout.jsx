@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
 import { homeFor, SessionChecking, useRedirectAlert, useSession } from './SessionGuard.jsx'
 import { UserNavbar } from '../user/UserNavbar.jsx'
+import { useRouteFocus } from '../components/shell/useRouteFocus.js'
+import { m, page } from '../motion'
 
 export const UserAuthLayout = () => {
   const location = useLocation()
@@ -10,6 +12,8 @@ export const UserAuthLayout = () => {
   // Pages such as the dashboard may update the account after sign-in.
   const [updatedUser, setUser] = useState(null)
   const user = updatedUser || sessionUser
+  const mainRef = useRef(null)
+  useRouteFocus(mainRef, location.pathname)
 
   const denial = useMemo(() => {
     if (status === 'checking') return null
@@ -48,8 +52,10 @@ export const UserAuthLayout = () => {
     <>
       <a className="skip-link" href="#main">Skip to content</a>
       <UserNavbar />
-      <main id="main">
-        <Outlet context={{ user, setUser }} />
+      <main id="main" ref={mainRef} tabIndex={-1} className="user-main">
+        <m.div key={location.pathname} {...page}>
+          <Outlet context={{ user, setUser }} />
+        </m.div>
       </main>
     </>
   )

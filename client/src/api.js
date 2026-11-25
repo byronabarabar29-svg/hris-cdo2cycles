@@ -9,7 +9,13 @@ import axios from 'axios'
 
 const TOKEN_KEY = 'cdo2cycles.accessToken'
 const REFRESH_PATH = '/auth/refresh'
-const NO_REFRESH_PATHS = new Set(['/auth/login', '/auth/refresh', '/auth/logout'])
+const NO_REFRESH_PATHS = new Set([
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/invite/accept',
+  '/auth/email/confirm',
+])
 
 export function getAccessToken() {
   try {
@@ -184,9 +190,35 @@ export const api = {
   // HR statistics
   getStatistics: (params = '') => http.get(`/statistics${params}`),
 
-  // HR staff (read-only here; accounts are bootstrapped from env)
+  // Applicant / employee status (Sudo, RST Admin)
+  setUserStatus: (id, patch) => http.patch(`/users/${id}/status`, patch),
+
+  // HR staff team (Sudo > RST Admin > RST Staff)
   listAdmins: (params = '') => http.get(`/admins${params}`),
   getAdmin: (id) => http.get(`/admins/${id}`),
+  inviteStaff: (payload) => http.post('/admins/invite', payload),
+  resendInvite: (id) => http.post(`/admins/${id}/resend-invite`),
+  revokeInvite: (id) => http.delete(`/admins/${id}/invite`),
+  updateStaff: (id, patch) => http.patch(`/admins/${id}`, patch),
+
+  // Own staff account
+  getMyAccount: () => http.get('/admins/me'),
+  updateMyAccount: (patch) => http.patch('/admins/me', patch),
+  changeMyPassword: async (payload) => {
+    const data = await http.post('/admins/me/password', payload)
+    setAccessToken(data?.accessToken) // other sessions were revoked; keep this one
+    return data
+  },
+  changeMyEmail: (payload) => http.post('/admins/me/email', payload),
+
+  // Public links from emails
+  getInvite: (token) => http.get(`/auth/invite/${encodeURIComponent(token)}`),
+  acceptInvite: async (payload) => {
+    const data = await http.post('/auth/invite/accept', payload)
+    setAccessToken(data?.accessToken)
+    return data
+  },
+  confirmEmail: (token) => http.post('/auth/email/confirm', { token }),
 }
 
 export default http

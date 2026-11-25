@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
+import { SkeletonList } from '../components/SkeletonList.jsx'
 import { notify } from '../utils/notify.js'
 import {
   IoIosBriefcase,
@@ -208,7 +209,9 @@ export const AdminIndex = () => {
         </div>
       )}
       {loadState === 'loading' && (
-        <p className="mb-6 text-sm text-(--muted)" role="status">Loading dashboard…</p>
+        <div className="mb-6">
+          <SkeletonList framed rows={3} label="Loading dashboard…" />
+        </div>
       )}
 
       <section aria-label="Summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

@@ -60,6 +60,7 @@ Defined today in `client/src/index.css` (authoritative; see the reference page f
 | `--warning` / `--warning-bg` | `#8a4b08` / `#fdf1dc` | Status text / tint (6.08:1) |
 | `--info` / `--info-bg` | `#143f90` / `#eaf0fb` | Status text / tint (8.56:1) |
 | `--accent-strong-hover` | `#c42727` | Accent button hover |
+| `--on-brand-muted` | `#c9d3e8` | Secondary text on `--brand` / `--brand-deep` (sidebar headings, subtitles): 6.5:1 |
 
 Status colors are used by `.status` badges (`.status--success`, `--warning`, `--info`, `--danger`, plain = neutral). Focus uses `--brand`; hover uses `--brand-deep` (accent: `--accent-strong-hover`).
 
@@ -99,13 +100,37 @@ Current scale (from `index.css`; measured values are on the reference page):
 
 ### 3.4 Breakpoints
 
-`sm 640px · md 768px · lg 1024px · xl 1280px`. Write CSS mobile-first with `min-width` queries.
+`sm 640px · md 768px · lg 1024px · xl 1280px`. Write CSS mobile-first with `min-width` queries. Do not invent in-between breakpoints (560, 900…).
+
+| Device | Width | Layout |
+|---|---|---|
+| Phone (Android / iOS) | < 768 | One column. HR: top bar + hamburger drawer. Applicant: top bar + bottom tab bar. Public: hamburger menu |
+| Tablet | 768–1023 | HR: icon rail (icon above a short visible label). Applicant: inline top links. Public: hamburger menu |
+| Desktop / landscape tablet | ≥ 1024 | Full sidebar with group headings + content |
+
+Phone rules: pad bars with `env(safe-area-inset-*)` (iPhone notch / home bar, Android gesture bar), use `100dvh` not `100vh` for full-height areas (mobile browser toolbars), inputs ≥ 16px (iOS zoom), touch targets ≥ `--touch-target`.
 
 ### 3.5 Motion
 
-- Durations 120–200ms, `ease-out`. Only animate `opacity` and `transform`.
-- Respect `prefers-reduced-motion: reduce` by removing all non-essential motion.
-- No parallax, auto-playing carousels or looping animations.
+Tokens (CSS in `index.css`, mirrored for JS in `client/src/motion/tokens.js`; keep in sync):
+
+| Token | Value | Use |
+|---|---|---|
+| `--duration-fast` | 120ms | Hover, press, small state changes, popovers |
+| `--duration-base` | 180ms | Most enter/exit: cards, toasts, banners, pages |
+| `--duration-slow` | 240ms | Large surfaces only: drawer, backdrop, side panel |
+| `--ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | Anything entering |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Anything leaving |
+
+Library: **Motion** (`motion/react`), always imported from `client/src/motion` (never directly). The app root is wrapped in `<MotionProvider>` (LazyMotion, ~5 kB) so components must use `m.div`, not `motion.div`. Standard presets in `client/src/motion/presets.js`: `fade`, `slideUp`, `pop`, `backdrop`, `drawer(side)`, `page`, `list` + `listItem`, `collapse`. Use a preset; add a new one there rather than writing a one-off.
+
+Rules:
+- Only animate `opacity` and `transform` (`collapse` height is the single exception).
+- Enter with `--ease-out`; exit with `--ease-in` and ~20% shorter.
+- Motion never blocks input or delays navigation (page transitions are enter-only).
+- No motion on first load except the page fade, no parallax, carousels or loops (no infinite pulses).
+- `prefers-reduced-motion: reduce` is handled globally (`MotionConfig reducedMotion="user"`): transforms are dropped, opacity fades stay. Plain CSS transitions must add their own `@media (prefers-reduced-motion: reduce)` override.
+- For plain CSS hover/press, use `transition: <prop> var(--duration-fast) var(--ease-out)`, not Motion.
 
 ## 4. Components
 
@@ -125,6 +150,15 @@ Build each as a small React component in `client/src/components/` with its CSS n
 - Use correct input types and `autocomplete` (`email`, `tel`, `name`). Phone fields accept PH formats (`09xx xxx xxxx`, `+63 9xx xxx xxxx`).
 - File upload (résumé): show accepted types (PDF, DOCX) and max size, show filename after pick, allow remove.
 
+### Date picker
+- **Always use `DatePicker`** (`client/src/components/DatePicker.jsx`) for dates and months. Never `<input type="date|month">`: native pickers look different on every browser and ignore our tokens.
+- Value is an ISO string (`YYYY-MM-DD`, or `YYYY-MM` with `mode="month"`), `""` when empty. `onChange` receives the string, not an event.
+- Text field + 44×44 calendar button. People can type `Nov 7, 2026`, `11/07/2026` (MM/DD/YYYY) or `2026-11-07`; the field shows `Nov 7, 2026` / `Nov 2026` (§7). Unreadable or out-of-range text keeps what was typed and shows a `--danger` message under the field.
+- Calendar: month and year selects for fast jumps (birthdays), weeks start Sunday, today is outlined + bold + dot (not color alone), selected is a `--brand` fill, out-of-range days are muted and struck through. Footer: Today / Clear.
+- Keyboard: arrows move, PageUp/PageDown change month (Shift: year), Home/End go to week start/end, Enter picks, Esc closes and returns focus to the button. Esc inside a dialog closes only the calendar.
+- Set `min` / `max` for real limits (birthday ≤ today; work history ≤ this month; "To" ≥ "From"). The server must still validate.
+- Works inside FormField (spread its props) and in `.user-field`. The popover renders into the nearest `<dialog>` or `<body>` at `--z-popover`, so it is never clipped by a modal.
+
 ### Card (job card, candidate card)
 - Surface background, 1px border, radius `--radius-md`, padding `--space-16` (mobile) / `--space-24` (desktop).
 - Whole job card is one link target to the job page; do not nest multiple links/buttons that compete.
@@ -135,8 +169,13 @@ Build each as a small React component in `client/src/components/` with its CSS n
 - Job status: **Open** (success), **Closed** (neutral). Application status: **New** (info), **In review** (warning), **Interview** (info), **Offer** (success), **Rejected** (danger), **Hired** (success).
 
 ### Navigation
-- Public header: logo/wordmark left, links ("Jobs", "About", "Contact"), single "HR login" ghost link right. **Defined today:** at 1024px and wider the nav is inline; below that (tablet and mobile) it collapses behind a 44×44px menu button (three bars, an X when open, `aria-expanded`, Escape closes and returns focus to the button). The open menu is a vertical list of 44px-tall links with the CTA as a full-width pill. Choosing a link closes it.
-- HR area: left sidebar on `lg+` (Jobs, Applications, Settings); bottom/top menu on mobile.
+- Public header: logo/wordmark left, links ("Jobs", "About", "Contact"), single "HR login" ghost link right. **Defined today:** at 1024px and wider the nav is inline; below that (tablet and mobile) it collapses behind a 44×44px menu button (three bars, an X when open, `aria-expanded`, Escape closes and returns focus to the button). The open menu is a vertical list of 44px-tall links with the CTA as a full-width pill. Choosing a link, changing page, or tapping outside closes it; it opens with a short fade-and-drop (`--duration-base`, off under reduced motion). Implemented in `components/Navbar.jsx` as `.site-header.site-header--fixed`: fixed, exactly `--site-header-height` (64px) tall when closed, so public pages pad their top by that token; the open menu grows down over the page.
+- **Applicant area** (`user/UserNavbar.jsx`): one sticky brand-blue top bar (wordmark, "Your updates", Log out). Below 768px the four page links (Home, Roles, Credentials, Exam) become a **bottom tab bar** on `--surface` (icon above a 12px sentence-case label, current tab in `--brand` with a bar on top), `--tabbar-height` tall plus the safe-area inset. `<main class="user-main">` pads its bottom by `--bottom-nav-offset`; anything sticky to the bottom of a page uses `bottom: var(--bottom-nav-offset, 0px)` so the tab bar never covers it. At 768px and up the links sit inline in the top bar (12px uppercase, underline for the current page).
+- **Signed-in areas use `AppShell`** (`client/src/components/shell/`). **Defined today for HR** (`AdminShell`): full sidebar ≥ 1024px, icon rail 768–1023px, and below 768px a sticky top bar with a hamburger that opens a left drawer. Sidebar items are grouped by task: Overview (Dashboard) · Hiring (Applications, Jobs) · Insights (Statistics, Notifications) · Admin (Staff, managers only); account + Log out sit at the bottom.
+  - Sidebar labels are **sentence case, 14px bold** (easier to scan in a vertical list); group headings are 12px uppercase in `--on-brand-muted`. This is the one exception to "nav labels are uppercase".
+  - The drawer is a modal: focus moves to its close button and stays inside, Esc / backdrop / any navigation closes it, focus returns to the menu button, page scroll is locked and the page behind is `inert`.
+  - After moving to another section, focus goes to `<main>` and the page scrolls to the top. Child routes (`/admin/jobs/:id`) keep the parent's `pageKey` so the list keeps its state.
+  - Pages rendered inside the shell must not add their own `<main>` or skip link; the shell provides both.
 - Mark the current page with `aria-current="page"` and a visible indicator (not color alone).
 
 ### Table (HR lists)
@@ -147,7 +186,7 @@ Build each as a small React component in `client/src/components/` with its CSS n
 ### Feedback
 - **Toast**: brief success ("Job posted"), auto-dismiss 5s, `role="status"`. Errors that need action are **inline banners**, not toasts.
 - **Empty state**: one-line explanation + one action ("No jobs yet. Post your first job").
-- **Loading**: skeleton blocks matching the final layout for lists; spinner only inside buttons.
+- **Loading**: skeleton blocks matching the final layout for lists; spinner only inside buttons. **Defined today:** `<SkeletonList rows label avatar framed>` (`components/SkeletonList.jsx`): static `--surface-muted` rows inside `role="status"` with a screen-reader label. No shimmer (that is a loop); it fades in once after 300ms so fast loads never flash. Put it inside the list container in place of the `<ul>`, or use `framed` when there is no container.
 - **Error state**: say what failed, what to try, offer a Retry button.
 
 ### Dialog
@@ -163,7 +202,7 @@ Build each as a small React component in `client/src/components/` with its CSS n
 4. Short "Why work here" section (3 facts max) and footer with address, hours, contact.
 
 ### Public: Job detail (`/jobs/:id`)
-- 720px text column. Title, meta, status, **sticky "Apply" button on mobile**. Sections: About the role · Responsibilities · Requirements · Benefits · How to apply.
+- 720px text column. Title, meta, status, **sticky "Apply" button on mobile** (`components/StickyApplyBar.jsx`, below 1024px only; pass `hideWhen` selectors for sections that already show an apply action so there is never more than one primary button on screen. Used on the careers home, hidden over the hero, the roles list and the footer). Sections: About the role · Responsibilities · Requirements · Benefits · How to apply.
 - If closed: show "This position is no longer open" with a link back to open jobs. Do not 404 closed jobs.
 
 ### Public: Apply form
@@ -175,7 +214,7 @@ Build each as a small React component in `client/src/components/` with its CSS n
 ### HR: Dashboard / Jobs / Applications
 - Dashboard: 3–4 summary counts (open jobs, new applications, interviews this week) then a "needs attention" list. Not a chart wall.
 - Jobs: table with status, applicant count, posted date, row actions (Edit, Close, Delete).
-- Applications: table + detail side panel (desktop) or page (mobile); status change is a single select with immediate, undoable feedback.
+- Applications: table + detail side panel (desktop) or page (mobile); status change is a single select with immediate, undoable feedback. **Defined today:** `<ResponsivePanel open onClose title className>` (`components/ResponsivePanel.jsx`): an inline `<aside>` at 1024px and up; below that, choosing a row opens the same content as a full-height sheet from the right (modal: focus moves to Close, Esc / backdrop closes, focus returns to the row). Reuse it for any list + detail page.
 - Forms for posting jobs reuse the same field components as the apply form.
 
 ## 6. Accessibility (non-negotiable)
@@ -211,14 +250,15 @@ Build each as a small React component in `client/src/components/` with its CSS n
 
 ## 9. Implementation rules for this codebase
 
-- Stack: React 19 + Vite in `client/`, plain CSS. Tokens live in `client/src/index.css`.
-- **Do not add a UI framework** (Tailwind, MUI, Chakra, etc.) or a CSS-in-JS library without being asked. Prefer plain CSS files per component (`Button.jsx` + `Button.css`) using the tokens.
+- Stack: React 19 + Vite in `client/`, plain CSS + Tailwind v4 (with DaisyUI). Tokens live in `client/src/index.css`.
+- **Tailwind is allowed only through the tokens.** `@theme inline` in `index.css` maps them to utilities: `bg-brand`, `text-muted`, `border-border`, `bg-danger-bg`, etc., or arbitrary values like `px-(--space-16)` and `rounded-(--radius-pill)`. Never use Tailwind's default palette (`text-gray-900`, `bg-rose-500`) or raw sizes that bypass a token. Shared components (shell, nav) use a plain CSS file next to the component.
+- **Do not add another UI framework** (MUI, Chakra, etc.) or a CSS-in-JS library without being asked.
 - Do not hard-code colors, font sizes, spacing or radii. If a needed token is missing, add it to `:root` in `client/src/index.css` first, then rerun `npm run docs:screenshots`.
 - Class naming: simple BEM-ish (`.job-card`, `.job-card__title`, `.job-card--closed`).
 - Keep components presentational; data fetching stays in `client/src/api.js` and page-level components.
 - Use CSS Grid/Flex and `gap`; avoid fixed pixel widths for layout. Use `clamp()` for fluid type only if it stays within the scale above.
 - Routing (when added): `react-router`. Public routes under `/`, HR routes under `/hr/*` behind authentication.
-- Performance budget: first load JS < 200 kB gzip, LCP < 2.5s on a mid-range phone over 4G.
+- Performance budget: first load JS < 200 kB gzip, LCP < 2.5s on a mid-range phone over 4G. Only the careers home is in the first bundle; every other page is a route-level `lazy` import in `main.jsx` (`lazyPage(...)`). Add new pages the same way, never as a static import in `main.jsx`.
 - Seed/sample data must reflect a motorcycle dealership (service mechanic, parts clerk, sales consultant), not bicycles.
 
 ## 10. Definition of done for any UI change

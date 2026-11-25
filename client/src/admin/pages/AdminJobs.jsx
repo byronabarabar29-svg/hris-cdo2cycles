@@ -7,7 +7,10 @@ import {
 } from 'react-icons/io'
 import Swal from 'sweetalert2'
 import { api } from '../../api.js'
+import { SkeletonList } from '../../components/SkeletonList.jsx'
 import { notify } from '../../utils/notify.js'
+import { useSession } from '../../layout/SessionGuard.jsx'
+import { isManager } from '../../utils/roles.js'
 import '../admin-modal.css'
 
 const rowActions = [
@@ -127,6 +130,8 @@ const JobFormFields = ({ formId, values, onChange }) => (
 )
 
 export const AdminJobs = () => {
+  const { user } = useSession()
+  const canEditJobs = isManager(user)
   const [jobList, setJobList] = useState([])
   const [loadState, setLoadState] = useState('loading')
   const [loadError, setLoadError] = useState('')
@@ -267,13 +272,17 @@ export const AdminJobs = () => {
             {openCount} open · {closedCount} closed
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openPost}
-          className="inline-flex items-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors"
-        >
-          <IoIosAdd aria-hidden="true" /> Post job
-        </button>
+        {canEditJobs ? (
+          <button
+            type="button"
+            onClick={openPost}
+            className="inline-flex items-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors"
+          >
+            <IoIosAdd aria-hidden="true" /> Post job
+          </button>
+        ) : (
+          <p className="text-sm text-(--muted)">Only Sudo and RST Admin can post or edit jobs.</p>
+        )}
       </div>
 
       {actionError && (
@@ -295,9 +304,6 @@ export const AdminJobs = () => {
           </button>
         </div>
       )}
-      {loadState === 'loading' && (
-        <p className="mb-6 text-sm text-(--muted)" role="status">Loading jobs…</p>
-      )}
 
       <div className="bg-white border border-(--border) rounded-(--radius-md)">
         <div className="hidden md:grid grid-cols-[2fr_1fr_1fr_0.7fr_0.8fr_auto] gap-4 px-5 py-3 border-b border-(--border) text-xs font-bold uppercase text-(--muted)">
@@ -309,7 +315,9 @@ export const AdminJobs = () => {
           <span className="text-right">Actions</span>
         </div>
 
-        {loadState === 'ready' && jobList.length === 0 ? (
+        {loadState === 'loading' ? (
+          <SkeletonList rows={5} avatar={false} label="Loading jobs…" />
+        ) : loadState === 'ready' && jobList.length === 0 ? (
           <p className="px-5 py-8 text-sm text-(--muted)">
             No jobs yet. Use “Post job” to add the first one.
           </p>
@@ -339,7 +347,7 @@ export const AdminJobs = () => {
                     {job.applicantCount ?? 0}
                   </p>
                   <div className="flex md:justify-end gap-1 mt-3 md:mt-0">
-                    {rowActions.map((a) => (
+                    {canEditJobs && rowActions.map((a) => (
                       <button
                         key={a.label}
                         type="button"

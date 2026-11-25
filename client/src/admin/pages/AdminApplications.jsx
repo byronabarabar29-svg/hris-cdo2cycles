@@ -11,6 +11,8 @@ import {
 } from 'react-icons/io'
 import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api.js'
+import { SkeletonList } from '../../components/SkeletonList.jsx'
+import { ResponsivePanel } from '../../components/ResponsivePanel.jsx'
 import { notify } from '../../utils/notify.js'
 import {
   ApplicationTimeline,
@@ -54,6 +56,8 @@ export const AdminApplications = () => {
   const [statusFilter, setStatusFilter] = useState('All')
   const [jobFilter, setJobFilter] = useState('All jobs')
   const [selectedId, setSelectedId] = useState(null)
+  // Below 1024px the details open as a sheet; this tracks whether it is shown.
+  const [panelOpen, setPanelOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [undo, setUndo] = useState(null)
@@ -249,9 +253,6 @@ export const AdminApplications = () => {
           </button>
         </div>
       )}
-      {loadState === 'loading' && (
-        <p className="mb-6 text-sm text-(--muted)" role="status">Loading applications…</p>
-      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.7fr_1fr] gap-6 items-start">
         <div className="bg-white border border-(--border) rounded-(--radius-md)">
@@ -261,7 +262,9 @@ export const AdminApplications = () => {
             <span className="text-center">Status</span>
             <span className="text-right">Received</span>
           </div>
-          {loadState === 'ready' && items.length === 0 ? (
+          {loadState === 'loading' ? (
+            <SkeletonList rows={6} label="Loading applications…" />
+          ) : loadState === 'ready' && items.length === 0 ? (
             <p className="px-5 py-8 text-sm text-(--muted)">
               No applications match these filters.
             </p>
@@ -273,6 +276,7 @@ export const AdminApplications = () => {
                     type="button"
                     onClick={() => {
                       setSelectedId(application._id)
+                      setPanelOpen(true)
                       setMessage('')
                       setUndo(null)
                     }}
@@ -311,11 +315,14 @@ export const AdminApplications = () => {
           )}
         </div>
 
-        {selected ? (
-          <aside
-            aria-label="Application details"
-            className="bg-white border border-(--border) rounded-(--radius-md) p-5 lg:sticky lg:top-24"
+        <ResponsivePanel
+            open={panelOpen && Boolean(selected)}
+            onClose={() => setPanelOpen(false)}
+            title="Application details"
+            className="bg-white border border-(--border) rounded-(--radius-md) p-5 lg:sticky lg:top-(--space-24)"
           >
+          {selected ? (
+          <>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span
@@ -438,17 +445,13 @@ export const AdminApplications = () => {
                 Show details <IoIosArrowForward aria-hidden="true" />
               </button>
             </div>
-          </aside>
-        ) : (
-          <aside
-            aria-label="Application details"
-            className="bg-white border border-(--border) rounded-(--radius-md) p-5 lg:sticky lg:top-24"
-          >
+          </>
+          ) : (
             <p className="text-sm text-(--muted)">
-              Click an application to view its details and credentials.
+              Select an application to view its details and credentials.
             </p>
-          </aside>
-        )}
+          )}
+        </ResponsivePanel>
       </div>
     </div>
   )

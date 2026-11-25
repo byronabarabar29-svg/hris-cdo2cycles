@@ -1,6 +1,6 @@
 /* Dedicated job application page. Tokens live in src/index.css. */
 .apply-page {
-  --apply-nav: 64px;
+  --apply-nav: var(--site-header-height);
   padding-top: var(--apply-nav);
   background: var(--page-bg);
 }
@@ -113,10 +113,6 @@
 }
 
 @media (min-width: 1024px) {
-  .apply-page {
-    --apply-nav: 80px;
-  }
-
   .apply-layout {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }

@@ -20,8 +20,10 @@ export function signAccessToken(user) {
   })
 }
 
+// `tv` (token version) lets the server revoke refresh tokens: it is bumped when
+// a staff password changes or an account is disabled.
 export function signRefreshToken(user) {
-  return jwt.sign(payloadOf(user), env.jwt.refreshSecret, {
+  return jwt.sign({ ...payloadOf(user), tv: user.tokenVersion || 0 }, env.jwt.refreshSecret, {
     ...options,
     expiresIn: env.jwt.refreshTtl,
   })

@@ -11,12 +11,14 @@ import {
   updateApplication,
   updateMyPosition,
 } from '../controllers/applicationController.js'
-import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js'
+import { optionalAuth, requireAuth, requireRole, requireStaff } from '../middleware/auth.js'
+import { MANAGER_ROLES } from '../config/roles.js'
 import { applicationUpload, userDocumentUpload } from '../middleware/upload.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
-const adminOnly = [requireAuth, requireAdmin]
+const adminOnly = [requireAuth, requireStaff]
+const managersOnly = [requireAuth, requireStaff, requireRole(...MANAGER_ROLES)]
 
 router.post('/', optionalAuth, applicationUpload, asyncHandler(createApplication))
 router.get('/mine', requireAuth, asyncHandler(myApplications))
@@ -29,6 +31,6 @@ router.get('/:id/files/:index', requireAuth, asyncHandler(downloadAttachment))
 router.get('/:id', ...adminOnly, asyncHandler(getApplication))
 router.patch('/:id', ...adminOnly, asyncHandler(updateApplication))
 router.put('/:id', ...adminOnly, asyncHandler(updateApplication))
-router.delete('/:id', ...adminOnly, asyncHandler(deleteApplication))
+router.delete('/:id', ...managersOnly, asyncHandler(deleteApplication))
 
 export default router

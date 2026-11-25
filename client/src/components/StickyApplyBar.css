@@ -1,0 +1,36 @@
+/* Sticky bottom action bar for phones/tablets. Tokens only. */
+.sticky-apply {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-sticky);
+  padding: var(--space-12) max(var(--space-16), env(safe-area-inset-right))
+    max(var(--space-12), env(safe-area-inset-bottom)) max(var(--space-16), env(safe-area-inset-left));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.sticky-apply__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-8) var(--space-16);
+  border-radius: var(--radius-pill);
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  font-size: var(--font-size-button);
+  font-weight: 700;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.sticky-apply__button:hover { background: var(--accent-strong-hover); }
+
+@media (min-width: 1024px) {
+  .sticky-apply { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticky-apply__button { transition: none; }
+}

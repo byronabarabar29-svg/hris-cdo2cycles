@@ -1,0 +1,43 @@
+/* Static skeleton rows. One-time delayed fade-in, never a loop (DESIGN.md §3.5). */
+.skeleton-list {
+  animation: skeleton-in var(--duration-base) var(--ease-out) 300ms both;
+}
+.skeleton-list--framed {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--field-height);
+  padding: var(--space-16) var(--space-16);
+  border-bottom: 1px solid var(--border);
+}
+.skeleton-row:last-child { border-bottom: 0; }
+.skeleton-row__lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+.skeleton--circle {
+  flex: none;
+  width: var(--space-32);
+  height: var(--space-32);
+  border-radius: var(--radius-pill);
+}
+.skeleton--line { width: 60%; height: var(--space-12); }
+.skeleton--short { width: 35%; }
+
+@keyframes skeleton-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-list { animation: none; }
+}

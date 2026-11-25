@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
+import { USER_STATUSES } from '../config/roles.js'
 
 // Work history entered by the applicant after applying. Kept on the account
 // because it can change independently of a submitted application snapshot.
@@ -62,7 +63,12 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 8, maxlength: 72, select: false },
     position: { type: String, trim: true, maxlength: 120 },
     consentGivenAt: { type: Date },
+    // `role` is the login type (JWT). `status` is where the person is in the
+    // company: applicant -> employee -> former_employee (set by Sudo / RST Admin).
     role: { type: String, enum: ['applicant'], default: 'applicant' },
+    status: { type: String, enum: USER_STATUSES, default: 'applicant' },
+    dateHired: { type: Date },
+    dateSeparated: { type: Date },
     profilePicture: { type: String },
     profilePictureName: { type: String, trim: true, maxlength: 254 },
     credentials: { type: credentialsSchema, default: () => ({}) },

@@ -272,17 +272,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--success);
-  box-shadow: 0 0 0 0 rgba(30, 123, 74, 0.55);
-  animation: careers-pulse 2.4s ease-out infinite;
-}
-
-@keyframes careers-pulse {
-  70% {
-    box-shadow: 0 0 0 8px rgba(30, 123, 74, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(30, 123, 74, 0);
-  }
+  /* Static: DESIGN.md forbids looping animation. */
 }
 
 /* ------------------------------------------------------------ Sections --- */

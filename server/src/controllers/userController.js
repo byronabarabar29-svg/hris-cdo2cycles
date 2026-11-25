@@ -4,6 +4,8 @@ import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
 import { safeUploadPath } from '../middleware/upload.js'
 import { cleanString, lowerEmail, pick } from '../utils/input.js'
+import { USER_STATUSES, isStaffRole } from '../config/roles.js'
+import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
 
 const EDITABLE = ['firstName', 'lastName', 'username', 'email', 'phone', 'position']
 
@@ -26,7 +28,7 @@ const TEXT_LIMITS = {
 }
 
 function canAccess(req, id) {
-  return req.auth.role === 'admin' || req.auth.id === String(id)
+  return isStaffRole(req.auth.role) || req.auth.id === String(id)
 }
 
 function normalizePatch(body) {
@@ -117,11 +119,38 @@ export async function updateUser(req, res) {
   if (patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) {
     throw new ApiError(400, 'Enter a valid email address.')
   }
+  if (patch.email && isReservedEmail(patch.email)) throw new ApiError(400, RESERVED_EMAIL_MESSAGE)
   if (patch.username && !/^[a-z0-9._-]{3,40}$/.test(patch.username)) {
     throw new ApiError(400, 'Username must be 3–40 letters, numbers, dots, dashes or underscores.')
   }
 
   const user = await User.findByIdAndUpdate(id, { $set: patch }, { new: true, runValidators: true })
+  if (!user) throw new ApiError(404, 'Account not found.')
+  res.json(user.toJSON())
+}
+
+function optionalDate(value, label) {
+  if (value === undefined) return undefined
+  if (value === '' || value === null) return null
+  const text = cleanString(value, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text))) {
+    throw new ApiError(400, `Enter a valid ${label}.`)
+  }
+  return new Date(`${text}T00:00:00.000Z`)
+}
+
+/** Applicant -> Employee -> Former employee. Sudo / RST Admin only (see userRoute). */
+export async function setUserStatus(req, res) {
+  const { status } = req.body
+  if (!USER_STATUSES.includes(status)) throw new ApiError(400, 'Choose a valid status.')
+
+  const patch = { status }
+  const dateHired = optionalDate(req.body.dateHired, 'date hired')
+  const dateSeparated = optionalDate(req.body.dateSeparated, 'date separated')
+  if (dateHired !== undefined) patch.dateHired = dateHired
+  if (dateSeparated !== undefined) patch.dateSeparated = dateSeparated
+
+  const user = await User.findByIdAndUpdate(req.params.id, { $set: patch }, { new: true, runValidators: true })
   if (!user) throw new ApiError(404, 'Account not found.')
   res.json(user.toJSON())
 }

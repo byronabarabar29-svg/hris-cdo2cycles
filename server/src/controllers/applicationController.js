@@ -13,6 +13,8 @@ import {
   isValidEmail,
   lowerEmail,
 } from '../utils/input.js'
+import { isStaffRole } from '../config/roles.js'
+import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
 
 const MAX_APPLICATIONS_PER_USER = 3
 const roleKey = (value = '') => cleanString(value, 120).toLowerCase()
@@ -29,7 +31,7 @@ function filesFrom(req) {
 }
 
 function canAccessApplication(req, application) {
-  return req.auth.role === 'admin' || String(application.user || '') === String(req.auth.id)
+  return isStaffRole(req.auth.role) || String(application.user || '') === String(req.auth.id)
 }
 
 async function removeUploadedFiles(files) {
@@ -55,6 +57,9 @@ export async function createApplication(req, res) {
     }
   }
   if (!isValidEmail(body.email)) throw new ApiError(400, 'Enter a valid email address.')
+  if (req.auth?.role !== 'applicant' && isReservedEmail(body.email)) {
+    throw new ApiError(400, RESERVED_EMAIL_MESSAGE)
+  }
   if (body.consent !== 'yes' && body.consent !== 'true' && body.consent !== 'on') {
     throw new ApiError(400, 'Please agree to the privacy notice before applying.')
   }

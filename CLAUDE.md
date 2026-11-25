@@ -3,7 +3,7 @@
 MERN app for a Yamaha motorcycle dealership in Cagayan de Oro (PH): public careers site + HR portal.
 
 ```
-client/   React 19 + Vite, plain CSS (dev :5173, proxies /api -> :5000)
+client/   React 19 + Vite, plain CSS + Tailwind v4 via tokens only, Motion for animation (dev :5173, proxies /api -> :5000)
 server/   Express 5 + Mongoose, ESM (:5000)  src/{config,models,controllers,routes,middleware}
 ```
 
@@ -45,6 +45,7 @@ Rules:
 - When an experiment works, move the final code into the real file and tell the user which files changed.
 - Never put secrets, `.env` values or real applicant data in scratch files.
 - Nothing important lives in scratch; it can be wiped at any time.
+- Tailwind only scans files git tracks, so classes used **only** in scratch files (gitignored) are not generated. Use classes that real source already uses, or plain CSS/inline styles in the experiment.
 - After changing a scratch UI page, open it in a browser and screenshot it to check the layout. Playwright is not installed; use the existing `puppeteer-core` with a system Edge/Chrome (see `docs/design-reference/capture.mjs`).
 
 ## Security audit on new files
