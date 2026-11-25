@@ -1,8 +1,42 @@
-import mongoose from 'mongoose';
-import { env } from './env.js';
+import mongoose from 'mongoose'
+import { env } from './env.js'
 
 export async function connectDB() {
-  mongoose.set('strictQuery', true);
-  await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
-  console.log(`MongoDB connected: ${mongoose.connection.name}`);
+  mongoose.set('strictQuery', true)
+  await mongoose.connect(env.mongoUri, {
+    serverSelectionTimeoutMS: 8000,
+  })
+  console.log('MongoDB connected')
+}
+
+// MongoDB creates a database as soon as it has a collection, so there is no
+// separate "create database" step. This makes sure every model's collection
+// and indexes exist before the app starts serving requests.
+export async function ensureDatabase(models = []) {
+  const db = mongoose.connection.db
+  if (!db) throw new Error('Call connectDB() before ensureDatabase().')
+
+  const existing = new Set((await db.listCollections().toArray()).map((item) => item.name))
+  const created = []
+
+  for (const Model of models) {
+    const name = Model.collection.name
+    if (existing.has(name)) continue
+
+    try {
+      await Model.createCollection()
+      created.push(name)
+    } catch (error) {
+      // Another process may have created it between listCollections and here.
+      if (error.code !== 48 && error.codeName !== 'NamespaceExists') throw error
+    }
+  }
+
+  await Promise.all(models.map((Model) => Model.createIndexes()))
+
+  return { database: mongoose.connection.name, created }
+}
+
+export async function disconnectDB() {
+  await mongoose.disconnect()
 }

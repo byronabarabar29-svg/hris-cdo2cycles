@@ -25,16 +25,16 @@ connect.
 The HR portal lives at http://localhost:5173/admin/login. Only accounts in the
 `admins` collection can sign in.
 
-## Smoke test
+## Sample jobs
 
-With MongoDB running and port 5000 free (stop `npm run dev` first):
+With MongoDB running, seed a few motorcycle-dealership roles:
 
 ```
-npm run smoke
+npm run seed --prefix server
 ```
 
-It starts the API, creates a temporary HR account, exercises auth, jobs,
-applications and uploads, then deletes everything it created.
+The seed is idempotent: jobs whose titles already exist are skipped. HR staff
+accounts are bootstrapped from `ADMIN_*` on server startup.
 
 ## Data models
 
@@ -54,26 +54,31 @@ HR routes require an admin access token, and applying requires consent.
 | Method | Path | Description | Access |
 | ------ | ---- | ----------- | ------ |
 | GET | `/api/health` | Health check | public |
-| POST | `/api/auth/login` | Sign in; access token + httpOnly refresh cookie | public |
+| POST | `/api/auth/register` | Applicant sign-up; access token + refresh cookie | public |
+| POST | `/api/auth/login` | Sign in (applicant or HR); access token + httpOnly refresh cookie | public |
 | POST | `/api/auth/refresh` | Get a new access token from the refresh cookie | cookie |
 | POST | `/api/auth/logout` | Clear the refresh cookie | public |
-| GET | `/api/auth/me` | Current HR account | admin |
+| GET | `/api/auth/me` | Current account | auth |
+| GET/PATCH | `/api/users/:id` | Applicant profile | self/admin |
 | GET | `/api/jobs?status=open\|closed` | List jobs with `applicantCount` | public |
 | POST | `/api/jobs` | Create a job | admin |
 | GET | `/api/jobs/:id` | Get a job | public |
 | PUT / PATCH | `/api/jobs/:id` | Update a job | admin |
 | DELETE | `/api/jobs/:id` | Delete a job (applications remain as history) | admin |
 | POST | `/api/applications` | Apply (multipart, optional résumé + 3 attachments) | public |
+| GET | `/api/applications/mine` | Current applicant’s applications | auth |
 | GET | `/api/applications?status=&q=&job=` | List applications + `counts` | admin |
 | GET | `/api/applications/:id` | Get one application | admin |
 | PUT / PATCH | `/api/applications/:id` | Change status and/or append an HR note | admin |
 | DELETE | `/api/applications/:id` | Delete application and its files | admin |
 | GET | `/api/applications/:id/resume` | Download résumé | admin |
 | GET | `/api/applications/:id/files/:index` | Download attachment | admin |
+| GET | `/api/admins`, `/api/admins/:id` | List/get HR accounts | admin |
+| GET | `/api/statistics?period=1m\|3m\|6m` | Hiring KPIs, funnel and weekly totals | admin |
 
 All errors are `{ "message": "..." }`. Writes require
-`Authorization: Bearer <accessToken>`; `client/src/api.js` handles tokens,
-refresh and downloads.
+`Authorization: Bearer <accessToken>`; `client/src/api.js` is an axios wrapper
+that handles tokens, refresh and downloads.
 
 `POST /api/applications` accepts `firstName`, `lastName`, `username`, `email`,
 `phone`, `position`, `job` (optional job id), `note`, `consent` and up to four
@@ -85,5 +90,6 @@ Access tokens last 15 minutes; the refresh cookie lasts 7 days. Logout clears
 the browser cookie only — there is no server-side token revocation in this
 version.
 
-Most client pages still use local sample data; wiring them to these endpoints
-is the next piece of work.
+The careers, apply, login, applicant dashboard, HR and statistics pages are
+wired to these endpoints. `AdminNotifications` and the practice exam still use
+local sample data.

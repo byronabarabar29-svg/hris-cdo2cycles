@@ -1,94 +1,71 @@
-import mongoose from 'mongoose';
-import { Job } from '../models/Job.js';
-import { Application } from '../models/Application.js';
-import { HttpError } from '../middleware/error.js';
-import { trimmed } from '../utils/input.js';
+import { Application } from '../models/Application.js'
+import { Job, JOB_STATUSES } from '../models/Job.js'
+import { ApiError } from '../middleware/error.js'
+import { cleanString } from '../utils/input.js'
 
-const TYPES = ['full-time', 'part-time', 'contract', 'internship'];
-const STATUSES = ['open', 'closed'];
-const EDITABLE = [
-  'title',
-  'department',
-  'location',
-  'type',
-  'status',
-  'description',
-  'salary',
-  'closingDate',
-];
-
-function idOr404(id) {
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Job not found.');
-  return id;
-}
-
-function fieldsFrom(body, partial = false) {
-  const fields = {};
-  for (const field of EDITABLE) {
-    if (body?.[field] !== undefined) fields[field] = trimmed(body[field]);
-  }
-
-  if (!partial && (!fields.title || !fields.description)) {
-    throw new HttpError(400, 'Title and description are required.');
-  }
-  if (fields.title === '') throw new HttpError(400, 'Title is required.');
-  if (fields.description === '') throw new HttpError(400, 'Description is required.');
-  if (fields.type && !TYPES.includes(fields.type)) {
-    throw new HttpError(400, 'Choose a valid job type.');
-  }
-  if (fields.status && !STATUSES.includes(fields.status)) {
-    throw new HttpError(400, 'Choose a valid job status.');
-  }
-  if (fields.closingDate) {
-    const date = new Date(fields.closingDate);
-    if (Number.isNaN(date.getTime())) throw new HttpError(400, 'Enter a valid closing date.');
-    fields.closingDate = date;
-  }
-  if (fields.salary === '') delete fields.salary;
-
-  return fields;
+async function withApplicantCount(doc) {
+  const job = doc.toObject ? doc.toJSON() : doc
+  job.applicantCount = await Application.countDocuments({ job: job._id })
+  return job
 }
 
 export async function listJobs(req, res) {
-  const filter = {};
-  if (req.query.status === 'open' || req.query.status === 'closed') {
-    filter.status = req.query.status;
-  }
+  const filter = {}
+  const status = cleanString(req.query.status, 20).toLowerCase()
+  if (JOB_STATUSES.includes(status)) filter.status = status
 
-  const jobs = await Job.find(filter).sort({ createdAt: -1 }).lean();
-  const counts = await Application.aggregate([
-    { $match: { job: { $in: jobs.map((job) => job._id) } } },
-    { $group: { _id: '$job', count: { $sum: 1 } } },
-  ]);
-  const byJob = new Map(counts.map((entry) => [String(entry._id), entry.count]));
-
-  res.json(
-    jobs.map((job) => ({ ...job, applicantCount: byJob.get(String(job._id)) || 0 }))
-  );
+  const jobs = await Job.find(filter).sort({ createdAt: -1 })
+  res.json(await Promise.all(jobs.map(withApplicantCount)))
 }
 
 export async function getJob(req, res) {
-  const job = await Job.findById(idOr404(req.params.id)).lean();
-  if (!job) throw new HttpError(404, 'Job not found.');
-  res.json(job);
+  const job = await Job.findById(req.params.id)
+  if (!job) throw new ApiError(404, 'Job not found.')
+  res.json(await withApplicantCount(job))
 }
 
 export async function createJob(req, res) {
-  const job = await Job.create({ ...fieldsFrom(req.body), postedBy: req.user.id });
-  res.status(201).json(job);
+  const { title, department, location, type, status, description } = req.body
+  if (!cleanString(title, 120) || !cleanString(description, 5000)) {
+    throw new ApiError(400, 'Job title and description are required.')
+  }
+
+  const job = await Job.create({
+    title: cleanString(title, 120),
+    department: cleanString(department, 80),
+    location: cleanString(location, 120),
+    type: cleanString(type, 20).toLowerCase() || 'full-time',
+    status: cleanString(status, 20).toLowerCase() || 'open',
+    description: cleanString(description, 5000),
+    postedBy: req.auth.id,
+  })
+
+  res.status(201).json(await withApplicantCount(job))
 }
 
 export async function updateJob(req, res) {
-  const job = await Job.findByIdAndUpdate(idOr404(req.params.id), fieldsFrom(req.body, true), {
+  const allowed = ['title', 'department', 'location', 'type', 'status', 'description']
+  const patch = {}
+  for (const field of allowed) {
+    if (req.body[field] === undefined) continue
+    patch[field] =
+      typeof req.body[field] === 'string'
+        ? cleanString(req.body[field], field === 'description' ? 5000 : 120)
+        : req.body[field]
+  }
+  if (patch.type) patch.type = String(patch.type).toLowerCase()
+  if (patch.status) patch.status = String(patch.status).toLowerCase()
+
+  const job = await Job.findByIdAndUpdate(req.params.id, patch, {
     new: true,
     runValidators: true,
-  });
-  if (!job) throw new HttpError(404, 'Job not found.');
-  res.json(job);
+  })
+  if (!job) throw new ApiError(404, 'Job not found.')
+  res.json(await withApplicantCount(job))
 }
 
 export async function deleteJob(req, res) {
-  const job = await Job.findByIdAndDelete(idOr404(req.params.id));
-  if (!job) throw new HttpError(404, 'Job not found.');
-  res.status(204).end();
+  const job = await Job.findByIdAndDelete(req.params.id)
+  if (!job) throw new ApiError(404, 'Job not found.')
+  res.status(204).end()
 }

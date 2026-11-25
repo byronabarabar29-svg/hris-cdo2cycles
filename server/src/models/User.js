@@ -1,13 +1,40 @@
-import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose'
+import bcrypt from 'bcryptjs'
 
-/*
- * An applicant account created from the public application form. HR staff
- * accounts use the same model with role: 'admin'.
- *
- * Applicant data is personal data under the Philippine Data Privacy Act:
- * only collect what the application needs and never expose password hashes.
- */
+// Work history entered by the applicant after applying. Kept on the account
+// because it can change independently of a submitted application snapshot.
+const experienceSchema = new mongoose.Schema(
+  {
+    company: { type: String, trim: true, maxlength: 120 },
+    role: { type: String, trim: true, maxlength: 120 },
+    start: { type: String, trim: true, maxlength: 7 }, // YYYY-MM
+    end: { type: String, trim: true, maxlength: 7 },
+    details: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: false }
+)
+
+// Recruitment details HR may need once an applicant moves forward. Government
+// IDs are personal data under the Data Privacy Act: only store what is needed.
+const credentialsSchema = new mongoose.Schema(
+  {
+    birthday: { type: Date },
+    address: { type: String, trim: true, maxlength: 300 },
+    sss: { type: String, trim: true, maxlength: 40 },
+    pagibig: { type: String, trim: true, maxlength: 40 },
+    philhealth: { type: String, trim: true, maxlength: 40 },
+    experiences: { type: [experienceSchema], default: () => [] },
+    skills: { type: [{ type: String, trim: true, maxlength: 80 }], default: () => [] },
+    capabilities: { type: [{ type: String, trim: true, maxlength: 80 }], default: () => [] },
+    availability: { type: String, trim: true, maxlength: 60 },
+    workSetup: { type: String, trim: true, maxlength: 60 },
+    expectedSalary: { type: String, trim: true, maxlength: 60 },
+    notes: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: false }
+)
+
+// Applicant account. Personal data: collect only what recruitment needs.
 const userSchema = new mongoose.Schema(
   {
     firstName: { type: String, required: true, trim: true, maxlength: 80 },
@@ -32,34 +59,38 @@ const userSchema = new mongoose.Schema(
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
     phone: { type: String, trim: true, maxlength: 24 },
-    // Never returned by queries unless explicitly selected.
-    // bcrypt ignores everything past 72 bytes, so cap the length at 72.
     password: { type: String, required: true, minlength: 8, maxlength: 72, select: false },
-    // Bumped on logout to revoke outstanding refresh tokens.
-    tokenVersion: { type: Number, default: 0, select: false },
-    role: { type: String, enum: ['applicant', 'admin'], default: 'applicant' },
     position: { type: String, trim: true, maxlength: 120 },
-    resume: { type: String },
-    additionalFiles: [{ type: String }],
     consentGivenAt: { type: Date },
+    role: { type: String, enum: ['applicant'], default: 'applicant' },
+    profilePicture: { type: String },
+    profilePictureName: { type: String, trim: true, maxlength: 254 },
+    credentials: { type: credentialsSchema, default: () => ({}) },
   },
-  { timestamps: true }
-);
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
+)
 
 userSchema.pre('save', async function hashPassword() {
-  if (!this.isModified('password')) return;
-  this.password = await bcrypt.hash(this.password, 12);
-});
+  if (!this.isModified('password')) return
+  this.password = await bcrypt.hash(this.password, 12)
+})
 
 userSchema.methods.comparePassword = function comparePassword(candidate) {
-  return bcrypt.compare(candidate, this.password);
-};
+  return bcrypt.compare(candidate, this.password)
+}
 
-userSchema.methods.toJSON = function toJSON() {
-  const user = this.toObject();
-  delete user.password;
-  delete user.tokenVersion;
-  return user;
-};
+userSchema.set('toJSON', {
+  virtuals: true,
+  transform(doc, ret) {
+    delete ret.password
+    delete ret.__v
+    ret.id = String(doc._id)
+    return ret
+  },
+})
 
-export const User = mongoose.model('User', userSchema);
+export const User = mongoose.model('User', userSchema)

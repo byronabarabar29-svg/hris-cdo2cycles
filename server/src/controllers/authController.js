@@ -1,114 +1,125 @@
-import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
-import { Admin } from '../models/Admin.js';
-import { HttpError } from '../middleware/error.js';
+import { Admin } from '../models/Admin.js'
+import { User } from '../models/User.js'
+import { env } from '../config/env.js'
+import { ApiError } from '../middleware/error.js'
+import { cleanString, lowerEmail } from '../utils/input.js'
+import {
+  parseDuration,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../utils/tokens.js'
 
-function readCookie(req, name) {
-  for (const part of (req.headers.cookie || '').split(';')) {
-    const [key, ...value] = part.trim().split('=');
-    if (key === name) return decodeURIComponent(value.join('='));
+const REFRESH_COOKIE = 'cdo2cycles.refreshToken'
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: env.isProduction,
+  path: '/api/auth',
+  maxAge: parseDuration(env.jwt.refreshTtl),
+}
+
+async function accountById(id, role) {
+  const Model = role === 'admin' ? Admin : User
+  return Model.findById(id)
+}
+
+async function findAccount(identifier) {
+  const value = cleanString(identifier, 254)
+  const query = {
+    $or: [{ username: value.toLowerCase() }, { email: lowerEmail(value) }],
   }
-  return null;
+  const admin = await Admin.findOne(query).select('+password')
+  if (admin) return { account: admin, role: 'admin' }
+
+  const user = await User.findOne(query).select('+password')
+  if (user) return { account: user, role: 'applicant' }
+
+  return null
 }
 
-function cookieOptions() {
-  return {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.isProduction,
-    path: '/api/auth',
-  };
-}
-
-function ttlMilliseconds(ttl) {
-  const match = /^(\d+)([dhm])$/.exec(ttl);
-  if (!match) return 7 * 24 * 60 * 60 * 1000;
-  const unit = { d: 86_400_000, h: 3_600_000, m: 60_000 }[match[2]];
-  return Number(match[1]) * unit;
-}
-
-function publicAdmin(admin) {
-  return {
-    id: admin.id,
-    firstName: admin.firstName,
-    lastName: admin.lastName,
-    username: admin.username,
-    email: admin.email,
-    role: 'admin',
-  };
-}
-
-function accessTokenFor(admin) {
-  return jwt.sign(
-    { sub: admin.id, role: 'admin', name: `${admin.firstName} ${admin.lastName}`.trim() },
-    env.jwtAccessSecret,
-    { expiresIn: env.accessTokenTtl }
-  );
+function issueSession(res, account) {
+  const accessToken = signAccessToken(account)
+  const refreshToken = signRefreshToken(account)
+  res.cookie(REFRESH_COOKIE, refreshToken, cookieOptions)
+  return { accessToken, user: account.toJSON() }
 }
 
 export async function login(req, res) {
-  const identifier = String(
-    req.body?.identifier ?? req.body?.username ?? req.body?.email ?? ''
-  )
-    .trim()
-    .toLowerCase();
-  const password = String(req.body?.password ?? '');
+  const identifier = req.body.identifier ?? req.body.username ?? req.body.email
+  const password = cleanString(req.body.password, 72)
 
   if (!identifier || !password) {
-    throw new HttpError(400, 'Enter your username and password.');
+    throw new ApiError(400, 'Please enter your username or email and password.')
   }
 
-  const admin = await Admin.findOne({
-    $or: [{ username: identifier }, { email: identifier }],
-  }).select('+password');
-
-  if (!admin || admin.isActive === false || !(await admin.comparePassword(password))) {
-    throw new HttpError(401, 'Incorrect username or password.');
+  const found = await findAccount(identifier)
+  if (!found || !(await found.account.comparePassword(password))) {
+    throw new ApiError(401, 'Incorrect username or password.')
   }
 
-  const refreshToken = jwt.sign({ sub: admin.id }, env.jwtRefreshSecret, {
-    expiresIn: env.refreshTokenTtl,
-  });
+  res.json(issueSession(res, found.account))
+}
 
-  res.cookie('refreshToken', refreshToken, {
-    ...cookieOptions(),
-    maxAge: ttlMilliseconds(env.refreshTokenTtl),
-  });
+export async function register(req, res) {
+  const { firstName, lastName, username, email, password, phone, position, consent } = req.body
 
-  admin.lastLoginAt = new Date();
-  await admin.save();
+  if (!firstName || !lastName || !username || !email || !password) {
+    throw new ApiError(400, 'Please complete all required fields.')
+  }
+  if (String(password).length < 8) {
+    throw new ApiError(400, 'Password must be at least 8 characters.')
+  }
+  if (consent !== true && consent !== 'yes' && consent !== 'true' && consent !== 'on') {
+    throw new ApiError(400, 'Please agree to the privacy notice before signing up.')
+  }
 
-  res.json({ accessToken: accessTokenFor(admin), user: publicAdmin(admin) });
+  const user = await User.create({
+    firstName: cleanString(firstName, 80),
+    lastName: cleanString(lastName, 80),
+    username: cleanString(username, 40).toLowerCase(),
+    email: lowerEmail(email),
+    phone: cleanString(phone, 24),
+    position: cleanString(position, 120),
+    password: String(password),
+    consentGivenAt: new Date(),
+  })
+
+  res.status(201).json(issueSession(res, user))
 }
 
 export async function refresh(req, res) {
-  const token = readCookie(req, 'refreshToken');
-  if (!token) throw new HttpError(401, 'Your session expired. Please sign in again.');
+  const token = req.cookies?.[REFRESH_COOKIE]
+  if (!token) throw new ApiError(401, 'No refresh token found.')
 
-  let payload;
+  let payload
   try {
-    payload = jwt.verify(token, env.jwtRefreshSecret);
+    payload = verifyRefreshToken(token)
   } catch {
-    throw new HttpError(401, 'Your session expired. Please sign in again.');
+    res.clearCookie(REFRESH_COOKIE, { path: '/api/auth', sameSite: 'lax', secure: env.isProduction })
+    throw new ApiError(401, 'Your session expired. Please sign in again.')
   }
 
-  const admin = await Admin.findById(payload.sub);
-  if (!admin || admin.isActive === false) {
-    throw new HttpError(401, 'Your session is no longer valid. Please sign in again.');
-  }
+  const account = await accountById(payload.sub, payload.role)
+  if (!account) throw new ApiError(401, 'Account not found. Please sign in again.')
 
-  res.json({ accessToken: accessTokenFor(admin) });
+  res.json(issueSession(res, account))
 }
 
-export function logout(req, res) {
-  res.clearCookie('refreshToken', cookieOptions());
-  res.status(204).end();
+export async function logout(req, res) {
+  res.clearCookie(REFRESH_COOKIE, {
+    path: '/api/auth',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.isProduction,
+  })
+  res.json({ ok: true })
 }
 
 export async function me(req, res) {
-  const admin = await Admin.findById(req.user.id);
-  if (!admin || admin.isActive === false) {
-    throw new HttpError(401, 'Your session is no longer valid. Please sign in again.');
-  }
-  res.json({ user: publicAdmin(admin) });
+  const account = await accountById(req.auth.id, req.auth.role)
+  if (!account) throw new ApiError(401, 'Account not found. Please sign in again.')
+  res.json({ user: account.toJSON() })
 }
+
+export { REFRESH_COOKIE }

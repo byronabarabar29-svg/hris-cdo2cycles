@@ -3,6 +3,8 @@ import logo from '../../media/images/logo.png'
 import './Login.css'
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { useNavigate } from 'react-router-dom';
+import { api, setAccessToken } from '../api.js'
+import { notify } from '../utils/notify.js'
 
 
 export const Login = () => {
@@ -16,8 +18,22 @@ export const Login = () => {
     navigate(-1)
   }
 
-  const handleSubmit = () =>{
-    navigate('/user/index')
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+    try {
+      const data = await api.login({ username, password })
+      setAccessToken(data.accessToken)
+      notify('success', 'Signed in', 'Welcome back!')
+      if (data.user?.role === 'admin') navigate('/admin/index')
+      else navigate(`/user/${data.user.id}/index`)
+    } catch (requestError) {
+      setError(requestError.message)
+      notify('error', 'Sign in failed', requestError.message)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
 
@@ -33,7 +49,7 @@ export const Login = () => {
             onClick={goBack}
             aria-label='Go back'
           >
-            <IoIosArrowRoundBack size={30} aria-hidden='true' />
+            <IoIosArrowRoundBack onClick={() => navigate(-1)} size={30} aria-hidden='true' />
           </button>
           <p>Go Back</p>
         </div>
@@ -44,7 +60,7 @@ export const Login = () => {
 
         <h1 id='login-heading' className='login-heading'>Sign in</h1>
 
-        <form className='login-card__form' onSubmit={() =>{console.log("TEXT")}}>
+        <form className='login-card__form' onSubmit={handleSubmit}>
           {error && <p className='login-error' role='alert'>{error}</p>}
 
           <fieldset className='login-field'>
@@ -77,7 +93,7 @@ export const Login = () => {
           </fieldset>
 
           <div className='login-actions'>
-            <button type='submit' className='login-submit' onClick={() => handleSubmit()}>
+            <button type='submit' className='login-submit' disabled={isSubmitting}>
               {isSubmitting ? 'Signing in…' : 'Login'}
             </button>
             <a className='login-link' href='#'>Forgot Password?</a>

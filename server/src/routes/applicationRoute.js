@@ -1,32 +1,34 @@
-import { Router } from 'express';
+import { Router } from 'express'
 import {
+  addMyDocuments,
   createApplication,
   deleteApplication,
   downloadAttachment,
   downloadResume,
   getApplication,
   listApplications,
+  myApplications,
   updateApplication,
-} from '../controllers/applicationController.js';
-import { requireAdmin, requireAuth } from '../middleware/auth.js';
-import { upload } from '../middleware/upload.js';
+  updateMyPosition,
+} from '../controllers/applicationController.js'
+import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js'
+import { applicationUpload, userDocumentUpload } from '../middleware/upload.js'
+import { asyncHandler } from '../utils/asyncHandler.js'
 
-const router = Router();
+const router = Router()
+const adminOnly = [requireAuth, requireAdmin]
 
-const applyUpload = upload.fields([
-  { name: 'resume', maxCount: 1 },
-  { name: 'additionalFiles', maxCount: 3 },
-]);
+router.post('/', optionalAuth, applicationUpload, asyncHandler(createApplication))
+router.get('/mine', requireAuth, asyncHandler(myApplications))
+router.post('/mine/:id/files', requireAuth, userDocumentUpload, asyncHandler(addMyDocuments))
+router.patch('/mine/:id/position', requireAuth, asyncHandler(updateMyPosition))
 
-const adminOnly = [requireAuth, requireAdmin];
+router.get('/', ...adminOnly, asyncHandler(listApplications))
+router.get('/:id/resume', requireAuth, asyncHandler(downloadResume))
+router.get('/:id/files/:index', requireAuth, asyncHandler(downloadAttachment))
+router.get('/:id', ...adminOnly, asyncHandler(getApplication))
+router.patch('/:id', ...adminOnly, asyncHandler(updateApplication))
+router.put('/:id', ...adminOnly, asyncHandler(updateApplication))
+router.delete('/:id', ...adminOnly, asyncHandler(deleteApplication))
 
-router.post('/', applyUpload, createApplication);
-router.get('/', ...adminOnly, listApplications);
-router.get('/:id/resume', ...adminOnly, downloadResume);
-router.get('/:id/files/:index', ...adminOnly, downloadAttachment);
-router.get('/:id', ...adminOnly, getApplication);
-router.put('/:id', ...adminOnly, updateApplication);
-router.patch('/:id', ...adminOnly, updateApplication);
-router.delete('/:id', ...adminOnly, deleteApplication);
-
-export default router;
+export default router

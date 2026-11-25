@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;800&display=swap" />
   <!-- Single source of truth: the real app stylesheet. Tokens and component rules are NOT copied here. -->
   <link rel="stylesheet" href="../../client/src/index.css" />
+  <link rel="stylesheet" href="../../client/src/admin/applications-components/ApplicantCredentials.css" />
+  <link rel="stylesheet" href="../../client/src/user/User.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body id="top">
@@ -35,6 +37,9 @@
         <li><a href="#buttons">Buttons</a></li>
         <li><a href="#forms">Form fields</a></li>
         <li><a href="#cards">Cards</a></li>
+        <li><a href="#credentials">Credential cards</a></li>
+        <li><a href="#referral">Referral form</a></li>
+        <li><a href="#roles">Browse roles</a></li>
         <li><a href="#header">Header</a></li>
         <li><a href="#responsive">Responsive</a></li>
         <li><a href="#gaps">Known gaps</a></li>
@@ -203,6 +208,150 @@
           <span class="status status--danger">Rejected</span>
           <span class="status">Closed</span>
         </div>
+      </div>
+    </section>
+
+    <!-- CREDENTIAL CARDS -->
+    <section id="credentials" class="ref-section" data-shot>
+      <h2>Credential cards</h2>
+      <p class="ref-lead">Read-only applicant details shown to HR, rendered with <code>ApplicantCredentials.css</code>. The profile photo sits beside the heading; labels sit above bold values, long values wrap inside their cell, and missing values are muted.</p>
+      <div class="demo container" inert>
+        <section class="app-creds">
+          <div class="app-creds__head">
+            <div class="app-creds__identity">
+              <div class="app-creds__avatar" aria-hidden="true"><span>JM</span></div>
+              <div class="app-creds__identity-text">
+                <h3 class="app-creds__title">Applicant credentials</h3>
+                <p class="app-creds__identity-name">Juan Dela Cruz</p>
+              </div>
+            </div>
+            <span class="status status--success">On file</span>
+          </div>
+          <div class="app-creds__grid">
+            <section class="app-creds__group">
+              <h4 class="app-creds__group-title">Personal details</h4>
+              <dl class="app-creds__rows">
+                <div class="app-creds__row">
+                  <dt class="app-creds__label">Birthday</dt>
+                  <dd class="app-creds__value">May 14, 1998</dd>
+                </div>
+                <div class="app-creds__row">
+                  <dt class="app-creds__label">Mobile number</dt>
+                  <dd class="app-creds__value">0917 123 4567</dd>
+                </div>
+              </dl>
+            </section>
+            <section class="app-creds__group">
+              <h4 class="app-creds__group-title">Government requirements</h4>
+              <dl class="app-creds__rows">
+                <div class="app-creds__row">
+                  <dt class="app-creds__label">SSS number</dt>
+                  <dd class="app-creds__value">Sample value</dd>
+                </div>
+                <div class="app-creds__row">
+                  <dt class="app-creds__label">Pag-IBIG number</dt>
+                  <dd class="app-creds__value app-creds__value--empty">—</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- REFERRAL FORM -->
+    <section id="referral" class="ref-section" data-shot>
+      <h2>Referral form</h2>
+      <p class="ref-lead">The applicant dashboard referral form, rendered with <code>User.css</code>. Labels sit above the fields, required and optional are spelled out, and errors use the danger token with a text message.</p>
+      <div class="demo container" inert>
+        <section class="user-panel user-referral" aria-labelledby="referral-spec-title">
+          <div class="user-panel__head">
+            <div>
+              <h3 id="referral-spec-title">Refer someone</h3>
+              <p class="user-subtitle">Share their details and we’ll invite them to apply.</p>
+            </div>
+          </div>
+          <form class="user-referral__form">
+            <div class="user-field">
+              <label for="rs-name">Their full name (required)</label>
+              <input id="rs-name" type="text" placeholder="e.g. Juan Dela Cruz" />
+            </div>
+            <div class="user-field is-error">
+              <label for="rs-email">Email address (required)</label>
+              <input id="rs-email" type="email" value="sample@example" />
+              <p class="user-field__error">Enter a valid email address, like name@example.com.</p>
+            </div>
+            <div class="user-field">
+              <label for="rs-phone">Mobile number (optional)</label>
+              <input id="rs-phone" type="tel" placeholder="e.g. 0917 123 4567" />
+              <p class="user-field__hint">For example, 0917 123 4567.</p>
+            </div>
+            <div class="user-field">
+              <label for="rs-position">Role they’re interested in (optional)</label>
+              <input id="rs-position" type="text" placeholder="e.g. Service mechanic" />
+            </div>
+            <div class="user-field user-field--full">
+              <label for="rs-note">Why would they be a good fit? (optional)</label>
+              <textarea id="rs-note" placeholder="Tell us about their experience or skills."></textarea>
+            </div>
+            <div class="user-field user-referral__consent">
+              <input id="rs-consent" type="checkbox" />
+              <div>
+                <label for="rs-consent">I have their permission to share these details (required)</label>
+                <p class="user-field__hint">We’ll use these details only to contact them about jobs at CDO 2 Cycles.</p>
+              </div>
+            </div>
+            <div class="user-referral__actions">
+              <button type="button">Send referral</button>
+              <p class="user-form-note">Their details stay private and are used only for recruitment.</p>
+            </div>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <!-- BROWSE ROLES -->
+    <section id="roles" class="ref-section" data-shot>
+      <h2>Browse roles</h2>
+      <p class="ref-lead">The applicant “Browse roles” page uses the existing panel and card tokens. It shows the application limit, hides applied roles, and pairs each open role with one clear apply action.</p>
+      <div class="demo container" inert>
+        <section class="user-panel" aria-labelledby="roles-spec-title">
+          <div class="user-panel__head">
+            <div>
+              <p class="user-eyebrow">My applications</p>
+              <h3 id="roles-spec-title" class="user-title">Browse roles</h3>
+              <p class="user-subtitle">Find another role at CDO 2 Cycles. We hide roles you have already applied for.</p>
+            </div>
+            <span class="user-count">1 / 3 applied</span>
+          </div>
+          <p class="user-note"><strong>You can apply to 2 more roles.</strong> Each role can be applied for once.</p>
+        </section>
+        <section class="user-panel user-roles" aria-labelledby="roles-spec-open">
+          <div class="user-panel__head">
+            <h3 id="roles-spec-open">Open roles</h3>
+            <span class="user-count">2 available</span>
+          </div>
+          <ul class="user-role-list">
+            <li class="user-role-card">
+              <div class="user-role-card__head">
+                <h4 class="user-role-card__title">Service mechanic</h4>
+                <span class="status status--success">Open</span>
+              </div>
+              <p class="user-role-card__meta"><span>Service</span><span>Cagayan de Oro City</span><span>Full-time</span></p>
+              <p class="user-role-card__summary">Diagnose and repair Yamaha motorcycles, keep service records, and explain work to customers.</p>
+              <button type="button">Apply for this role</button>
+            </li>
+            <li class="user-role-card">
+              <div class="user-role-card__head">
+                <h4 class="user-role-card__title">Parts clerk</h4>
+                <span class="status status--success">Open</span>
+              </div>
+              <p class="user-role-card__meta"><span>Parts</span><span>Cagayan de Oro City</span><span>Full-time</span></p>
+              <p class="user-role-card__summary">Pick and issue genuine parts, keep the stock room tidy, and help the service team find the right fit.</p>
+              <button type="button">Apply for this role</button>
+            </li>
+          </ul>
+        </section>
       </div>
     </section>
 

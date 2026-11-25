@@ -867,6 +867,9 @@ a.careers-review__tag:hover {
 
 /* ------------------------------------------------- Application modal --- */
 .application-form.modal-box {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(560px, calc(100vw - var(--space-32)));
   max-width: 560px;
   max-height: calc(100vh - var(--space-32));

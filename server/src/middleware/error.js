@@ -1,39 +1,59 @@
-import { env } from '../config/env.js';
+import multer from 'multer'
+import { env } from '../config/env.js'
 
-export class HttpError extends Error {
+export class ApiError extends Error {
   constructor(status, message) {
-    super(message);
-    this.status = status;
+    super(message)
+    this.status = status
   }
 }
 
-export function notFound(req, res) {
-  res.status(404).json({ message: 'Not found' });
+export function notFound(req, res, next) {
+  next(new ApiError(404, `Route ${req.method} ${req.originalUrl} was not found.`))
 }
 
-export function errorHandler(err, req, res, next) {
-  if (res.headersSent) return next(err);
+function statusForMongooseError(error) {
+  if (error.name === 'ValidationError') return 400
+  if (error.code === 11000) return 409
+  return 500
+}
 
-  if (err.name === 'MulterError') {
-    const message =
-      err.code === 'LIMIT_FILE_SIZE'
-        ? `Each file must be ${env.maxUploadSizeMb} MB or less.`
-        : 'The uploaded files could not be accepted.';
-    return res.status(400).json({ message });
+function messageForMongooseError(error) {
+  if (error.name === 'ValidationError') {
+    return Object.values(error.errors || {}).map((item) => item.message).join(' ')
+  }
+  if (error.code === 11000) {
+    const field = Object.keys(error.keyPattern || {})[0] || 'value'
+    return `That ${field} is already in use.`
+  }
+  return 'Something went wrong. Please try again.'
+}
+
+export function errorHandler(error, req, res, next) {
+  // Express 5 expects the 4-argument signature even when next is unused.
+  void next
+  let status = error.status || 500
+  let message = error.message || 'Something went wrong. Please try again.'
+
+  if (error instanceof multer.MulterError) {
+    status = 400
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      const limit = error.field === 'profilePicture' ? env.profilePhotoMaxMb : env.maxUploadMb
+      message = `Each file must be ${limit} MB or smaller.`
+    } else if (error.code === 'LIMIT_UNEXPECTED_FILE') {
+      message = 'Unexpected upload field. Check the file inputs and try again.'
+    } else {
+      message = error.message
+    }
+  } else if (error.name === 'ValidationError' || error.code === 11000) {
+    status = statusForMongooseError(error)
+    message = messageForMongooseError(error)
+  } else if (error.name === 'CastError') {
+    status = 404
+    message = 'That record could not be found.'
   }
 
-  if (err.code === 11000) {
-    return res.status(409).json({ message: 'That email or username is already in use.' });
-  }
+  if (status >= 500) console.error(error)
 
-  if (err.name === 'ValidationError') {
-    return res.status(400).json({ message: err.message });
-  }
-
-  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) console.error(err);
-
-  return res
-    .status(status)
-    .json({ message: status === 500 ? 'Something went wrong on the server.' : err.message });
+  res.status(status).json({ message })
 }

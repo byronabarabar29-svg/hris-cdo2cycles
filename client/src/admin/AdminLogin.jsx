@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import logo from '../../media/images/logo.png'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api, setAccessToken } from '../api.js'
+import { notify } from '../utils/notify.js'
 
 export const AdminLogin = () => {
   const navigate = useNavigate()
@@ -24,25 +25,22 @@ export const AdminLogin = () => {
     event.preventDefault()
     setError('')
     setIsSubmitting(true)
-
     try {
-      const data = await api.login({ username: identifier.trim(), password })
-
+      const data = await api.login({ identifier, password })
       if (data.user?.role !== 'admin') {
-        // Clear the applicant session so the admin portal stays clean.
-        await api.logout().catch(() => {})
-        setError('This account does not have admin access.')
-        return
+        throw new Error('This account cannot sign in to the HR portal.')
       }
-
       setAccessToken(data.accessToken)
+      notify('success', 'Signed in', 'Welcome back!')
       navigate(redirectTarget, { replace: true })
     } catch (requestError) {
       setError(requestError.message)
+      notify('error', 'Sign in failed', requestError.message)
     } finally {
       setIsSubmitting(false)
     }
   }
+
 
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-10">

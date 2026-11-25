@@ -1,192 +1,298 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import mongoose from 'mongoose';
-import { Application, APPLICATION_STATUSES } from '../models/Application.js';
-import { Job } from '../models/Job.js';
-import { uploadDir } from '../middleware/upload.js';
-import { HttpError } from '../middleware/error.js';
-import { EMAIL_PATTERN, escapeRegex, trimmed, validPhone } from '../utils/input.js';
+import fs from 'node:fs'
+import path from 'node:path'
+import mongoose from 'mongoose'
+import { Application, APPLICATION_STATUSES } from '../models/Application.js'
+import { Admin } from '../models/Admin.js'
+import { Job } from '../models/Job.js'
+import { User } from '../models/User.js'
+import { ApiError } from '../middleware/error.js'
+import { safeUploadPath } from '../middleware/upload.js'
+import {
+  cleanString,
+  escapeRegex,
+  isValidEmail,
+  lowerEmail,
+} from '../utils/input.js'
 
-function idOr404(id) {
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Application not found.');
-  return id;
-}
+const MAX_APPLICATIONS_PER_USER = 3
+const roleKey = (value = '') => cleanString(value, 120).toLowerCase()
 
-function safePath(filename) {
-  return filename ? path.join(uploadDir, path.basename(filename)) : null;
-}
-
-function deleteFiles(filenames) {
-  for (const filename of filenames) {
-    const file = safePath(filename);
-    if (!file) continue;
-    try {
-      fs.rmSync(file, { force: true });
-    } catch (error) {
-      console.warn(`Could not delete ${file}: ${error.message}`);
-    }
+function filesFrom(req) {
+  const resume = req.files?.resume?.[0]
+  const extras = req.files?.additionalFiles || []
+  return {
+    resume: resume?.filename,
+    resumeName: resume?.originalname,
+    additionalFiles: extras.map((file) => file.filename),
+    additionalFileNames: extras.map((file) => file.originalname),
   }
 }
 
-function sendFile(res, filename) {
-  const file = safePath(filename);
-  if (!file || !fs.existsSync(file)) throw new HttpError(404, 'File not found.');
-  res.download(file, path.basename(filename));
+function canAccessApplication(req, application) {
+  return req.auth.role === 'admin' || String(application.user || '') === String(req.auth.id)
 }
 
-function uploadedFilenames(files) {
-  return [
-    files?.resume?.[0]?.filename,
-    ...(files?.additionalFiles || []).map((file) => file.filename),
-  ].filter(Boolean);
+async function removeUploadedFiles(files) {
+  await Promise.all(
+    files.filter(Boolean).map(async (file) => {
+      const filePath = safeUploadPath(file.filename)
+      if (!filePath) return
+      try {
+        await fs.promises.unlink(filePath)
+      } catch (error) {
+        if (error.code !== 'ENOENT') console.error(`Could not delete ${filePath}:`, error.message)
+      }
+    })
+  )
 }
 
 export async function createApplication(req, res) {
-  const body = req.body || {};
-  const filenames = uploadedFilenames(req.files);
-
-  try {
-    const firstName = trimmed(body.firstName);
-    const lastName = trimmed(body.lastName);
-    const email = trimmed(body.email).toLowerCase();
-    const phone = trimmed(body.phone);
-    const note = trimmed(body.note);
-    const jobId = trimmed(body.job);
-
-    if (!firstName || !lastName || !email) {
-      throw new HttpError(400, 'First name, last name and email are required.');
+  const body = req.body
+  const required = ['firstName', 'lastName', 'email', 'position']
+  for (const field of required) {
+    if (!cleanString(body[field], 254)) {
+      throw new ApiError(400, `Please provide ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}.`)
     }
-    if (!EMAIL_PATTERN.test(email)) {
-      throw new HttpError(400, 'Enter a valid email address, like name@example.com.');
-    }
-    if (!validPhone(phone)) {
-      throw new HttpError(400, 'Enter a valid mobile number, like 0917 123 4567.');
-    }
-    if (!['yes', 'true', 'on', '1'].includes(String(body.consent).toLowerCase())) {
-      throw new HttpError(400, 'Please agree to the data privacy notice.');
-    }
-
-    let job = null;
-    if (jobId) {
-      if (!mongoose.isValidObjectId(jobId)) throw new HttpError(400, 'Choose a valid job.');
-      job = await Job.findById(jobId);
-      if (!job) throw new HttpError(400, 'Choose a valid job.');
-    }
-
-    const position = job ? job.title : trimmed(body.position);
-    if (!position) throw new HttpError(400, 'Choose the position you are applying for.');
-
-    const application = await Application.create({
-      firstName,
-      lastName,
-      username: trimmed(body.username).toLowerCase() || undefined,
-      email,
-      phone,
-      position,
-      job: job?._id,
-      note,
-      resume: req.files?.resume?.[0]?.filename,
-      additionalFiles: (req.files?.additionalFiles || []).map((file) => file.filename),
-      consentGivenAt: new Date(),
-      timeline: [{ status: 'New', note: 'Application received.' }],
-    });
-    res.status(201).json(application);
-  } catch (error) {
-    // Also covers validation failures after multer has already saved the files.
-    deleteFiles(filenames);
-    throw error;
   }
+  if (!isValidEmail(body.email)) throw new ApiError(400, 'Enter a valid email address.')
+  if (body.consent !== 'yes' && body.consent !== 'true' && body.consent !== 'on') {
+    throw new ApiError(400, 'Please agree to the privacy notice before applying.')
+  }
+
+  // A signed-in applicant keeps their existing account; never create a second
+  // one from the public form, and use the stored details for the new application.
+  const linkedUser =
+    req.auth?.role === 'applicant'
+      ? await User.findById(req.auth.id)
+          .select('firstName lastName username email phone')
+          .lean()
+      : null
+
+  const wantsAccount = !linkedUser && Boolean(cleanString(body.username, 40) && cleanString(body.password, 72))
+  let user = null
+  if (wantsAccount) {
+    if (String(body.password).length < 8) {
+      throw new ApiError(400, 'Password must be at least 8 characters.')
+    }
+    user = await User.create({
+      firstName: cleanString(body.firstName, 80),
+      lastName: cleanString(body.lastName, 80),
+      username: cleanString(body.username, 40).toLowerCase(),
+      email: lowerEmail(body.email),
+      phone: cleanString(body.phone, 24),
+      position: cleanString(body.position, 120),
+      password: String(body.password),
+      consentGivenAt: new Date(),
+    }).catch((error) => {
+      if (error.code === 11000) {
+        throw new ApiError(409, 'That username or email is already registered. Sign in instead.')
+      }
+      throw error
+    })
+  }
+
+  let job = null
+  if (body.job && mongoose.isValidObjectId(body.job)) {
+    job = await Job.findById(body.job).select('_id')
+  }
+
+  // Same rule the Browse roles page shows: one application per role, three roles
+  // per account. Enforce it here too so a direct POST cannot bypass the UI.
+  if (linkedUser) {
+    const existing = await Application.find({ user: linkedUser._id })
+      .select('job position')
+      .lean()
+
+    if (existing.length >= MAX_APPLICATIONS_PER_USER) {
+      throw new ApiError(
+        409,
+        `You have already applied for ${MAX_APPLICATIONS_PER_USER} roles. You can apply to up to ${MAX_APPLICATIONS_PER_USER} roles.`
+      )
+    }
+
+    const requestedRole = roleKey(body.position)
+    const alreadyApplied = existing.some((item) => {
+      const sameJob = job && item.job && String(item.job) === String(job._id)
+      const sameTitle = roleKey(item.position) === requestedRole
+      return sameJob || sameTitle
+    })
+    if (alreadyApplied) {
+      throw new ApiError(409, 'You already applied for this role. Choose another role.')
+    }
+  }
+
+  const applicant = linkedUser || user
+  const application = await Application.create({
+    user: applicant?._id,
+    firstName: cleanString(applicant?.firstName || body.firstName, 80),
+    lastName: cleanString(applicant?.lastName || body.lastName, 80),
+    username: applicant?.username || cleanString(body.username, 40).toLowerCase(),
+    email: lowerEmail(applicant?.email || body.email),
+    phone: cleanString(applicant?.phone || body.phone, 24),
+    position: cleanString(body.position, 120),
+    job: job?._id,
+    note: cleanString(body.note, 2000),
+    ...filesFrom(req),
+    consentGivenAt: new Date(),
+    timeline: [{ status: 'New', note: 'Application received.' }],
+  })
+
+  const result = application.toJSON()
+  if (applicant) result.accountId = String(applicant._id)
+  res.status(201).json(result)
 }
 
 export async function listApplications(req, res) {
-  const filter = {};
-  const status = trimmed(req.query.status);
-  if (status) {
-    if (!APPLICATION_STATUSES.includes(status)) throw new HttpError(400, 'Choose a valid status.');
-    filter.status = status;
+  const filter = {}
+  const q = cleanString(req.query.q, 120)
+  const status = cleanString(req.query.status, 40)
+  const job = cleanString(req.query.job, 40)
+
+  if (status && APPLICATION_STATUSES.includes(status)) filter.status = status
+  if (job && mongoose.isValidObjectId(job)) filter.job = job
+  if (q) {
+    const pattern = new RegExp(escapeRegex(q), 'i')
+    filter.$or = [
+      { firstName: pattern },
+      { lastName: pattern },
+      { email: pattern },
+      { position: pattern },
+    ]
   }
 
-  const search = trimmed(req.query.q);
-  if (search) {
-    const pattern = escapeRegex(search);
-    filter.$or = ['firstName', 'lastName', 'email', 'position'].map((field) => ({
-      [field]: { $regex: pattern, $options: 'i' },
-    }));
-  }
+  const [items, total, newCount, interviewCount] = await Promise.all([
+    Application.find(filter).sort({ createdAt: -1 }),
+    Application.countDocuments(),
+    Application.countDocuments({ status: 'New' }),
+    Application.countDocuments({ status: 'Interview' }),
+  ])
 
-  const job = trimmed(req.query.job);
-  if (job) {
-    if (!mongoose.isValidObjectId(job)) throw new HttpError(400, 'Choose a valid job.');
-    filter.job = job;
-  }
+  res.json({
+    items: items.map((item) => item.toJSON()),
+    counts: { total, new: newCount, interview: interviewCount },
+  })
+}
 
-  const applications = await Application.find(filter).sort({ createdAt: -1 }).lean();
-  const counts = {
-    total: await Application.countDocuments(),
-    new: await Application.countDocuments({ status: 'New' }),
-    interview: await Application.countDocuments({ status: 'Interview' }),
-  };
-
-  res.json({ applications, counts });
+export async function myApplications(req, res) {
+  const items = await Application.find({ user: req.auth.id }).sort({ createdAt: -1 })
+  res.json(items.map((item) => item.toJSON()))
 }
 
 export async function getApplication(req, res) {
-  const application = await Application.findById(idOr404(req.params.id)).lean();
-  if (!application) throw new HttpError(404, 'Application not found.');
-  res.json(application);
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  res.json(application.toJSON())
 }
 
 export async function updateApplication(req, res) {
-  const application = await Application.findById(idOr404(req.params.id));
-  if (!application) throw new HttpError(404, 'Application not found.');
-
-  const status = trimmed(req.body?.status);
-  const note = trimmed(req.body?.note);
-  if (!status && !note) throw new HttpError(400, 'Provide a status or a note.');
-  if (status && !APPLICATION_STATUSES.includes(status)) {
-    throw new HttpError(400, 'Choose a valid status.');
+  const { status, note } = req.body
+  if (status !== undefined && !APPLICATION_STATUSES.includes(status)) {
+    throw new ApiError(400, 'Unknown application status.')
   }
+
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
 
   if (status && status !== application.status) {
-    application.status = status;
+    const admin = await Admin.findById(req.auth.id).select('firstName lastName')
+    const byName = admin ? `${admin.firstName} ${admin.lastName}`.trim() : 'HR team'
+    application.status = status
     application.timeline.push({
       status,
-      note: note || `Status changed to ${status}.`,
-      by: req.user.id,
-      byName: req.user.name || 'HR',
-    });
+      note: cleanString(note, 2000),
+      by: req.auth.id,
+      byName,
+    })
   } else if (note) {
-    application.timeline.push({
-      status: application.status,
-      note,
-      by: req.user.id,
-      byName: req.user.name || 'HR',
-    });
+    application.note = cleanString(note, 2000)
   }
 
-  application.reviewedBy = req.user.id;
-  await application.save();
-  res.json(application);
+  await application.save()
+  res.json(application.toJSON())
 }
 
 export async function deleteApplication(req, res) {
-  const application = await Application.findByIdAndDelete(idOr404(req.params.id));
-  if (!application) throw new HttpError(404, 'Application not found.');
-  deleteFiles([application.resume, ...(application.additionalFiles || [])]);
-  res.status(204).end();
+  const application = await Application.findByIdAndDelete(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+
+  await removeUploadedFiles([
+    application.resume && { filename: application.resume },
+    ...(application.additionalFiles || []).map((filename) => ({ filename })),
+  ])
+
+  res.status(204).end()
+}
+
+function sendFile(req, res, filename, originalName, label) {
+  const filePath = safeUploadPath(filename)
+  if (!filePath || !fs.existsSync(filePath)) {
+    throw new ApiError(404, `No ${label} was uploaded for this application.`)
+  }
+  const safeName = path.basename(cleanString(originalName || label, 254)).replace(/["\r\n]/g, '')
+  res.download(filePath, safeName || label)
 }
 
 export async function downloadResume(req, res) {
-  const application = await Application.findById(idOr404(req.params.id)).lean();
-  if (!application) throw new HttpError(404, 'Application not found.');
-  if (!application.resume) throw new HttpError(404, 'No résumé was uploaded.');
-  sendFile(res, application.resume);
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (!canAccessApplication(req, application)) {
+    throw new ApiError(403, 'You can only download files from your own application.')
+  }
+  sendFile(req, res, application.resume, application.resumeName, 'resume')
 }
 
 export async function downloadAttachment(req, res) {
-  const application = await Application.findById(idOr404(req.params.id)).lean();
-  if (!application) throw new HttpError(404, 'Application not found.');
-  const filename = application.additionalFiles?.[Number(req.params.index)];
-  if (!filename) throw new HttpError(404, 'File not found.');
-  sendFile(res, filename);
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (!canAccessApplication(req, application)) {
+    throw new ApiError(403, 'You can only download files from your own application.')
+  }
+  const index = Number(req.params.index)
+  const filename = application.additionalFiles?.[index]
+  if (!Number.isInteger(index) || index < 0 || !filename) {
+    throw new ApiError(404, 'That attachment was not found.')
+  }
+  sendFile(req, res, filename, application.additionalFileNames?.[index], `attachment-${index}`)
+}
+
+export async function addMyDocuments(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (!canAccessApplication(req, application)) {
+    throw new ApiError(403, 'You can only add files to your own application.')
+  }
+
+  // multer.array() puts files directly in req.files; fields() uses named keys.
+  const files = Array.isArray(req.files) ? req.files : req.files?.documents || []
+  const total = (application.additionalFiles?.length || 0) + files.length
+  if (!files.length) throw new ApiError(400, 'Choose at least one file to upload.')
+  if (total > 6) {
+    await removeUploadedFiles(files)
+    throw new ApiError(400, 'You can attach up to 6 extra files. Remove an old file first.')
+  }
+
+  application.additionalFiles.push(...files.map((file) => file.filename))
+  application.additionalFileNames.push(...files.map((file) => cleanString(file.originalname, 254)))
+  try {
+    await application.save()
+  } catch (error) {
+    await removeUploadedFiles(files)
+    throw error
+  }
+  res.json(application.toJSON())
+}
+
+export async function updateMyPosition(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (!canAccessApplication(req, application)) {
+    throw new ApiError(403, 'You can only edit your own application.')
+  }
+
+  const position = cleanString(req.body?.position, 120)
+  if (!position) throw new ApiError(400, 'Enter an applied position.')
+
+  application.position = position
+  await application.save()
+  res.json(application.toJSON())
 }

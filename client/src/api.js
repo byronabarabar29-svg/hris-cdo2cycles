@@ -1,143 +1,192 @@
 /*
- * Thin wrapper around the Express API. Access tokens live in localStorage;
- * the refresh token is an httpOnly cookie set by /api/auth/login.
+ * Axios wrapper for the Express API.
+ *
+ * Access tokens are kept in localStorage; the refresh token is an httpOnly
+ * cookie set by /api/auth/login. All callers use the `api` object below so
+ * token handling, error messages and downloads stay in one place.
  */
-const TOKEN_KEY = 'cdo2cycles.accessToken';
+import axios from 'axios'
+
+const TOKEN_KEY = 'cdo2cycles.accessToken'
+const REFRESH_PATH = '/auth/refresh'
+const NO_REFRESH_PATHS = new Set(['/auth/login', '/auth/refresh', '/auth/logout'])
 
 export function getAccessToken() {
   try {
-    return window.localStorage.getItem(TOKEN_KEY);
+    return window.localStorage.getItem(TOKEN_KEY)
   } catch {
-    return null;
+    return null
   }
 }
 
 export function setAccessToken(token) {
   try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
+    if (token) window.localStorage.setItem(TOKEN_KEY, token)
+    else window.localStorage.removeItem(TOKEN_KEY)
   } catch {
-    // Storage can be disabled (private mode); the in-memory session still works.
+    // Storage can be disabled (private mode); the in-memory request still works.
   }
 }
 
 export function clearAccessToken() {
-  setAccessToken(null);
+  setAccessToken(null)
 }
 
-async function request(path, options = {}, allowRefresh = true) {
-  const { body, headers, ...rest } = options;
-  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-  const token = getAccessToken();
+const http = axios.create({
+  baseURL: '/api',
+  withCredentials: true,
+  timeout: 15000,
+})
 
-  const finalHeaders = {
-    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-    ...headers,
-  };
-  if (token) finalHeaders.Authorization = `Bearer ${token}`;
+http.interceptors.request.use((config) => {
+  const token = getAccessToken()
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
 
-  const res = await fetch(`/api${path}`, {
-    credentials: 'include',
-    ...rest,
-    headers: finalHeaders,
-    body,
-  });
+let refreshPromise = null
 
-  if (res.status === 401 && allowRefresh && !path.startsWith('/auth/')) {
-    const original = await res.json().catch(() => ({}));
-    clearAccessToken();
+function refreshAccessToken() {
+  if (!refreshPromise) {
+    refreshPromise = http
+      .post(REFRESH_PATH)
+      .then((data) => {
+        setAccessToken(data?.accessToken)
+        return data
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+function normalizeError(error) {
+  const payload = error.response?.data
+  if (payload?.message) return new Error(payload.message)
+  if (error.code === 'ECONNABORTED') {
+    return new Error('The request timed out. Please try again.')
+  }
+  if (!error.response) {
+    return new Error('Could not reach the server. Check your connection.')
+  }
+  return new Error(error.message || `Request failed (${error.response.status})`)
+}
+
+http.interceptors.response.use(
+  (response) =>
+    // Downloads need the headers as well as the blob.
+    response.config.returnFullResponse ? response : response.data,
+  async (error) => {
+    const config = error.config
+    const path = config?.url || ''
+    const canRefresh =
+      config &&
+      error.response?.status === 401 &&
+      !config._retry &&
+      !NO_REFRESH_PATHS.has(path)
+
+    if (!canRefresh) throw normalizeError(error)
+
+    config._retry = true
     try {
-      const refreshed = await request('/auth/refresh', { method: 'POST' }, false);
-      setAccessToken(refreshed.accessToken);
-      return request(path, options, false);
+      await refreshAccessToken()
+      return http(config)
     } catch {
-      throw new Error(original.message || 'Please sign in again.');
+      clearAccessToken()
+      throw normalizeError(error)
     }
   }
+)
 
-  if (!res.ok) {
-    const payload = await res.json().catch(() => ({}));
-    throw new Error(payload.message || `Request failed (${res.status})`);
-  }
-
-  return res.status === 204 ? null : res.json();
-}
-
-const json = (value) => JSON.stringify(value);
-
-// Downloads need the Bearer header, so a plain <a href> will not work.
 async function download(path, fallbackName) {
-  const token = getAccessToken();
-  const res = await fetch(`/api${path}`, {
-    credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!res.ok) {
-    const payload = await res.json().catch(() => ({}));
-    throw new Error(payload.message || `Download failed (${res.status})`);
-  }
+  const response = await http.get(path, {
+    responseType: 'blob',
+    returnFullResponse: true,
+  })
 
-  const disposition = res.headers.get('content-disposition') || '';
-  const suggested = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
-  const url = URL.createObjectURL(await res.blob());
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = suggested || fallbackName;
-  link.click();
-  // Revoke on the next tick so the browser has started the download.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  const disposition = response.headers?.['content-disposition'] || ''
+  const suggested = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1]
+  const filename = suggested ? decodeURIComponent(suggested) : fallbackName
+
+  const url = URL.createObjectURL(response.data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  // Give the browser a tick to start the download before releasing the blob.
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 export const api = {
-  // Auth and applicants
-  register: (formData) => request('/auth/register', { method: 'POST', body: formData }),
+  // Auth
   login: (credentials) =>
-    request('/auth/login', {
-      method: 'POST',
-      body: json({
-        identifier: credentials.identifier ?? credentials.username ?? credentials.email,
-        username: credentials.username,
-        email: credentials.email,
-        password: credentials.password,
-      }),
+    http.post('/auth/login', {
+      identifier: credentials.identifier ?? credentials.username ?? credentials.email,
+      username: credentials.username,
+      email: credentials.email,
+      password: credentials.password,
     }),
+  register: (payload) => http.post('/auth/register', payload),
   logout: async () => {
     try {
-      await request('/auth/logout', { method: 'POST' });
+      await http.post('/auth/logout')
     } finally {
-      clearAccessToken();
+      clearAccessToken()
     }
   },
-  me: () => request('/auth/me'),
-  refresh: () => request('/auth/refresh', { method: 'POST' }),
+  me: () => http.get('/auth/me'),
+  refresh: () => http.post('/auth/refresh'),
 
-  // Users
-  listUsers: (params = '') => request(`/users${params}`),
-  getUser: (id) => request(`/users/${id}`),
-  updateUser: (id, patch) => request(`/users/${id}`, { method: 'PATCH', body: json(patch) }),
-  deleteUser: (id) => request(`/users/${id}`, { method: 'DELETE' }),
+  // Applicant accounts
+  listUsers: (params = '') => http.get(`/users${params}`),
+  getUser: (id) => http.get(`/users/${id}`),
+  updateUser: (id, patch) => http.patch(`/users/${id}`, patch),
+  updateCredentials: (id, credentials) => http.patch(`/users/${id}/credentials`, { credentials }),
+  getProfilePhoto: (id) => http.get(`/users/${id}/photo`, { responseType: 'blob' }),
+  uploadProfilePhoto: (id, file) => {
+    const formData = new FormData()
+    formData.append('profilePicture', file)
+    return http.post(`/users/${id}/photo`, formData)
+  },
+  deleteUser: (id) => http.delete(`/users/${id}`),
 
   // Jobs
-  listJobs: (params = '') => request(`/jobs${params}`),
-  getJob: (id) => request(`/jobs/${id}`),
-  createJob: (job) => request('/jobs', { method: 'POST', body: json(job) }),
-  updateJob: (id, patch) => request(`/jobs/${id}`, { method: 'PATCH', body: json(patch) }),
-  deleteJob: (id) => request(`/jobs/${id}`, { method: 'DELETE' }),
+  listJobs: (params = '') => http.get(`/jobs${params}`),
+  getJob: (id) => http.get(`/jobs/${id}`),
+  createJob: (job) => http.post('/jobs', job),
+  updateJob: (id, patch) => http.patch(`/jobs/${id}`, patch),
+  deleteJob: (id) => http.delete(`/jobs/${id}`),
 
   // Applications
-  createApplication: (formData) => request('/applications', { method: 'POST', body: formData }),
-  listApplications: (params = '') => request(`/applications${params}`),
-  myApplications: () => request('/applications/mine'),
-  getApplication: (id) => request(`/applications/${id}`),
-  updateApplication: (id, patch) => request(`/applications/${id}`, { method: 'PATCH', body: json(patch) }),
-  deleteApplication: (id) => request(`/applications/${id}`, { method: 'DELETE' }),
+  createApplication: (formData) => http.post('/applications', formData),
+  listApplications: (params = '') => http.get(`/applications${params}`),
+  myApplications: () => http.get('/applications/mine'),
+  getApplication: (id) => http.get(`/applications/${id}`),
+  updateApplication: (id, patch) => http.patch(`/applications/${id}`, patch),
+  deleteApplication: (id) => http.delete(`/applications/${id}`),
   downloadResume: (id) => download(`/applications/${id}/resume`, 'resume'),
-  downloadAttachment: (id, index) => download(`/applications/${id}/files/${index}`, `attachment-${index}`),
+  downloadAttachment: (id, index) =>
+    download(`/applications/${id}/files/${index}`, `attachment-${index}`),
+  uploadDocuments: (id, files) => {
+    const formData = new FormData()
+    files.forEach((file) => formData.append('documents', file))
+    return http.post(`/applications/mine/${id}/files`, formData)
+  },
+  updateAppliedPosition: (id, position) =>
+    http.patch(`/applications/mine/${id}/position`, { position }),
 
-  // HR staff (also available under /employees)
-  listAdmins: (params = '') => request(`/admins${params}`),
-  getAdmin: (id) => request(`/admins/${id}`),
-  createAdmin: (admin) => request('/admins', { method: 'POST', body: json(admin) }),
-  updateAdmin: (id, patch) => request(`/admins/${id}`, { method: 'PATCH', body: json(patch) }),
-  deleteAdmin: (id) => request(`/admins/${id}`, { method: 'DELETE' }),
-};
+  // Referrals
+  createReferral: (referral) => http.post('/referrals', referral),
+
+  // HR statistics
+  getStatistics: (params = '') => http.get(`/statistics${params}`),
+
+  // HR staff (read-only here; accounts are bootstrapped from env)
+  listAdmins: (params = '') => http.get(`/admins${params}`),
+  getAdmin: (id) => http.get(`/admins/${id}`),
+}
+
+export default http

@@ -8,7 +8,6 @@
     "install:all": "npm install && npm install --prefix server && npm install --prefix client",
     "build": "npm run build --prefix client",
     "start": "npm start --prefix server",
-    "smoke": "npm run smoke --prefix server",
     "docs:screenshots": "node docs/design-reference/capture.mjs",
     "scratch": "npm run scratch --prefix client",
     "clean:scratch": "node scripts/clean-scratch.mjs"
@@ -16,8 +15,5 @@
   "devDependencies": {
     "concurrently": "^10.0.6",
     "puppeteer-core": "^25.16.0"
-  },
-  "dependencies": {
-    "jsonwebtoken": "^9.0.3"
   }
 }

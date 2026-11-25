@@ -1,58 +1,62 @@
-import 'dotenv/config';
-import crypto from 'node:crypto';
+import crypto from 'node:crypto'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import dotenv from 'dotenv'
 
-const nodeEnv = process.env.NODE_ENV || 'development';
-const isProduction = nodeEnv === 'production';
+const here = path.dirname(fileURLToPath(import.meta.url))
+dotenv.config({ path: path.resolve(here, '../../.env') })
 
-function secret(name) {
-  const value = process.env[name];
-  const looksSafe = value && value.length >= 32 && !value.startsWith('replace-with');
+const nodeEnv = process.env.NODE_ENV || 'development'
+const isProduction = nodeEnv === 'production'
 
-  if (looksSafe) return value;
-  if (isProduction) {
-    throw new Error(`${name} must be a random value of at least 32 characters in production`);
-  }
-
-  console.warn(`[config] ${name} is not set; using a random development secret.`);
-  return crypto.randomBytes(32).toString('hex');
+function isStrongSecret(value) {
+  return Boolean(value) && value.length >= 32 && !/^(replace|change|your|xxx)/i.test(value)
 }
 
-const jwtAccessSecret = secret('JWT_ACCESS_SECRET');
-const jwtRefreshSecret = secret('JWT_REFRESH_SECRET');
+const accessSecret = process.env.JWT_ACCESS_SECRET
+const refreshSecret = process.env.JWT_REFRESH_SECRET
+const secretsValid =
+  isStrongSecret(accessSecret) &&
+  isStrongSecret(refreshSecret) &&
+  accessSecret !== refreshSecret
 
-if (jwtAccessSecret === jwtRefreshSecret) {
-  throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different');
+if (!secretsValid && isProduction) {
+  throw new Error(
+    'Set strong, distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET (32+ characters) in production.'
+  )
 }
 
-const admin = {
-  firstName: (process.env.ADMIN_FIRST_NAME || 'HR').trim(),
-  lastName: (process.env.ADMIN_LAST_NAME || 'Admin').trim(),
-  username: (process.env.ADMIN_USERNAME || '').trim().toLowerCase(),
-  email: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
-  password: process.env.ADMIN_PASSWORD || '',
-};
-const bootstrapAdmin = process.env.BOOTSTRAP_ADMIN !== 'false';
-
-if (
-  isProduction &&
-  bootstrapAdmin &&
-  admin.password &&
-  (admin.password.length < 12 || admin.password === 'ChangeMe!2026')
-) {
-  throw new Error('Set a strong ADMIN_PASSWORD in production, or set BOOTSTRAP_ADMIN=false.');
+if (!secretsValid) {
+  console.warn(
+    'WARNING: JWT secrets are missing or weak. Using random development secrets; ' +
+      'sessions will reset when the server restarts.'
+  )
 }
 
 export const env = {
-  port: Number(process.env.PORT) || 5000,
-  mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cdo2cycles-hr-portal',
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   nodeEnv,
   isProduction,
-  jwtAccessSecret,
-  jwtRefreshSecret,
-  accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
-  refreshTokenTtl: process.env.REFRESH_TOKEN_TTL || '7d',
-  maxUploadSizeMb: Number(process.env.MAX_UPLOAD_SIZE_MB) || 5,
-  bootstrapAdmin,
-  admin,
-};
+  port: Number(process.env.PORT) || 5000,
+  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  mongoUri: process.env.MONGODB_URI,
+  jwt: {
+    accessSecret: secretsValid ? accessSecret : crypto.randomBytes(32).toString('hex'),
+    refreshSecret: secretsValid ? refreshSecret : crypto.randomBytes(32).toString('hex'),
+    accessTtl: process.env.ACCESS_TOKEN_TTL || '15m',
+    refreshTtl: process.env.REFRESH_TOKEN_TTL || '7d',
+  },
+  admin: {
+    firstName: process.env.ADMIN_FIRST_NAME || 'HR',
+    lastName: process.env.ADMIN_LAST_NAME || 'Admin',
+    username: (process.env.ADMIN_USERNAME || 'admin').toLowerCase(),
+    email: (process.env.ADMIN_EMAIL || 'hr@cdo2cycles.local').toLowerCase(),
+    password: process.env.ADMIN_PASSWORD || '',
+  },
+  bootstrapAdmin: process.env.BOOTSTRAP_ADMIN !== 'false',
+  maxUploadMb: Number(process.env.MAX_UPLOAD_SIZE_MB) || 5,
+  profilePhotoMaxMb: Number(process.env.PROFILE_PHOTO_MAX_MB) || 2,
+}
+
+if (!env.mongoUri) {
+  throw new Error('MONGODB_URI is required. Copy server/.env.example to server/.env and set it.')
+}

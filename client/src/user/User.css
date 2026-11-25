@@ -291,7 +291,7 @@
   justify-content: space-between;
   gap: var(--space-8);
 }
-.user-panel__head h2 {
+.user-panel__head :is(h2, h3) {
   margin: 0;
   color: var(--brand);
   font-size: 1.25rem;
@@ -366,6 +366,30 @@
   background: var(--info-bg);
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* Small nudge on the dashboard when no credentials have been saved. */
+.user-cred-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-14);
+  margin: var(--space-14) 0 0;
+  padding: var(--space-8) var(--space-14);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.user-cred-alert svg {
+  flex: none;
+}
+.user-cred-alert a {
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
 }
 
 /* ------------------------------------------------------- Notifications --- */
@@ -520,6 +544,62 @@
   background: var(--surface-muted);
 }
 
+.user-doc-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-16);
+  border: 1px dashed var(--field-border);
+  border-radius: var(--radius-md);
+  background: var(--page-bg);
+}
+.user-doc-upload .user-btn {
+  flex: none;
+}
+.user-doc-upload .user-hint {
+  flex: 1 1 200px;
+  text-align: left;
+}
+.user-upload-list {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.user-upload-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--font-size-small);
+}
+.user-upload-list li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.user-upload-list li button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--danger);
+  cursor: pointer;
+}
+.user-upload-list li button:hover {
+  background: var(--danger-bg);
+}
+
 /* ------------------------------------------------------------- Referral --- */
 .user-referral__form {
   display: grid;
@@ -570,9 +650,73 @@
   color: var(--muted);
   font-size: 14px;
 }
+.user-field__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.user-field__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.user-field.is-error :is(input, select, textarea) {
+  border: 2px solid var(--danger);
+}
+.user-referral__banner {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-8) var(--space-14);
+  border: 2px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.user-referral__banner:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.user-referral__consent {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: flex-start;
+}
+.user-referral__consent input[type="checkbox"] {
+  flex: none;
+  width: var(--icon-size);
+  min-height: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: var(--space-8);
+  accent-color: var(--brand);
+}
+.user-referral__consent label {
+  display: block;
+  min-height: var(--touch-target);
+  line-height: 1.5;
+}
+.user-referral__consent.is-error input[type="checkbox"] {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+.user-referral__actions .user-form-note {
+  flex: 1 1 220px;
+  text-align: left;
+}
+.user-referral__sent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
 
 /* --------------------------------------------------------------- Dialog --- */
 .user-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(560px, calc(100vw - var(--space-32)));
   max-width: 560px;
   max-height: calc(100vh - var(--space-32));
@@ -596,7 +740,7 @@
 .user-modal__head h2 {
   margin: 0;
   color: var(--brand);
-  font-size: 1.35rem;
+  font-size: var(--font-size-modal-title);
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -634,6 +778,86 @@
   grid-column: 1 / -1;
 }
 
+/* --------------------------------------------------------- Browse roles --- */
+.user-note--warning {
+  border-left-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.user-role-list,
+.user-roles__skeletons {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.user-role-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.user-role-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.user-role-card__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-heading);
+  font-weight: 700;
+}
+.user-role-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+}
+.user-role-card__meta span + span::before {
+  content: "·";
+  margin-right: var(--space-8);
+}
+.user-role-card__summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.user-role-card .user-btn {
+  align-self: flex-start;
+}
+.user-role-card--skeleton {
+  min-height: calc(var(--space-48) * 2);
+  border-color: var(--surface-muted);
+  background: var(--surface-muted);
+}
+.user-roles__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-16);
+}
+.user-roles .user-referral__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-16);
+}
+.user-roles__error-text {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
 /* ----------------------------------------------------------- Breakpoints -- */
 @media (min-width: 640px) {
   .user-details,
@@ -666,6 +890,10 @@
   }
   .user-profile__body {
     grid-template-columns: auto 1fr;
+  }
+  .user-role-list,
+  .user-roles__skeletons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .user-avatar-block {
     width: 160px;

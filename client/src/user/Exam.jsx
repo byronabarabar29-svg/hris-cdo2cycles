@@ -10,7 +10,7 @@ import {
 import './User.css'
 import './Exam.css'
 
-/* Sample exam only — no HR check, no submission, no server calls. */
+/* Practice exam only — results stay in this browser session. */
 const questions = [
   {
     question: 'Before starting a motorcycle service, what should you check first?',
@@ -113,10 +113,10 @@ export const Exam = () => {
             <p className="user-eyebrow">My account</p>
             <h1 className="user-title">Exam</h1>
             <p className="user-subtitle">
-              Complete the assessment below. Your result is for display only and is not sent to HR.
+              Practice the assessment below. Your result stays in this browser and is not sent to HR.
             </p>
           </div>
-          <span className="status status--success">HR approved</span>
+          <span className="status status--warning">Practice</span>
         </header>
 
         <section className="user-panel" aria-labelledby="exam-access-heading">
@@ -125,13 +125,13 @@ export const Exam = () => {
               <IoIosOpen size={28} aria-hidden="true" />
             </span>
             <div className="exam-access__text">
-              <h2 id="exam-access-heading">Access granted by HR</h2>
+              <h2 id="exam-access-heading">Practice mode</h2>
               <p>
-                In the live app this exam opens only after HR gives you access. For this display it
-                is open so you can preview the full experience.
+                HR-assigned exams are not available yet. You can take this practice version now;
+                nothing is recorded on the server.
               </p>
             </div>
-            <span className="status status--success">Unlocked</span>
+            <span className="status status--warning">Practice</span>
           </div>
         </section>
 

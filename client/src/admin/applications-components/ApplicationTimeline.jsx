@@ -1,7 +1,7 @@
 import React from 'react'
 import { IoIosCheckmarkCircle } from 'react-icons/io'
 
-/* Sample/progress UI only — status changes stay in local component state. */
+/* Shared progress UI; status comes from the API and is updated by HR pages. */
 export const applicationStages = ['New', 'In review', 'Interview', 'Offer', 'Hired']
 
 const badgeByStatus = {

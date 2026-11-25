@@ -1,137 +1,268 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { api } from '../api.js'
+import { notify } from '../utils/notify.js'
 import {
   IoIosAlert,
-  IoIosAttach,
   IoIosCalendar,
-  IoIosCamera,
   IoIosCheckmarkCircle,
+  IoIosCloudUpload,
   IoIosCreate,
   IoIosDocument,
   IoIosDownload,
-  IoIosEye,
   IoIosPerson,
+  IoIosTrash,
 } from 'react-icons/io'
+import { badgeForStatus } from '../admin/applications-components/ApplicationTimeline.jsx'
+import { ProfilePhotoPicker } from './ProfilePhotoPicker.jsx'
 import './User.css'
 
-/* Sample data only — no API calls yet (design pass). */
-const sampleUser = {
-  firstName: 'Juan',
-  lastName: 'Dela Cruz',
-  username: 'juan.delacruz',
-  email: 'juan.delacruz@example.com',
-  phone: '0917 123 4567',
-  position: 'Service Mechanic',
-  joined: 'Nov 3, 2026',
+const STAGES = ['New', 'In review', 'Interview', 'Offer', 'Hired']
+const MAX_FILE_MB = 5 // matches the server's default MAX_UPLOAD_SIZE_MB
+
+const EMPTY_REFERRAL = {
+  personName: '',
+  personEmail: '',
+  personPhone: '',
+  position: '',
+  note: '',
+  consent: false,
 }
 
-const application = {
-  role: 'Service Mechanic',
-  location: 'Gusa Highway branch',
-  submitted: 'Nov 3, 2026',
-  status: 'In review',
-  badge: 'status--warning',
-  nextStep: 'HR will contact you for an interview once the initial review is complete.',
-  timeline: [
-    { label: 'Applied', detail: 'Nov 3, 2026', state: 'done', icon: IoIosCheckmarkCircle },
-    { label: 'In review', detail: 'Nov 5, 2026', state: 'current', icon: IoIosAlert },
-    { label: 'Interview', detail: 'Date to be confirmed', state: 'upcoming', icon: IoIosCalendar },
-  ],
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_PATTERN = /^\+?\d[\d\s()-]{6,23}$/
+
+const validateReferral = (values) => {
+  const errors = {}
+  if (!values.personName.trim()) errors.personName = 'Enter their full name.'
+  if (!values.personEmail.trim()) {
+    errors.personEmail = 'Enter their email address.'
+  } else if (!EMAIL_PATTERN.test(values.personEmail.trim())) {
+    errors.personEmail = 'Enter a valid email address, like name@example.com.'
+  }
+  if (values.personPhone.trim() && !PHONE_PATTERN.test(values.personPhone.trim())) {
+    errors.personPhone = 'Enter a valid mobile number, like 0917 123 4567.'
+  }
+  if (!values.consent) {
+    errors.consent = 'Confirm you have their permission to share these details.'
+  }
+  return errors
 }
 
-const notifications = [
-  {
-    id: 1,
-    label: 'Application update',
-    text: 'Your application for Service Mechanic is now In review.',
-    time: '2 hours ago',
-    unread: true,
-    icon: IoIosCheckmarkCircle,
-    tone: 'is-warning',
-  },
-  {
-    id: 2,
-    label: 'Interview',
-    text: 'Please keep your phone lines open for a call from our HR team.',
-    time: 'Yesterday',
-    unread: true,
-    icon: IoIosCalendar,
-    tone: 'is-info',
-  },
-  {
-    id: 3,
-    label: 'Welcome',
-    text: 'Your careers account is ready. You can now track your application here.',
-    time: 'Nov 3, 2026',
-    unread: false,
-    icon: IoIosPerson,
-    tone: 'is-neutral',
-  },
-]
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat('en-PH', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(new Date(value))
+    : '—'
 
-const documents = [
-  {
-    id: 1,
-    name: 'Juan Dela Cruz - Resume.pdf',
-    type: 'Résumé',
-    size: '248 KB',
-    submitted: 'Nov 3, 2026',
-    status: 'Received',
-    badge: 'status--success',
-    icon: IoIosDocument,
-  },
-  {
-    id: 2,
-    name: 'Valid ID - Juan Dela Cruz.pdf',
-    type: 'Valid ID',
-    size: '1.2 MB',
-    submitted: 'Nov 3, 2026',
-    status: 'Received',
-    badge: 'status--success',
-    icon: IoIosDocument,
-  },
-  {
-    id: 3,
-    name: 'TESDA Certificate.pdf',
-    type: 'Certificate',
-    size: '640 KB',
-    submitted: 'Nov 3, 2026',
-    status: 'In review',
-    badge: 'status--warning',
-    icon: IoIosDocument,
-  },
-  {
-    id: 4,
-    name: 'Character Reference.docx',
-    type: 'Additional file',
-    size: '92 KB',
-    submitted: 'Nov 5, 2026',
-    status: 'Received',
-    badge: 'status--success',
-    icon: IoIosAttach,
-  },
-]
+const hasSavedCredentials = (user) => {
+  const saved = user?.credentials
+  if (!saved) return false
+  return Boolean(
+    saved.birthday || saved.address || saved.sss || saved.pagibig || saved.philhealth ||
+    saved.notes || saved.expectedSalary || saved.experiences?.length ||
+    saved.skills?.length || saved.capabilities?.length
+  )
+}
 
-const emptyReferral = { name: '', email: '', phone: '', role: '', note: '' }
+const relativeTime = (value) => {
+  if (!value) return 'Recently'
+  const diff = Date.now() - new Date(value).getTime()
+  const days = Math.floor(diff / 86_400_000)
+  if (days < 1) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 30) return `${days} days ago`
+  return formatDate(value)
+}
+
+const iconForStatus = (status) => {
+  if (status === 'Interview') return IoIosCalendar
+  if (status === 'Rejected') return IoIosAlert
+  if (status === 'Hired' || status === 'Offer') return IoIosCheckmarkCircle
+  return IoIosPerson
+}
+
+const toneForStatus = (status) => {
+  if (status === 'Interview') return 'is-info'
+  if (status === 'Rejected') return 'is-warning'
+  return 'is-neutral'
+}
+
+const nextStepFor = (status) => {
+  if (status === 'New') return 'HR will review your application and update its status here.'
+  if (status === 'In review') return 'HR will contact you for an interview once the review is complete.'
+  if (status === 'Interview') return 'Keep your phone lines open for a call from our HR team.'
+  if (status === 'Offer') return 'HR will email the offer details and next steps.'
+  if (status === 'Hired') return 'Welcome to the team! HR will email your onboarding details.'
+  if (status === 'Rejected') return 'You may apply for other open roles on the careers page.'
+  return 'We will email you when your application moves to the next stage.'
+}
 
 export const UserIndex = () => {
-  const [user, setUser] = useState(sampleUser)
-  const [editValues, setEditValues] = useState(sampleUser)
-  const [photo, setPhoto] = useState(null)
-  const [referral, setReferral] = useState(emptyReferral)
-  const [referralMessage, setReferralMessage] = useState('')
+  const { user, setUser } = useOutletContext()
+  const { id } = useParams()
+  const location = useLocation()
+  const [applications, setApplications] = useState([])
+  const [job, setJob] = useState(null)
+  const [loadState, setLoadState] = useState('loading')
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [editValues, setEditValues] = useState(null)
+  const [saveState, setSaveState] = useState({ message: '', error: '', busy: false })
+  const [documentMessage, setDocumentMessage] = useState('')
+  const [uploadFiles, setUploadFiles] = useState([])
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const [referral, setReferral] = useState(EMPTY_REFERRAL)
+  const [referralErrors, setReferralErrors] = useState({})
+  const [referralState, setReferralState] = useState({ busy: false, error: '', sent: false })
+  const [referralSentName, setReferralSentName] = useState('')
   const dialogRef = useRef(null)
   const editTriggerRef = useRef(null)
-  const photoInputRef = useRef(null)
-
-  const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
+  const fileInputRef = useRef(null)
+  const referralErrorRef = useRef(null)
 
   useEffect(() => {
-    if (!photo) return undefined
-    return () => URL.revokeObjectURL(photo)
-  }, [photo])
+    if (user || !id) return undefined
+    let active = true
+    const loadUser = async () => {
+      try {
+        const data = await api.getUser(id)
+        if (active) setUser(data)
+      } catch (requestError) {
+        if (!active) return
+        setLoadError(requestError.message)
+        setLoadState('error')
+      }
+    }
+    loadUser()
+    return () => {
+      active = false
+    }
+  }, [id, user, setUser])
 
-  const openEdit = () => {
-    setEditValues(user)
+  useEffect(() => {
+    let active = true
+    setLoadState('loading')
+    const loadApplications = async () => {
+      try {
+        const data = await api.myApplications()
+        if (!active) return
+        setApplications(data)
+        setLoadState('ready')
+      } catch (requestError) {
+        if (!active) return
+        setLoadError(requestError.message)
+        setLoadState('error')
+      }
+    }
+    loadApplications()
+    return () => {
+      active = false
+    }
+  }, [reloadKey])
+
+  useEffect(() => {
+    if (location.hash === '#notifications') {
+      document.getElementById('notifications')?.scrollIntoView()
+    }
+  }, [location.hash])
+
+  useEffect(() => {
+    const jobId = applications[0]?.job
+    if (!jobId) {
+      setJob(null)
+      return undefined
+    }
+    let active = true
+    const loadJob = async () => {
+      try {
+        const data = await api.getJob(jobId)
+        if (active) setJob(data)
+      } catch {
+        if (active) setJob(null)
+      }
+    }
+    loadJob()
+    return () => {
+      active = false
+    }
+  }, [applications])
+
+  const application = applications[0] ?? null
+  const documents = application
+    ? [
+        ...(application.resume
+          ? [{
+              id: 'resume',
+              name: application.resumeName || application.resume,
+              type: 'Résumé',
+              download: () => api.downloadResume(application._id),
+            }]
+          : []),
+        ...(application.additionalFiles || []).map((filename, index) => ({
+          id: `attachment-${index}`,
+          name: application.additionalFileNames?.[index] || filename,
+          type: `Attachment ${index + 1}`,
+          download: () => api.downloadAttachment(application._id, index),
+        })),
+      ]
+    : []
+  const fullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim()
+  const credentialsTo = `/user/${id || user?.id}/credentials`
+  const missingCredentials = Boolean(user) && !hasSavedCredentials(user)
+
+
+  const timeline = useMemo(() => {
+    if (!application) return []
+    const entries = [...(application.timeline || [])].sort(
+      (a, b) => new Date(a.at || 0) - new Date(b.at || 0)
+    )
+    const stages = entries.map((entry, index) => ({
+      label: entry.status,
+      detail: formatDate(entry.at),
+      state: index === entries.length - 1 && !['Hired', 'Rejected'].includes(entry.status) ? 'current' : 'done',
+      icon: iconForStatus(entry.status),
+    }))
+
+    const currentIndex = STAGES.indexOf(application.status)
+    if (currentIndex >= 0 && currentIndex < STAGES.length - 1 && !stages.some((s) => s.label === STAGES[currentIndex + 1])) {
+      stages.push({
+        label: STAGES[currentIndex + 1],
+        detail: 'Not yet reached',
+        state: 'upcoming',
+        icon: iconForStatus(STAGES[currentIndex + 1]),
+      })
+    }
+    return stages.slice(-3)
+  }, [application])
+
+  const notifications = useMemo(
+    () =>
+      [...(application?.timeline || [])]
+        .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
+        .slice(0, 3)
+        .map((entry, index) => ({
+          id: entry._id || `${entry.status}-${index}`,
+          label: entry.status === 'New' ? 'Application received' : 'Application update',
+          text: `Your application for ${application.position} is now ${entry.status}.`,
+          time: relativeTime(entry.at),
+          unread: index === 0,
+          icon: iconForStatus(entry.status),
+          tone: toneForStatus(entry.status),
+        })),
+    [application]
+  )
+
+  const openEdit = (event) => {
+    editTriggerRef.current = event.currentTarget
+    setEditValues({
+      phone: user?.phone || '',
+      position: application?.position || '',
+    })
+    setSaveState({ message: '', error: '', busy: false })
     dialogRef.current?.showModal()
   }
 
@@ -142,27 +273,143 @@ export const UserIndex = () => {
     setEditValues((current) => ({ ...current, [name]: value }))
   }
 
-  const handleEditSubmit = (event) => {
+  const handleEditSubmit = async (event) => {
     event.preventDefault()
-    setUser(editValues) // Preview only — nothing is saved to a server.
-    closeEdit()
+    if (!editValues || !id) return
+    setSaveState({ message: '', error: '', busy: true })
+    try {
+      const phone = editValues.phone.trim()
+      const appliedPosition = editValues.position.trim()
+      const updated = await api.updateUser(id, { phone })
+      setUser(updated)
+
+      if (application && appliedPosition && appliedPosition !== application.position) {
+        await api.updateAppliedPosition(application._id, appliedPosition)
+        setReloadKey((key) => key + 1)
+      }
+
+      setEditValues(null)
+      setSaveState({ message: '', error: '', busy: false })
+      closeEdit()
+      notify('success', 'Details saved', 'Your phone number and applied position were updated.')
+    } catch (requestError) {
+      setSaveState({ message: '', error: requestError.message, busy: false })
+      notify('error', 'Could not save details', requestError.message)
+    }
   }
 
-  const handlePhotoChange = (event) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-    setPhoto(URL.createObjectURL(file)) // Local preview only — no upload.
+  const chooseDocuments = (event) => {
+    const chosen = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (!chosen.length) return
+    const documentTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ]
+    if (chosen.some((file) => !documentTypes.includes(file.type))) {
+      setDocumentMessage('Upload PDF, DOC or DOCX files only.')
+      return
+    }
+    if (chosen.some((file) => file.size > MAX_FILE_MB * 1024 * 1024)) {
+      setDocumentMessage(`Each file must be ${MAX_FILE_MB} MB or smaller.`)
+      return
+    }
+    setDocumentMessage('')
+    setUploadFiles((current) => {
+      const existing = new Set(current.map((file) => `${file.name}-${file.size}`))
+      const fresh = chosen.filter((file) => !existing.has(`${file.name}-${file.size}`))
+      return [...current, ...fresh].slice(0, 3)
+    })
+  }
+
+  const uploadDocuments = async () => {
+    if (!application || !uploadFiles.length) return
+    setUploadBusy(true)
+    setDocumentMessage('')
+    try {
+      await api.uploadDocuments(application._id, uploadFiles)
+      setUploadFiles([])
+      setReloadKey((key) => key + 1)
+      notify('success', 'Documents uploaded', 'Your files were added to your application.')
+    } catch (requestError) {
+      setDocumentMessage(requestError.message)
+      notify('error', 'Could not upload documents', requestError.message)
+    } finally {
+      setUploadBusy(false)
+    }
+  }
+
+  const downloadDocument = async (doc) => {
+    setDocumentMessage('')
+    try {
+      await doc.download()
+    } catch (error) {
+      setDocumentMessage(error.message)
+      notify('error', 'Download failed', error.message)
+    }
   }
 
   const handleReferralChange = (event) => {
-    const { name, value } = event.target
-    setReferral((current) => ({ ...current, [name]: value }))
+    const { name, type, value, checked } = event.target
+    const nextValue = type === 'checkbox' ? checked : value
+    setReferral((current) => ({ ...current, [name]: nextValue }))
+    setReferralErrors((current) => ({ ...current, [name]: '' }))
+    setReferralState((current) => ({ ...current, error: '' }))
   }
 
-  const handleReferralSubmit = (event) => {
+  const resetReferral = () => {
+    setReferral(EMPTY_REFERRAL)
+    setReferralErrors({})
+    setReferralState({ busy: false, error: '', sent: false })
+    setReferralSentName('')
+  }
+
+  const handleReferralSubmit = async (event) => {
     event.preventDefault()
-    setReferral(emptyReferral)
-    setReferralMessage('Sample form only — no referral was sent.')
+    const errors = validateReferral(referral)
+    setReferralErrors(errors)
+    if (Object.keys(errors).length) {
+      // Let the summary render before moving focus to it.
+      requestAnimationFrame(() => referralErrorRef.current?.focus())
+      return
+    }
+
+    setReferralState({ busy: true, error: '', sent: false })
+    try {
+      await api.createReferral({
+        personName: referral.personName,
+        personEmail: referral.personEmail,
+        personPhone: referral.personPhone,
+        position: referral.position,
+        note: referral.note,
+        consent: referral.consent,
+      })
+      setReferralSentName(referral.personName.trim())
+      setReferral(EMPTY_REFERRAL)
+      setReferralErrors({})
+      setReferralState({ busy: false, error: '', sent: true })
+      notify('success', 'Referral sent', 'Thanks! We will contact them about open roles.')
+    } catch (requestError) {
+      setReferralState({ busy: false, error: requestError.message, sent: false })
+      notify('error', 'Could not send referral', requestError.message)
+    }
+  }
+
+  const referralErrorCount = Object.keys(referralErrors).filter((key) => referralErrors[key]).length
+
+  if (loadState === 'error') {
+    return (
+      <div className="user-page">
+        <section className="user-panel" role="alert">
+          <h1 className="user-title">We could not load your dashboard</h1>
+          <p className="user-subtitle">{loadError} Check your connection and try again.</p>
+          <button type="button" className="user-btn" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </button>
+        </section>
+      </div>
+    )
   }
 
   return (
@@ -171,141 +418,148 @@ export const UserIndex = () => {
         <div className="user-profile__head">
           <div>
             <p className="user-eyebrow">My account</p>
-            <h1 className="user-title" id="profile-title">Hello, {user.firstName}</h1>
+            <h1 className="user-title" id="profile-title">Hello, {user?.firstName || 'there'}</h1>
             <p className="user-subtitle">Keep your details up to date so HR can reach you.</p>
+            {missingCredentials && (
+              <p className="user-cred-alert">
+                <IoIosAlert size={18} aria-hidden="true" />
+                <span>
+                  You haven’t filled out your credentials yet.{' '}
+                  <Link to={credentialsTo}>Complete them now</Link> so HR has your details.
+                </span>
+              </p>
+            )}
           </div>
-          <button ref={editTriggerRef} type="button" className="user-btn" onClick={openEdit}>
+          <button type="button" className="user-btn" onClick={openEdit}>
             <IoIosCreate size={18} aria-hidden="true" /> Edit details
           </button>
         </div>
 
         <div className="user-profile__body">
-          <div className="user-avatar-block">
-            <div className="user-avatar">
-              {photo ? (
-                <img src={photo} alt={`Profile photo of ${user.firstName} ${user.lastName}`} />
-              ) : (
-                <span aria-hidden="true">{initials}</span>
-              )}
-            </div>
-            <button
-              type="button"
-              className="user-btn user-btn--ghost"
-              onClick={() => photoInputRef.current?.click()}
-            >
-              <IoIosCamera size={18} aria-hidden="true" /> Update photo
-            </button>
-            <input
-              ref={photoInputRef}
-              className="visually-hidden"
-              type="file"
-              accept="image/*"
-              tabIndex={-1}
-              aria-label="Choose a profile photo"
-              onChange={handlePhotoChange}
-            />
-            <p className="user-hint">Sample only — not uploaded.</p>
-          </div>
+          <ProfilePhotoPicker user={user} onUpdated={setUser} />
 
           <dl className="user-details">
             <div>
               <dt>Full name</dt>
-              <dd>{user.firstName} {user.lastName}</dd>
+              <dd>{fullName || '—'}</dd>
             </div>
             <div>
               <dt>Username</dt>
-              <dd>{user.username}</dd>
+              <dd>{user?.username || '—'}</dd>
             </div>
             <div>
               <dt>Email address</dt>
-              <dd>{user.email}</dd>
+              <dd>{user?.email || '—'}</dd>
             </div>
             <div>
               <dt>Mobile number</dt>
-              <dd>{user.phone}</dd>
+              <dd>{user?.phone || '—'}</dd>
             </div>
             <div>
-              <dt>Position applied for</dt>
-              <dd>{user.position}</dd>
+              <dt>Preferred position</dt>
+              <dd>{user?.position || '—'}</dd>
+            </div>
+            <div>
+              <dt>Applied position</dt>
+              <dd>{application?.position || '—'}</dd>
             </div>
             <div>
               <dt>Member since</dt>
-              <dd>{user.joined}</dd>
+              <dd>{formatDate(user?.createdAt)}</dd>
             </div>
           </dl>
         </div>
       </section>
 
+      {saveState.message && <p role="status" className="creds-notice">{saveState.message}</p>}
+
       <div className="user-grid">
         <section className="user-panel" id="application" aria-labelledby="application-title">
           <div className="user-panel__head">
             <h2 id="application-title">Current application</h2>
-            <span className={`status ${application.badge}`}>{application.status}</span>
+            {application && (
+              <span className={`status ${badgeForStatus(application.status)}`}>{application.status}</span>
+            )}
           </div>
 
-          <dl className="user-app__meta">
+          {loadState === 'loading' ? (
+            <p className="user-subtitle" role="status">Loading your application…</p>
+          ) : !application ? (
             <div>
-              <dt>Position</dt>
-              <dd>{application.role}</dd>
+              <p className="user-subtitle">
+                You have not applied for a role yet. Browse the open roles and send an application.
+              </p>
+              <Link className="user-btn" to={`/user/${id}/roles`}>See open roles</Link>
             </div>
-            <div>
-              <dt>Branch</dt>
-              <dd>{application.location}</dd>
-            </div>
-            <div>
-              <dt>Submitted</dt>
-              <dd>{application.submitted}</dd>
-            </div>
-          </dl>
+          ) : (
+            <>
+              <dl className="user-app__meta">
+                <div>
+                  <dt>Position</dt>
+                  <dd>{application.position}</dd>
+                </div>
+                <div>
+                  <dt>Branch</dt>
+                  <dd>{job?.location || 'Cagayan de Oro City'}</dd>
+                </div>
+                <div>
+                  <dt>Submitted</dt>
+                  <dd>{formatDate(application.createdAt)}</dd>
+                </div>
+              </dl>
 
-          <ol className="user-timeline">
-            {application.timeline.map((step) => (
-              <li key={step.label} className={`user-timeline__item is-${step.state}`}>
-                <span className="user-timeline__marker">
-                  <step.icon size={18} aria-hidden="true" />
-                </span>
-                <span>
-                  <strong>{step.label}</strong>
-                  <span className="user-timeline__detail">{step.detail}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+              {timeline.length > 0 && (
+                <ol className="user-timeline">
+                  {timeline.map((step) => (
+                    <li key={step.label} className={`user-timeline__item is-${step.state}`}>
+                      <span className="user-timeline__marker">
+                        <step.icon size={18} aria-hidden="true" />
+                      </span>
+                      <span>
+                        <strong>{step.label}</strong>
+                        <span className="user-timeline__detail">{step.detail}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
 
-          <p className="user-note">
-            <strong>What happens next:</strong> {application.nextStep}
-          </p>
+              <p className="user-note">
+                <strong>What happens next:</strong> {nextStepFor(application.status)}
+              </p>
+            </>
+          )}
         </section>
 
         <section className="user-panel" id="notifications" aria-labelledby="notifications-title">
           <div className="user-panel__head">
-            <h2 id="notifications-title">Notifications</h2>
-            <span className="user-count">2 unread</span>
+            <h2 id="notifications-title">Updates</h2>
+            <span className="user-count">{notifications.length} updates</span>
           </div>
 
-          <ul className="user-notifications">
-            {notifications.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className={`user-notif ${item.unread ? 'is-unread' : ''}`}
-                  aria-label={`${item.label}: ${item.text}`}
-                >
-                  <span className={`user-notif__icon ${item.tone}`}>
-                    <item.icon size={20} aria-hidden="true" />
-                  </span>
-                  <span className="user-notif__body">
-                    <span className="user-notif__label">
-                      {item.label}
-                      {item.unread && <span className="user-notif__dot" aria-label="Unread" />}
+          {notifications.length === 0 ? (
+            <p className="user-subtitle">Updates about your application will appear here.</p>
+          ) : (
+            <ul className="user-notifications">
+              {notifications.map((item) => (
+                <li key={item.id}>
+                  <div className={`user-notif ${item.unread ? 'is-unread' : ''}`}>
+                    <span className={`user-notif__icon ${item.tone}`}>
+                      <item.icon size={20} aria-hidden="true" />
                     </span>
-                    <span className="user-notif__text">{item.text}</span>
-                    <span className="user-notif__time">{item.time}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                    <span className="user-notif__body">
+                      <span className="user-notif__label">
+                        {item.label}
+                        {item.unread && <span className="user-notif__dot" aria-label="Latest" />}
+                      </span>
+                      <span className="user-notif__text">{item.text}</span>
+                      <span className="user-notif__time">{item.time}</span>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
@@ -314,118 +568,243 @@ export const UserIndex = () => {
           <div>
             <h2 id="documents-title">Submitted documents</h2>
             <p className="user-subtitle">
-              Files you sent with your application. Sample only — no files are stored.
+              Files sent with your application and any you add later. HR sees all of them.
             </p>
           </div>
           <span className="user-count">{documents.length} files</span>
         </div>
 
-        <ul className="user-docs">
-          {documents.map((doc) => (
-            <li key={doc.id} className="user-doc">
-              <span className="user-doc__icon">
-                <doc.icon size={22} aria-hidden="true" />
-              </span>
-              <div className="user-doc__info">
-                <p className="user-doc__name">{doc.name}</p>
-                <p className="user-doc__meta">
-                  {doc.type} · {doc.size} · Submitted {doc.submitted}
-                </p>
-              </div>
-              <span className={`status ${doc.badge}`}>{doc.status}</span>
-              <div className="user-doc__actions">
-                <button type="button" className="user-doc__action" aria-label={`View ${doc.name}`} title="View">
-                  <IoIosEye size={18} aria-hidden="true" />
+        <div className="user-doc-upload">
+          <input
+            ref={fileInputRef}
+            className="visually-hidden"
+            type="file"
+            multiple
+            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            onChange={chooseDocuments}
+            aria-label="Choose documents to upload"
+          />
+          <button
+            type="button"
+            className="user-btn user-btn--ghost"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!application}
+          >
+            <IoIosCloudUpload size={18} aria-hidden="true" /> Choose files
+          </button>
+          <p className="user-hint">PDF, DOC or DOCX · {MAX_FILE_MB} MB each · up to 3 at a time.</p>
+        </div>
+
+        {!application && <p className="user-hint">Submit an application first to add documents.</p>}
+
+        {uploadFiles.length > 0 && (
+          <ul className="user-upload-list">
+            {uploadFiles.map((file, index) => (
+              <li key={`${file.name}-${file.size}-${index}`}>
+                <IoIosDocument size={18} aria-hidden="true" />
+                <span>{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setUploadFiles((current) => current.filter((_, i) => i !== index))}
+                  aria-label={`Remove ${file.name}`}
+                >
+                  <IoIosTrash size={16} aria-hidden="true" />
                 </button>
-                <button type="button" className="user-doc__action" aria-label={`Download ${doc.name}`} title="Download">
-                  <IoIosDownload size={18} aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {uploadFiles.length > 0 && (
+          <button type="button" className="user-btn" onClick={uploadDocuments} disabled={uploadBusy}>
+            {uploadBusy ? 'Uploading…' : 'Upload documents'}
+          </button>
+        )}
+
+        {documentMessage && <p role="alert" className="user-form-note">{documentMessage}</p>}
+
+        {documents.length === 0 ? (
+          <p className="user-subtitle">No files were sent with this application.</p>
+        ) : (
+          <ul className="user-docs">
+            {documents.map((doc) => (
+              <li key={doc.id} className="user-doc">
+                <span className="user-doc__icon">
+                  <IoIosDocument size={22} aria-hidden="true" />
+                </span>
+                <div className="user-doc__info">
+                  <p className="user-doc__name">{doc.name}</p>
+                  <p className="user-doc__meta">
+                    {doc.type} · Submitted {formatDate(application.createdAt)}
+                  </p>
+                </div>
+                <span className="status status--success">Received</span>
+                <div className="user-doc__actions">
+                  <button
+                    type="button"
+                    className="user-doc__action"
+                    aria-label={`Download ${doc.name}`}
+                    title="Download"
+                    onClick={() => downloadDocument(doc)}
+                  >
+                    <IoIosDownload size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <section className="user-panel user-referral" aria-labelledby="referral-title">
+      <section className="user-panel user-referral" id="referral" aria-labelledby="referral-title">
         <div className="user-panel__head">
           <div>
-            <h2 id="referral-title">Refer a friend</h2>
+            <h2 id="referral-title">Refer someone</h2>
             <p className="user-subtitle">
-              Know someone who would be a good fit? Share their details with our HR team.
+              Know someone who would be a good fit? Share their details and we’ll invite them to apply.
             </p>
           </div>
         </div>
 
-        <form className="user-referral__form" onSubmit={handleReferralSubmit}>
-          <div className="user-field">
-            <label htmlFor="referral-name">Full name (required)</label>
-            <input
-              id="referral-name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              placeholder="Juan Dela Cruz"
-              value={referral.name}
-              onChange={handleReferralChange}
-              required
-            />
+        {referralState.sent ? (
+          <div className="user-referral__sent" role="status">
+            <p className="user-note">
+              <strong>Referral sent.</strong> Thank you for recommending {referralSentName}. Our HR team will
+              contact them about open roles.
+            </p>
+            <div className="user-referral__actions">
+              <button type="button" className="user-btn user-btn--ghost" onClick={resetReferral}>
+                Refer someone else
+              </button>
+              <Link className="user-btn user-btn--ghost" to={`/user/${id}/roles`}>Browse open roles</Link>
+            </div>
           </div>
-          <div className="user-field">
-            <label htmlFor="referral-email">Email address (required)</label>
-            <input
-              id="referral-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="name@example.com"
-              value={referral.email}
-              onChange={handleReferralChange}
-              required
-            />
-          </div>
-          <div className="user-field">
-            <label htmlFor="referral-phone">Mobile number</label>
-            <input
-              id="referral-phone"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="0917 123 4567"
-              value={referral.phone}
-              onChange={handleReferralChange}
-            />
-          </div>
-          <div className="user-field">
-            <label htmlFor="referral-role">Position of interest</label>
-            <select
-              id="referral-role"
-              name="role"
-              value={referral.role}
-              onChange={handleReferralChange}
-            >
-              <option value="">Choose a position</option>
-              <option value="Service Mechanic">Service Mechanic</option>
-              <option value="Parts Clerk">Parts Clerk</option>
-              <option value="Sales Consultant">Sales Consultant</option>
-              <option value="Cashier">Cashier</option>
-            </select>
-          </div>
-          <div className="user-field user-field--full">
-            <label htmlFor="referral-note">Short note (optional)</label>
-            <textarea
-              id="referral-note"
-              name="note"
-              rows={3}
-              placeholder="Tell us why they would be a good fit."
-              value={referral.note}
-              onChange={handleReferralChange}
-            />
-          </div>
-          <div className="user-referral__actions">
-            <button type="submit" className="user-btn">Send referral</button>
-            <p className="user-form-note" role="status">{referralMessage}</p>
-          </div>
-        </form>
+        ) : (
+          <form className="user-referral__form" onSubmit={handleReferralSubmit} noValidate>
+            {referralErrorCount > 0 && (
+              <p
+                ref={referralErrorRef}
+                className="user-referral__banner"
+                role="alert"
+                tabIndex={-1}
+              >
+                Check the {referralErrorCount} {referralErrorCount === 1 ? 'field' : 'fields'} below and try again.
+              </p>
+            )}
+            {referralState.error && (
+              <p className="user-referral__banner" role="alert">{referralState.error}</p>
+            )}
+
+            <div className={`user-field${referralErrors.personName ? ' is-error' : ''}`}>
+              <label htmlFor="referral-name">Their full name (required)</label>
+              <input
+                id="referral-name"
+                name="personName"
+                type="text"
+                autoComplete="name"
+                value={referral.personName}
+                onChange={handleReferralChange}
+                aria-invalid={Boolean(referralErrors.personName)}
+                aria-describedby={referralErrors.personName ? 'referral-name-error' : undefined}
+              />
+              {referralErrors.personName && (
+                <p className="user-field__error" id="referral-name-error">{referralErrors.personName}</p>
+              )}
+            </div>
+
+            <div className={`user-field${referralErrors.personEmail ? ' is-error' : ''}`}>
+              <label htmlFor="referral-email">Email address (required)</label>
+              <input
+                id="referral-email"
+                name="personEmail"
+                type="email"
+                autoComplete="email"
+                value={referral.personEmail}
+                onChange={handleReferralChange}
+                aria-invalid={Boolean(referralErrors.personEmail)}
+                aria-describedby={referralErrors.personEmail ? 'referral-email-error' : undefined}
+              />
+              {referralErrors.personEmail && (
+                <p className="user-field__error" id="referral-email-error">{referralErrors.personEmail}</p>
+              )}
+            </div>
+
+            <div className={`user-field${referralErrors.personPhone ? ' is-error' : ''}`}>
+              <label htmlFor="referral-phone">Mobile number (optional)</label>
+              <input
+                id="referral-phone"
+                name="personPhone"
+                type="tel"
+                autoComplete="tel"
+                value={referral.personPhone}
+                onChange={handleReferralChange}
+                aria-invalid={Boolean(referralErrors.personPhone)}
+                aria-describedby={referralErrors.personPhone ? 'referral-phone-error' : undefined}
+              />
+              {referralErrors.personPhone ? (
+                <p className="user-field__error" id="referral-phone-error">{referralErrors.personPhone}</p>
+              ) : (
+                <p className="user-field__hint">For example, 0917 123 4567.</p>
+              )}
+            </div>
+
+            <div className="user-field">
+              <label htmlFor="referral-position">Role they’re interested in (optional)</label>
+              <input
+                id="referral-position"
+                name="position"
+                type="text"
+                placeholder="e.g. Service mechanic"
+                value={referral.position}
+                onChange={handleReferralChange}
+              />
+            </div>
+
+            <div className="user-field user-field--full">
+              <label htmlFor="referral-note">Why would they be a good fit? (optional)</label>
+              <textarea
+                id="referral-note"
+                name="note"
+                value={referral.note}
+                onChange={handleReferralChange}
+                maxLength={1000}
+                placeholder="Tell us about their experience or skills."
+              />
+            </div>
+
+            <div className={`user-field user-referral__consent${referralErrors.consent ? ' is-error' : ''}`}>
+              <input
+                id="referral-consent"
+                name="consent"
+                type="checkbox"
+                checked={referral.consent}
+                onChange={handleReferralChange}
+                aria-invalid={Boolean(referralErrors.consent)}
+                aria-describedby={referralErrors.consent ? 'referral-consent-error' : undefined}
+              />
+              <div>
+                <label htmlFor="referral-consent">
+                  I have their permission to share these details (required)
+                </label>
+                <p className="user-field__hint">
+                  We’ll use these details only to contact them about jobs at CDO 2 Cycles.
+                </p>
+                {referralErrors.consent && (
+                  <p className="user-field__error" id="referral-consent-error">{referralErrors.consent}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="user-referral__actions">
+              <button type="submit" className="user-btn" disabled={referralState.busy}>
+                {referralState.busy ? 'Sending…' : 'Send referral'}
+              </button>
+              <p className="user-form-note">
+                Their details stay private and are used only for recruitment.
+              </p>
+            </div>
+          </form>
+        )}
       </section>
 
       <dialog
@@ -440,38 +819,33 @@ export const UserIndex = () => {
             <span aria-hidden="true">&times;</span>
           </button>
         </div>
-        <p className="user-subtitle">Update your contact information. Changes here are a preview only.</p>
+        <p className="user-subtitle">
+          Only your mobile number and applied position can be changed here. Your name, username and
+          email cannot be edited.
+        </p>
 
-        <form className="user-modal__form" onSubmit={handleEditSubmit}>
-          <div className="user-field">
-            <label htmlFor="edit-firstName">First name (required)</label>
-            <input id="edit-firstName" name="firstName" type="text" autoComplete="given-name" value={editValues.firstName} onChange={handleEditChange} required />
-          </div>
-          <div className="user-field">
-            <label htmlFor="edit-lastName">Last name (required)</label>
-            <input id="edit-lastName" name="lastName" type="text" autoComplete="family-name" value={editValues.lastName} onChange={handleEditChange} required />
-          </div>
-          <div className="user-field">
-            <label htmlFor="edit-username">Username (required)</label>
-            <input id="edit-username" name="username" type="text" autoComplete="username" value={editValues.username} onChange={handleEditChange} required />
-          </div>
-          <div className="user-field">
-            <label htmlFor="edit-email">Email address (required)</label>
-            <input id="edit-email" name="email" type="email" autoComplete="email" value={editValues.email} onChange={handleEditChange} required />
-          </div>
-          <div className="user-field">
-            <label htmlFor="edit-phone">Mobile number</label>
-            <input id="edit-phone" name="phone" type="tel" autoComplete="tel" value={editValues.phone} onChange={handleEditChange} />
-          </div>
-          <div className="user-field">
-            <label htmlFor="edit-position">Position applied for</label>
-            <input id="edit-position" name="position" type="text" value={editValues.position} onChange={handleEditChange} />
-          </div>
-          <div className="user-modal__actions">
-            <button type="button" className="user-btn user-btn--ghost" onClick={closeEdit}>Cancel</button>
-            <button type="submit" className="user-btn">Save changes</button>
-          </div>
-        </form>
+        {saveState.error && (
+          <p role="alert" className="application-form__banner">{saveState.error}</p>
+        )}
+
+        {editValues && (
+          <form className="user-modal__form" onSubmit={handleEditSubmit}>
+            <div className="user-field">
+              <label htmlFor="edit-phone">Mobile number (optional)</label>
+              <input id="edit-phone" name="phone" type="tel" autoComplete="tel" value={editValues.phone} onChange={handleEditChange} />
+            </div>
+            <div className="user-field">
+              <label htmlFor="edit-position">Applied position (optional)</label>
+              <input id="edit-position" name="position" type="text" value={editValues.position} onChange={handleEditChange} />
+            </div>
+            <div className="user-modal__actions">
+              <button type="button" className="user-btn user-btn--ghost" onClick={closeEdit}>Cancel</button>
+              <button type="submit" className="user-btn" disabled={saveState.busy}>
+                {saveState.busy ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </form>
+        )}
       </dialog>
     </div>
   )
