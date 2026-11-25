@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api.js'
 import { notify } from '../../utils/notify.js'
+import { useSession } from '../../layout/SessionGuard.jsx'
+import { USER_STATUS_LABELS, isManager } from '../../utils/roles.js'
 import {
   IoIosArrowBack,
   IoIosMail,
@@ -42,7 +44,58 @@ const nameOf = (application) =>
 const backLinkClass =
   'inline-flex min-h-11 items-center gap-2 text-sm font-bold text-(--brand) underline underline-offset-4 hover:text-(--brand-deep)'
 
+/** Applicant -> Employee -> Former employee. Shown to Sudo and RST Admin only. */
+const EmploymentStatusField = ({ applicant, onSaved }) => {
+  const [saving, setSaving] = useState(false)
+  const [note, setNote] = useState('')
+
+  const change = async (event) => {
+    const status = event.target.value
+    setSaving(true)
+    setNote('')
+    try {
+      const patch = { status }
+      const now = new Date()
+      const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+      if (status === 'employee' && !applicant.dateHired) patch.dateHired = today
+      if (status === 'former_employee' && !applicant.dateSeparated) patch.dateSeparated = today
+      const updated = await api.setUserStatus(applicant.id, patch)
+      onSaved(updated)
+      setNote(`Saved: ${USER_STATUS_LABELS[updated.status]}.`)
+    } catch (error) {
+      setNote(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div>
+      <label htmlFor="profile-employment" className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
+        Person status
+      </label>
+      <select
+        id="profile-employment"
+        value={applicant.status || 'applicant'}
+        disabled={saving}
+        onChange={change}
+        aria-describedby={note ? 'profile-employment-note' : undefined}
+        className="w-full min-h-11 px-(--space-14) text-sm border border-(--field-border) rounded-(--radius-sm) bg-(--surface) text-(--ink) outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2 disabled:opacity-50"
+      >
+        {Object.entries(USER_STATUS_LABELS).map(([value, label]) => (
+          <option key={value} value={value}>{label}</option>
+        ))}
+      </select>
+      {note && (
+        <p id="profile-employment-note" role="status" className="mt-(--space-8) text-sm text-(--muted)">{note}</p>
+      )}
+    </div>
+  )
+}
+
 const Profile = () => {
+  const { user: sessionUser } = useSession()
+  const canManagePeople = isManager(sessionUser)
   const { id } = useParams()
   const [application, setApplication] = useState(null)
   const [applicant, setApplicant] = useState(null)
@@ -158,15 +211,15 @@ const Profile = () => {
 
   if (loadState === 'loading') {
     return (
-      <main id="main" className="max-w-(--container-max) mx-auto px-(--space-16) py-(--space-32)">
+      <div className="max-w-(--container-max) mx-auto px-(--space-16) py-(--space-32)">
         <p className="text-sm text-(--muted)" role="status">Loading application…</p>
-      </main>
+      </div>
     )
   }
 
   if (loadState === 'error' || !application) {
     return (
-      <main id="main" className="max-w-(--container-max) mx-auto px-(--space-16) py-(--space-32)">
+      <div className="max-w-(--container-max) mx-auto px-(--space-16) py-(--space-32)">
         <Link to="/admin/applications" className={backLinkClass}>
           <IoIosArrowBack aria-hidden="true" /> Back to applications
         </Link>
@@ -181,12 +234,12 @@ const Profile = () => {
             This application could not be loaded. Return to applications and choose another one.
           </p>
         </section>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main id="main" className="max-w-(--container-wide) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
+    <div className="max-w-(--container-wide) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <Link to="/admin/applications" className={backLinkClass}>
         <IoIosArrowBack aria-hidden="true" /> Back to applications
       </Link>
@@ -328,6 +381,9 @@ const Profile = () => {
                   </button>
                 )}
               </div>
+              {applicant && canManagePeople && (
+                <EmploymentStatusField applicant={applicant} onSaved={setApplicant} />
+              )}
 
               <div>
                 <p className="text-xs font-bold uppercase text-(--muted) mb-(--space-8)">Documents</p>
@@ -374,7 +430,7 @@ const Profile = () => {
           className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
         />
       </div>
-    </main>
+    </div>
   )
 }
 

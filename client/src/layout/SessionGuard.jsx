@@ -2,11 +2,12 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { api, getAccessToken } from '../api.js'
 import { notifyRestricted } from '../utils/notify.js'
+import { isManager, isStaff } from '../utils/roles.js'
 
 const SessionContext = createContext(null)
 
 export const homeFor = (user) => {
-  if (user?.role === 'admin') return '/admin/index'
+  if (isStaff(user)) return '/admin/index'
   if (user?.id) return `/user/${user.id}/index`
   return '/login'
 }
@@ -85,7 +86,7 @@ export const SessionGuard = ({ allow, children }) => {
       }
     }
 
-    if (allow === 'public' && user?.role === 'admin') {
+    if (allow === 'public' && isStaff(user)) {
       return {
         to: homeFor(user),
         title: 'HR only',
@@ -93,7 +94,7 @@ export const SessionGuard = ({ allow, children }) => {
       }
     }
 
-    if (allow === 'admin' && user?.role !== 'admin') {
+    if (allow === 'admin' && !isStaff(user)) {
       return user
         ? {
             to: homeFor(user),
@@ -107,6 +108,15 @@ export const SessionGuard = ({ allow, children }) => {
             title: 'Sign in required',
             text: 'Sign in with an HR account to open that page.',
           }
+    }
+
+    // Nested inside the admin guard: Sudo / RST Admin only (e.g. staff management).
+    if (allow === 'manager' && !isManager(user)) {
+      return {
+        to: isStaff(user) ? '/admin/index' : homeFor(user),
+        title: 'Not available',
+        text: 'Only Sudo and RST Admin accounts can open that page.',
+      }
     }
 
     if (allow === 'applicant' && user?.role !== 'applicant') {

@@ -1,18 +1,25 @@
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
-import { IoIosLogOut, IoIosNotifications } from 'react-icons/io'
+import { LuBell, LuBriefcase, LuClipboardCheck, LuFileText, LuHouse, LuLogOut } from 'react-icons/lu'
 import { api } from '../api.js'
 import { notify } from '../utils/notify.js'
 import logo from '../../media/images/logo.png'
 import './User.css'
 
-/** User-area header: Home, Profile, notifications and logout. */
+/** Applicant header. Phone (<768px): brand + updates + log out on top, and the
+    four page links as a bottom tab bar within thumb reach. Tablet/desktop: one
+    top bar with inline links. Same markup for both; CSS moves the list. */
 export const UserNavbar = () => {
   const { id } = useParams()
-  const homeTo = `/user/${id ?? '1'}/index`
-  const credentialsTo = `/user/${id ?? '1'}/credentials`
-  const examsTo = `/user/${id ?? '1'}/exams`
-  const rolesTo = `/user/${id ?? '1'}/roles`
+  const base = `/user/${id ?? '1'}`
+  const homeTo = `${base}/index`
   const navigate = useNavigate()
+
+  const links = [
+    { to: homeTo, label: 'Home', icon: LuHouse },
+    { to: `${base}/roles`, label: 'Roles', icon: LuBriefcase },
+    { to: `${base}/credentials`, label: 'Credentials', icon: LuFileText },
+    { to: `${base}/exams`, label: 'Exam', icon: LuClipboardCheck },
+  ]
 
   const logOut = async () => {
     try {
@@ -25,42 +32,37 @@ export const UserNavbar = () => {
     }
   }
 
-
   return (
     <header className="user-header">
       <nav className="user-nav" aria-label="User navigation">
-        <NavLink to={homeTo} className="user-nav__brand">
+        <Link to={homeTo} className="user-nav__brand">
           <img src={logo} alt="" className="user-nav__logo" />
           <span>CDO 2 Cycles</span>
-        </NavLink>
+        </Link>
 
+        <ul className="user-nav__links">
+          {links.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <NavLink to={to} className="user-nav__link">
+                <Icon aria-hidden="true" className="user-nav__link-icon" />
+                <span>{label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
 
         <div className="user-nav__actions">
-          <div className="user-nav__links">
-          <NavLink to={homeTo}  className="user-nav__link">
-            Home
-          </NavLink>
-          <NavLink to={credentialsTo} className="user-nav__link">
-            Credentials
-          </NavLink>
-          <Link to={rolesTo} className="user-nav__link">
-            Browse roles
-          </Link>
-          <NavLink to={examsTo} className="user-nav__link">
-            Exam
-          </NavLink>
-        </div>
           <Link
             to={`${homeTo}#notifications`}
             className="user-nav__icon"
-            aria-label="Go to your updates"
+            aria-label="Your updates"
+            // Already on Home: the route does not change, so scroll here.
             onClick={() => document.getElementById('notifications')?.scrollIntoView()}
           >
-            <IoIosNotifications size={20} aria-hidden="true" />
-            <span className="user-nav__dot" aria-hidden="true" />
+            <LuBell aria-hidden="true" className="user-nav__icon-svg" />
           </Link>
           <button type="button" className="user-nav__icon" aria-label="Log out" title="Log out" onClick={logOut}>
-            <IoIosLogOut size={20} aria-hidden="true" />
+            <LuLogOut aria-hidden="true" className="user-nav__icon-svg" />
           </button>
         </div>
       </nav>

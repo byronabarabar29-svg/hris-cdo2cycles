@@ -178,3 +178,20 @@ h3.sub { font-size: var(--ref-text-lg); font-weight: 700; margin: var(--ref-spac
 .ref-footer { padding-block: var(--ref-space-8) var(--ref-space-12); color: var(--muted); font-size: var(--ref-text-sm); }
 .to-top { position: fixed; right: var(--ref-space-4); bottom: var(--ref-space-4); z-index: 30; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--ref-space-4); border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); font-weight: 700; font-size: var(--ref-text-sm); text-decoration: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
 .to-top[hidden] { display: none; }
+
+/* App shell specimen: the real shell CSS hides the sidebar below 768px and the
+   top bar above it; force both visible here so each frame shows one state. */
+.ref-shell { display: grid; gap: var(--space-24); }
+.ref-shell__caption { margin: 0 0 var(--space-8); color: var(--muted); font-size: var(--font-size-meta); font-weight: 700; }
+.ref-shell .shell-topbar { display: flex; position: static; max-width: 390px; }
+.ref-shell .shell-sidebar { display: flex; flex-direction: column; gap: var(--space-24); position: static; width: var(--sidebar-width); height: auto; padding: var(--space-24) var(--space-16); background: var(--brand); color: var(--on-brand); }
+.ref-shell .shell-sidebar .shell-brand__text,
+.ref-shell .shell-sidebar .shell-nav__heading { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.ref-shell .shell-sidebar .shell-nav__link { flex-direction: row; justify-content: flex-start; gap: var(--space-12); padding: var(--space-8) var(--space-12); font-size: var(--font-size-meta); text-align: left; }
+
+/* Page-pattern specimens: the real sheet and sticky bar are position: fixed;
+   render them in flow here. */
+.ref-patterns { display: grid; gap: var(--space-24); max-width: 480px; }
+.ref-patterns .skeleton-list { animation: none; }
+.ref-patterns .detail-sheet { position: static; width: 100%; min-height: 220px; border: 1px solid var(--border); }
+.ref-patterns .sticky-apply { position: static; display: block; }

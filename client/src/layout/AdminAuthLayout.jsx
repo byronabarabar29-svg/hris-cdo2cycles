@@ -1,13 +1,8 @@
-import React from 'react'
 import { Outlet } from 'react-router-dom'
-import { AdminNavbar } from '../admin/components/AdminNavbar'
+import { AdminShell } from '../admin/components/AdminShell.jsx'
 
-export const AdminAuthLayout = () => {
-  return (
-    <>
-      <AdminNavbar/>
-      <div className='mt-20'></div>
-      <Outlet/>
-    </>
-  )
-}
+export const AdminAuthLayout = () => (
+  <AdminShell>
+    <Outlet />
+  </AdminShell>
+)

@@ -3,6 +3,7 @@ import logo from '../../media/images/logo.png'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api, setAccessToken } from '../api.js'
 import { notify } from '../utils/notify.js'
+import { isStaff } from '../utils/roles.js'
 
 export const AdminLogin = () => {
   const navigate = useNavigate()
@@ -27,7 +28,7 @@ export const AdminLogin = () => {
     setIsSubmitting(true)
     try {
       const data = await api.login({ identifier, password })
-      if (data.user?.role !== 'admin') {
+      if (!isStaff(data.user)) {
         throw new Error('This account cannot sign in to the HR portal.')
       }
       setAccessToken(data.accessToken)

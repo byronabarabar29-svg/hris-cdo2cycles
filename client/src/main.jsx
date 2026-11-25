@@ -1,36 +1,31 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createBrowserRouter, Navigate } from 'react-router-dom';
-import { App } from './App.jsx';
 import './index.css';
+import { MotionProvider } from './motion';
 import { Index } from './pages/Index.jsx';
-import { Apply } from './pages/Apply.jsx';
-import { UserAuthLayout } from './layout/UserAuthLayout.jsx';
 import RootLayout from './layout/RootLayout.jsx';
-import {Login} from './pages/Login.jsx'
-import { AdminAuthLayout } from './layout/AdminAuthLayout.jsx';
-import { HomeRedirect, SessionGuard } from './layout/SessionGuard.jsx';
+import { HomeRedirect, SessionChecking, SessionGuard } from './layout/SessionGuard.jsx';
 import { AdminGuard } from './admin/AdminGuard.jsx';
-import { AdminLogin } from './admin/AdminLogin.jsx';
-import { AdminIndex } from './admin/AdminIndex.jsx';
-import { AdminApplications } from './admin/pages/AdminApplications.jsx';
-import { AdminJobs } from './admin/pages/AdminJobs.jsx';
-import { AdminStatistics } from './admin/pages/AdminStatistics.jsx';
-import { AdminNotifications } from './admin/pages/AdminNotifications.jsx';
-import Profile from './admin/applications-components/Profile.jsx';
-import { Job } from './admin/jobs-components/Job.jsx';
-import { UserIndex } from './user/UserIndex.jsx';
-import { BrowseRoles } from './user/BrowseRoles.jsx';
-import { Credentials } from './user/Credentials.jsx';
-import { Exam } from './user/Exam.jsx';
+
+/* Code splitting: only the public careers home ships in the first download.
+   Every other page loads on demand through React Router's `lazy`, so the
+   current page stays on screen while the next one's code arrives.
+   lazyPage(() => import(...), 'ExportName', wrap?) -> route.lazy */
+const lazyPage = (load, name, wrap) => async () => {
+  const Page = (await load())[name];
+  return { Component: wrap ? () => wrap(<Page />) : Page };
+};
+const guest = (page) => <SessionGuard allow="guest">{page}</SessionGuard>;
 
 const router = createBrowserRouter([
     {
-      element : <App/>,
+      lazy : lazyPage(() => import('./App.jsx'), 'App'),
     },
     {
       path : '/',
       element : <SessionGuard allow="public"><RootLayout/></SessionGuard>,
+      HydrateFallback : SessionChecking,
       children : [
         {
           index : true,
@@ -38,24 +33,37 @@ const router = createBrowserRouter([
         },
         {
           path : '/login',
-          element : <SessionGuard allow="guest"><Login/></SessionGuard>
+          lazy : lazyPage(() => import('./pages/Login.jsx'), 'Login', guest)
         },
         {
           path : '/apply',
-          element : <Apply/>
+          lazy : lazyPage(() => import('./pages/Apply.jsx'), 'Apply')
         }
       ]
       }, // Main Layout, User Index
       {
         path : '/admin/login',
-        element : <SessionGuard allow="guest"><AdminLogin/></SessionGuard>
+        HydrateFallback : SessionChecking,
+        lazy : lazyPage(() => import('./admin/AdminLogin.jsx'), 'AdminLogin', guest)
+      },
+      {
+        // Links from staff emails. Public: the one-time token is the credential.
+        path : '/admin/invite',
+        HydrateFallback : SessionChecking,
+        lazy : lazyPage(() => import('./pages/AcceptInvite.jsx'), 'AcceptInvite', guest)
+      },
+      {
+        path : '/admin/confirm-email',
+        HydrateFallback : SessionChecking,
+        lazy : lazyPage(() => import('./pages/ConfirmEmail.jsx'), 'ConfirmEmail')
       },
       {
         path : '/admin',
         element : <AdminGuard/>,
+        HydrateFallback : SessionChecking,
         children : [
           {
-            element : <AdminAuthLayout/>,
+            lazy : lazyPage(() => import('./layout/AdminAuthLayout.jsx'), 'AdminAuthLayout'),
             children : [
               {
                 index : true,
@@ -63,35 +71,47 @@ const router = createBrowserRouter([
               },
               {
                 path : 'index',
-                element : <AdminIndex/>
+                lazy : lazyPage(() => import('./admin/AdminIndex.jsx'), 'AdminIndex')
               },
               {
                 path : 'applications',
-                element : <AdminApplications/>,
+                lazy : lazyPage(() => import('./admin/pages/AdminApplications.jsx'), 'AdminApplications'),
                 children : [
                   {
                     path : ':id',
-                    element : <Profile/>
+                    lazy : lazyPage(() => import('./admin/applications-components/Profile.jsx'), 'default')
                   }
                 ]
               },
               {
                 path : 'jobs',
-                element : <AdminJobs/>,
+                lazy : lazyPage(() => import('./admin/pages/AdminJobs.jsx'), 'AdminJobs'),
                 children : [
                   {
                     path : ':id',
-                    element : <Job/>
+                    lazy : lazyPage(() => import('./admin/jobs-components/Job.jsx'), 'Job')
                   }
                 ]
               },
               {
                 path : 'statistics',
-                element : <AdminStatistics/>
+                lazy : lazyPage(() => import('./admin/pages/AdminStatistics.jsx'), 'AdminStatistics')
               },
               {
                 path : 'notifications',
-                element : <AdminNotifications/>
+                lazy : lazyPage(() => import('./admin/pages/AdminNotifications.jsx'), 'AdminNotifications')
+              },
+              {
+                path : 'account',
+                lazy : lazyPage(() => import('./admin/pages/AdminAccount.jsx'), 'AdminAccount')
+              },
+              {
+                path : 'staff',
+                lazy : lazyPage(
+                  () => import('./admin/pages/AdminStaff.jsx'),
+                  'AdminStaff',
+                  (page) => <SessionGuard allow="manager">{page}</SessionGuard>
+                )
               }
             ]
           }
@@ -99,38 +119,39 @@ const router = createBrowserRouter([
       },
       {
         path : '/user/index',
-        element : <HomeRedirect/>
+        element : <HomeRedirect/>,
+        HydrateFallback : SessionChecking
       },
       {
         path : '/user/:id',
-        element : <UserAuthLayout/>,
+        HydrateFallback : SessionChecking,
+        lazy : lazyPage(() => import('./layout/UserAuthLayout.jsx'), 'UserAuthLayout'),
         children : [
           {
             path : '/user/:id/index',
-            element : <UserIndex/>
+            lazy : lazyPage(() => import('./user/UserIndex.jsx'), 'UserIndex')
           },
           {
             path : '/user/:id/credentials',
-            element : <Credentials/>
+            lazy : lazyPage(() => import('./user/Credentials.jsx'), 'Credentials')
           },
           {
             path : '/user/:id/exams',
-            element : <Exam/>
+            lazy : lazyPage(() => import('./user/Exam.jsx'), 'Exam')
           },
           {
             path : '/user/:id/roles',
-            element : <BrowseRoles/>
+            lazy : lazyPage(() => import('./user/BrowseRoles.jsx'), 'BrowseRoles')
           }
           ]
       }
-
-
-
   ])
 
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <MotionProvider>
+      <RouterProvider router={router} />
+    </MotionProvider>
   </StrictMode>
 );

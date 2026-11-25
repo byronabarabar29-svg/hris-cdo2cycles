@@ -1,11 +1,24 @@
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
+import { STAFF_ROLES } from '../config/roles.js'
 
-// HR staff accounts. Bootstrapped from ADMIN_* environment variables.
+const tokenSchema = new mongoose.Schema(
+  {
+    tokenHash: { type: String },
+    expiresAt: { type: Date },
+    invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+  },
+  { _id: false }
+)
+
+// HR staff accounts: Sudo > RST Admin > RST Staff. New staff are invited by
+// email; the Sudo account is bootstrapped from ADMIN_* environment variables.
 const adminSchema = new mongoose.Schema(
   {
     firstName: { type: String, required: true, trim: true, maxlength: 80 },
+    middleName: { type: String, trim: true, maxlength: 80, default: '' },
     lastName: { type: String, required: true, trim: true, maxlength: 80 },
+    suffix: { type: String, trim: true, maxlength: 10, default: '' },
     username: {
       type: String,
       required: true,
@@ -25,31 +38,54 @@ const adminSchema = new mongoose.Schema(
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
-    password: { type: String, required: true, minlength: 8, maxlength: 72, select: false },
+    password: {
+      type: String,
+      minlength: 8,
+      select: false,
+      required() {
+        return this.status !== 'invited'
+      },
+    },
+    role: { type: String, enum: STAFF_ROLES, required: true, default: 'rst_staff' },
+    status: { type: String, enum: ['invited', 'active', 'disabled'], default: 'active' },
+    avatar: { type: String, enum: ['male', 'female'], default: 'male' },
+    dateHired: { type: Date },
+    invite: { type: tokenSchema, select: false },
+    pendingEmail: { type: String, trim: true, lowercase: true, maxlength: 254, select: false },
+    emailChange: { type: tokenSchema, select: false },
+    tokenVersion: { type: Number, default: 0 },
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true }
 )
 
+adminSchema.index({ 'invite.tokenHash': 1 }, { sparse: true })
+adminSchema.index({ 'emailChange.tokenHash': 1 }, { sparse: true })
+
 adminSchema.pre('save', async function hashPassword() {
-  if (!this.isModified('password')) return
+  if (!this.isModified('password') || !this.password) return
   this.password = await bcrypt.hash(this.password, 12)
 })
 
 adminSchema.methods.comparePassword = function comparePassword(candidate) {
+  if (!this.password) return Promise.resolve(false)
   return bcrypt.compare(candidate, this.password)
 }
 
-adminSchema.virtual('role').get(function role() {
-  return 'admin'
+adminSchema.virtual('fullName').get(function fullName() {
+  return [this.firstName, this.middleName, this.lastName, this.suffix].filter(Boolean).join(' ')
 })
 
 adminSchema.set('toJSON', {
   virtuals: true,
   transform(doc, ret) {
     delete ret.password
+    delete ret.invite
+    delete ret.emailChange
+    delete ret.pendingEmail
+    delete ret.tokenVersion
     delete ret.__v
     ret.id = String(doc._id)
-    ret.role = 'admin'
     return ret
   },
 })

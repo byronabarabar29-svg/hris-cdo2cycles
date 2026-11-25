@@ -11,6 +11,12 @@
   <link rel="stylesheet" href="../../client/src/index.css" />
   <link rel="stylesheet" href="../../client/src/admin/applications-components/ApplicantCredentials.css" />
   <link rel="stylesheet" href="../../client/src/user/User.css" />
+  <link rel="stylesheet" href="../../client/src/admin/admin-modal.css" />
+  <link rel="stylesheet" href="../../client/src/components/DatePicker.css" />
+  <link rel="stylesheet" href="../../client/src/components/shell/AppShell.css" />
+  <link rel="stylesheet" href="../../client/src/components/SkeletonList.css" />
+  <link rel="stylesheet" href="../../client/src/components/ResponsivePanel.css" />
+  <link rel="stylesheet" href="../../client/src/components/StickyApplyBar.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body id="top">
@@ -40,6 +46,10 @@
         <li><a href="#credentials">Credential cards</a></li>
         <li><a href="#referral">Referral form</a></li>
         <li><a href="#roles">Browse roles</a></li>
+        <li><a href="#staff">Staff accounts</a></li>
+        <li><a href="#datepicker">Date picker</a></li>
+        <li><a href="#shell">App shell</a></li>
+        <li><a href="#patterns">Page patterns</a></li>
         <li><a href="#header">Header</a></li>
         <li><a href="#responsive">Responsive</a></li>
         <li><a href="#gaps">Known gaps</a></li>
@@ -310,6 +320,101 @@
       </div>
     </section>
 
+    <!-- STAFF ACCOUNTS -->
+    <section id="staff" class="ref-section" data-shot>
+      <h2>Staff accounts</h2>
+      <p class="ref-lead">
+        HR staff pages (<code>/admin/staff</code>, <code>/admin/account</code>, <code>/admin/invite</code>).
+        Default avatars are inline SVG drawn with theme tokens (<code>StaffAvatar.jsx</code>) until photo upload exists.
+        Role and account status use <code>.status</code> badges with text, never color alone.
+        Buttons are <code>.admin-modal__btn</code>: primary, ghost, danger (tinted, for Disable and Revoke) and disabled.
+      </p>
+      <div class="demo" inert style="display:grid;gap:var(--space-24)">
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-24);align-items:center">
+          <svg viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Male avatar" style="border-radius:50%">
+            <circle cx="32" cy="32" r="32" fill="var(--info-bg)" />
+            <circle cx="32" cy="27" r="11" fill="var(--brand-soft)" />
+            <path d="M21 25c0-7 5-11 11-11s11 4 11 11c-4-3-7-4-11-4s-7 1-11 4z" fill="var(--brand-deep)" />
+            <path d="M12 58c2-10 10-16 20-16s18 6 20 16a32 32 0 0 1-40 0z" fill="var(--brand)" />
+          </svg>
+          <svg viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Female avatar" style="border-radius:50%">
+            <circle cx="32" cy="32" r="32" fill="var(--info-bg)" />
+            <path d="M17 34c0-12 6-20 15-20s15 8 15 20v8H17z" fill="var(--brand-deep)" />
+            <circle cx="32" cy="27" r="11" fill="var(--brand-soft)" />
+            <path d="M21 25c2-7 7-10 11-10s9 3 11 10c-5-1-9-3-11-6-2 3-6 5-11 6z" fill="var(--brand-deep)" />
+            <path d="M12 58c2-10 10-16 20-16s18 6 20 16a32 32 0 0 1-40 0z" fill="var(--brand)" />
+          </svg>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-8)">
+          <span class="status status--info">Sudo</span>
+          <span class="status status--info">RST Admin</span>
+          <span class="status status--info">RST Staff</span>
+          <span class="status status--success">Active</span>
+          <span class="status status--warning">Invited</span>
+          <span class="status">Disabled</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-8)">
+          <button type="button" class="admin-modal__btn">Invite staff</button>
+          <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Edit</button>
+          <button type="button" class="admin-modal__btn admin-modal__btn--danger">Disable</button>
+          <button type="button" class="admin-modal__btn" disabled>Saving…</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DATE PICKER -->
+    <section id="datepicker" class="ref-section" data-shot>
+      <h2>Date picker</h2>
+      <p class="ref-lead">
+        <code>DatePicker.jsx</code> replaces every native date and month input. Type a date or use the calendar.
+        Selected = brand fill; today = outline, bold and a dot; days past <code>max</code> are muted and struck through.
+        Shown here with Nov 7 selected, today Nov 25, and <code>max</code> Nov 27.
+      </p>
+      <div class="demo" inert style="display:flex;flex-wrap:wrap;gap:var(--space-24);align-items:flex-start">
+        <div class="user-field" style="width:min(320px,100%)">
+          <label for="dp-spec">Date hired (optional)</label>
+          <div class="datepicker">
+            <div class="datepicker__control">
+              <input id="dp-spec" class="datepicker__input" type="text" value="Nov 7, 2026" />
+              <button type="button" class="datepicker__toggle" aria-label="Choose date"><svg viewBox="0 0 512 512" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M368 96h-16V64h-32v32H192V64h-32v32h-16c-26.5 0-48 21.5-48 48v256c0 26.5 21.5 48 48 48h224c26.5 0 48-21.5 48-48V144c0-26.5-21.5-48-48-48zm16 304c0 8.8-7.2 16-16 16H144c-8.8 0-16-7.2-16-16V224h256v176z"/></svg></button>
+            </div>
+          </div>
+          <div class="datepicker" style="margin-top:var(--space-16)">
+            <label for="dp-spec-err" style="font-weight:700;font-size:14px">Birthday</label>
+            <div class="datepicker__control">
+              <input id="dp-spec-err" class="datepicker__input" type="text" value="banana" aria-invalid="true" style="border:2px solid var(--danger)" />
+              <button type="button" class="datepicker__toggle" aria-label="Choose date"><svg viewBox="0 0 512 512" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M368 96h-16V64h-32v32H192V64h-32v32h-16c-26.5 0-48 21.5-48 48v256c0 26.5 21.5 48 48 48h224c26.5 0 48-21.5 48-48V144c0-26.5-21.5-48-48-48zm16 304c0 8.8-7.2 16-16 16H144c-8.8 0-16-7.2-16-16V224h256v176z"/></svg></button>
+            </div>
+            <p class="datepicker__error"><span aria-hidden="true">⚠ </span>Enter a date like Nov 7, 2026, or use the calendar.</p>
+          </div>
+        </div>
+        <div class="datepicker__popover" style="position:static;animation:none">
+          <div class="datepicker__header">
+            <button type="button" class="datepicker__nav" aria-label="Previous month">‹</button>
+            <div class="datepicker__selects">
+              <select class="datepicker__select datepicker__select--month" aria-label="Month"><option>November</option></select>
+              <select class="datepicker__select datepicker__select--year" aria-label="Year"><option>2026</option></select>
+            </div>
+            <button type="button" class="datepicker__nav" aria-label="Next month" disabled>›</button>
+          </div>
+          <table class="datepicker__grid">
+            <thead><tr><th scope="col" abbr="Sunday">Su</th><th scope="col" abbr="Monday">Mo</th><th scope="col" abbr="Tuesday">Tu</th><th scope="col" abbr="Wednesday">We</th><th scope="col" abbr="Thursday">Th</th><th scope="col" abbr="Friday">Fr</th><th scope="col" abbr="Saturday">Sa</th></tr></thead>
+            <tbody>
+              <tr><td><button type="button" class="datepicker__cell">1</button></td><td><button type="button" class="datepicker__cell">2</button></td><td><button type="button" class="datepicker__cell">3</button></td><td><button type="button" class="datepicker__cell">4</button></td><td><button type="button" class="datepicker__cell">5</button></td><td><button type="button" class="datepicker__cell">6</button></td><td><button type="button" class="datepicker__cell is-selected">7</button></td></tr>
+              <tr><td><button type="button" class="datepicker__cell">8</button></td><td><button type="button" class="datepicker__cell">9</button></td><td><button type="button" class="datepicker__cell">10</button></td><td><button type="button" class="datepicker__cell">11</button></td><td><button type="button" class="datepicker__cell">12</button></td><td><button type="button" class="datepicker__cell">13</button></td><td><button type="button" class="datepicker__cell">14</button></td></tr>
+              <tr><td><button type="button" class="datepicker__cell">15</button></td><td><button type="button" class="datepicker__cell">16</button></td><td><button type="button" class="datepicker__cell">17</button></td><td><button type="button" class="datepicker__cell">18</button></td><td><button type="button" class="datepicker__cell">19</button></td><td><button type="button" class="datepicker__cell">20</button></td><td><button type="button" class="datepicker__cell">21</button></td></tr>
+              <tr><td><button type="button" class="datepicker__cell">22</button></td><td><button type="button" class="datepicker__cell">23</button></td><td><button type="button" class="datepicker__cell">24</button></td><td><button type="button" class="datepicker__cell is-current">25</button></td><td><button type="button" class="datepicker__cell">26</button></td><td><button type="button" class="datepicker__cell">27</button></td><td><button type="button" class="datepicker__cell is-disabled">28</button></td></tr>
+              <tr><td><button type="button" class="datepicker__cell is-disabled">29</button></td><td><button type="button" class="datepicker__cell is-disabled">30</button></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+          <div class="datepicker__footer">
+            <button type="button" class="datepicker__link">Today</button>
+            <button type="button" class="datepicker__link">Clear</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- BROWSE ROLES -->
     <section id="roles" class="ref-section" data-shot>
       <h2>Browse roles</h2>
@@ -352,6 +457,58 @@
             </li>
           </ul>
         </section>
+      </div>
+    </section>
+
+    <!-- APP SHELL -->
+    <section id="shell" class="ref-section" data-shot>
+      <h2>App shell and sidebar</h2>
+      <p class="ref-lead">Signed-in areas use <code>AppShell</code> (<code>client/src/components/shell/</code>). Phone: sticky top bar with a 44px menu button that opens this sidebar as a left drawer. Tablet: icon rail with short labels. Desktop: full sidebar grouped by task. The current page has a filled row and a white leading bar, so it is not shown by color alone.</p>
+      <div class="ref-shell" inert>
+        <div class="ref-shell__frame">
+          <p class="ref-shell__caption">Phone top bar (below 768px)</p>
+          <header class="shell-topbar">
+            <button type="button" class="shell-icon-btn" aria-label="Open menu"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
+            <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span><span class="shell-brand__subtitle">HR portal</span></span></a>
+            <div class="shell-topbar__actions"><a href="#" class="shell-icon-btn" aria-label="Notifications"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></a></div>
+          </header>
+        </div>
+        <div class="ref-shell__frame">
+          <p class="ref-shell__caption">Sidebar (1024px and up; the phone drawer shows the same list)</p>
+          <aside class="shell-sidebar">
+            <a href="#" class="shell-brand"><img src="../../client/media/images/logo.png" alt="" class="shell-brand__logo" /><span class="shell-brand__text"><span class="shell-brand__title">CDO 2 Cycles</span><span class="shell-brand__subtitle">HR portal</span></span></a>
+            <nav class="shell-nav" aria-label="HR navigation (specimen)">
+              <div class="shell-nav__group"><p class="shell-nav__heading">Overview</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="shell-nav__label">Dashboard</span></a></li></ul></div>
+              <div class="shell-nav__group"><p class="shell-nav__heading">Hiring</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link" aria-current="page"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="shell-nav__label">Applications</span></a></li><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span class="shell-nav__label">Jobs</span></a></li></ul></div>
+              <div class="shell-nav__group"><p class="shell-nav__heading">Insights</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span class="shell-nav__label">Statistics</span></a></li><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="shell-nav__label">Notifications</span></a></li></ul></div>
+              <div class="shell-nav__group"><p class="shell-nav__heading">Admin</p><ul class="shell-nav__list"><li><a href="#" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span class="shell-nav__label">Staff</span></a></li></ul></div>
+            </nav>
+            <ul class="shell-footer"><li><button type="button" class="shell-nav__link"><svg class="shell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span class="shell-nav__label">Log out</span></button></li></ul>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE PATTERNS -->
+    <section id="patterns" class="ref-section" data-shot>
+      <h2>Loading, detail sheet and sticky action</h2>
+      <p class="ref-lead">Page-level patterns. <code>SkeletonList</code>: static rows while a list loads (no shimmer loop). <code>ResponsivePanel</code>: list details as a side panel at 1024px and up, and as this full-height sheet from the right below that. <code>StickyApplyBar</code>: the one primary action pinned to the bottom on phones and tablets.</p>
+      <div class="ref-patterns" inert>
+        <div>
+          <p class="ref-shell__caption">SkeletonList (framed)</p>
+          <div class="skeleton-list skeleton-list--framed"><div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton--circle"></span><span class="skeleton-row__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div><div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton--circle"></span><span class="skeleton-row__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div><div class="skeleton-row" aria-hidden="true"><span class="skeleton skeleton--circle"></span><span class="skeleton-row__lines"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div></div>
+        </div>
+        <div>
+          <p class="ref-shell__caption">Detail sheet (below 1024px)</p>
+          <div class="detail-sheet">
+            <div class="detail-sheet__head"><h3 class="detail-sheet__title">Application details</h3><button type="button" class="detail-sheet__close" aria-label="Close details"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+            <div class="detail-sheet__body"><p><strong>Sample Applicant</strong></p><p class="meta">Applied for Service mechanic</p></div>
+          </div>
+        </div>
+        <div>
+          <p class="ref-shell__caption">Sticky apply bar (below 1024px)</p>
+          <div class="sticky-apply"><a href="#" class="sticky-apply__button">Apply now</a></div>
+        </div>
       </div>
     </section>
 

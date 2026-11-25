@@ -11,6 +11,8 @@ import { Job } from './src/models/Job.js'
 import { Referral } from './src/models/Referral.js'
 import { User } from './src/models/User.js'
 import { errorHandler, notFound } from './src/middleware/error.js'
+import { ensureSudo, migrateAccounts } from './src/config/bootstrap.js'
+import { verifyMailer } from './src/utils/mailer.js'
 import adminRoutes from './src/routes/adminRoute.js'
 import applicationRoutes from './src/routes/applicationRoute.js'
 import authRoutes from './src/routes/authRoute.js'
@@ -38,23 +40,6 @@ app.use('/api/referrals', referralRoutes)
 app.use(notFound)
 app.use(errorHandler)
 
-async function ensureAdmin() {
-  const { username, email, password } = env.admin
-  if (!env.bootstrapAdmin || !username || !email || password.length < 8) return
-
-  const existing = await Admin.findOne({ $or: [{ username }, { email }] })
-  if (existing) return
-
-  await Admin.create({
-    firstName: env.admin.firstName,
-    lastName: env.admin.lastName,
-    username,
-    email,
-    password,
-  })
-  console.log(`HR account created: ${username}`)
-}
-
 let server
 
 try {
@@ -63,7 +48,12 @@ try {
   if (created.length) {
     console.log(`Created collections: ${created.join(', ')}`)
   }
-  await ensureAdmin()
+  await migrateAccounts()
+  if (env.bootstrapAdmin) {
+    const result = await ensureSudo()
+    if (result.action === 'created') console.log(`Sudo account created: ${result.username}`)
+  }
+  await verifyMailer()
   server = app.listen(env.port, () => {
     console.log(`Server running at http://localhost:${env.port}`)
   })

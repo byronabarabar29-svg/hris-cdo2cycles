@@ -4,7 +4,7 @@
    .login-page so the global design system is left untouched.
    ========================================================================== */
 
-/* Page shell: fills the viewport, clears the fixed site nav, and carries the
+/* Page shell: fills the viewport, clears the fixed site nav (--site-header-height), and carries the
    brand gradient / dotted texture used on the careers hero. */
 .login-page {
   position: relative;
@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  padding: calc(64px + var(--space-32)) var(--space-16) var(--space-48);
+  padding: calc(var(--site-header-height) + var(--space-32)) var(--space-16) var(--space-48);
   overflow: hidden;
   background:
     radial-gradient(820px 380px at 88% -10%, rgba(240, 75, 76, 0.24), transparent 62%),

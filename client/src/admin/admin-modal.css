@@ -153,6 +153,30 @@
 .admin-modal__btn--ghost:hover {
   background: var(--border);
 }
+.admin-modal__btn:focus-visible,
+.admin-modal__close:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.admin-modal__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.admin-modal__btn:disabled:hover {
+  background: var(--brand);
+}
+.admin-modal__btn--ghost:disabled:hover {
+  background: var(--surface-muted);
+}
+/* Destructive action: text-on-tint keeps AA contrast without using brand red. */
+.admin-modal__btn--danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.admin-modal__btn--danger:hover {
+  background: var(--danger);
+  color: var(--on-brand);
+}
 
 @media (min-width: 640px) {
   .admin-modal__form--two-col {

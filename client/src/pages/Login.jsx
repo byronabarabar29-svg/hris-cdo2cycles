@@ -5,6 +5,7 @@ import { IoIosArrowRoundBack } from "react-icons/io";
 import { useNavigate } from 'react-router-dom';
 import { api, setAccessToken } from '../api.js'
 import { notify } from '../utils/notify.js'
+import { isStaff } from '../utils/roles.js'
 
 
 export const Login = () => {
@@ -26,7 +27,7 @@ export const Login = () => {
       const data = await api.login({ username, password })
       setAccessToken(data.accessToken)
       notify('success', 'Signed in', 'Welcome back!')
-      if (data.user?.role === 'admin') navigate('/admin/index')
+      if (isStaff(data.user)) navigate('/admin/index')
       else navigate(`/user/${data.user.id}/index`)
     } catch (requestError) {
       setError(requestError.message)

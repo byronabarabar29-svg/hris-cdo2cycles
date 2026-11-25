@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useSession } from '../layout/SessionGuard.jsx'
 import './Index.css'
+import { StickyApplyBar } from '../components/StickyApplyBar.jsx'
 import logo from '../../media/images/logo.png';
 
 const summaryOf = (description = '') => {
@@ -196,7 +197,7 @@ export const Index = () => {
           <div className='container careers-wrap'>
             <div className='careers-section__head'>
               <div>
-                <p className='careers-eyebrow' id='roles'>Open positions</p>
+                <p className='careers-eyebrow'>Open positions</p>
                 <h2>Open roles</h2>
               </div>
               <p className='careers-section__note'>
@@ -380,6 +381,8 @@ export const Index = () => {
           </p>
         </div>
       </footer>
+      {/* Phones/tablets: keeps "Apply now" in reach once the hero scrolls away. */}
+      <StickyApplyBar hideWhen={['.careers-hero', '#roles', '.careers-footer']} />
     </div>
   )
 }

@@ -2,10 +2,35 @@
 @import "tailwindcss";
 @plugin "daisyui";
 
-html{
-  scroll-behavior: smooth;
-  animation-duration: 300ms;
+/* Tailwind is allowed only through these token aliases (bg-brand, text-muted,
+   border-border, ...). Do not use Tailwind's default palette (gray-900, rose-500).
+   `inline` makes each utility read the live var(--…) so :root stays the single source. */
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-brand: var(--on-brand);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-page: var(--page-bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-field-border: var(--field-border);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
 }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 :root {
   --page-bg: #ffffff;
@@ -19,6 +44,7 @@ html{
   --accent-strong: #e03030; /* accent fill for white text: 4.53:1 (AA). --accent itself is only 3.61:1 with white. */
   --on-brand: #ffffff;
   --on-accent: #ffffff;
+  --on-brand-muted: #c9d3e8; /* secondary text on --brand / --brand-deep: 6.5:1 / 10.7:1 (AA) */
   --muted: #666666;
   --border: #e2e4e8;
   --field-border: #767676;
@@ -59,6 +85,27 @@ html{
   --field-height: 52px;
   --avatar-column: 160px;
   --avatar-size: 64px;
+  --space-4: 4px;
+  --space-12: 12px;
+  /* Motion. Mirrored for JS in src/motion/tokens.js: keep both in sync.
+     fast = hover/press/small state, base = enter/exit of most things,
+     slow = large surfaces only (drawer, side panel). Exits use --ease-in. */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* App shell (HR + applicant areas) */
+  --topbar-height: 56px;
+  --tabbar-height: 64px;
+  --site-header-height: 64px; /* public fixed header; pages pad their top by this */
+  --sidebar-width: 256px;
+  --sidebar-rail: 112px;
+  --drawer-width: min(320px, 85vw);
+  --z-sticky: 10;
+  --z-nav: 40;
+  --z-overlay: 50;
+  --z-popover: 60; /* date picker and other anchored popovers: above nav and overlays */
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-sans); }
@@ -122,7 +169,18 @@ body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: va
   .site-header.is-open nav { display: flex; }
   .site-header nav a { display: flex; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid var(--brand-soft); }
   .site-header nav a.cta { justify-content: center; margin-top: var(--space-8); border-top: 0; }
+  /* Opening the menu: short fade + drop (display toggles, so enter-only). */
+  .site-header.is-open nav { animation: site-menu-in var(--duration-base) var(--ease-out); }
 }
+@keyframes site-menu-in { from { opacity: 0; transform: translateY(calc(-1 * var(--space-8))); } }
+@media (prefers-reduced-motion: reduce) { .site-header.is-open nav { animation: none; } }
+/* Public site: the header is fixed so pages offset their top by --site-header-height.
+   min-height keeps it exactly that tall when closed; the open menu grows downward over the page. */
+.site-header--fixed { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-nav); min-height: var(--site-header-height); padding-top: max(var(--space-8), env(safe-area-inset-top)); padding-bottom: var(--space-8); }
+.site-header--fixed.is-open { max-height: 100dvh; overflow-y: auto; }
+.site-header .site-name { display: inline-flex; align-items: center; gap: var(--space-8); min-height: var(--touch-target); }
+.site-header .site-name__logo { width: auto; height: var(--space-32); }
+.nav-toggle__bar { transition-duration: var(--duration-fast); transition-timing-function: var(--ease-out); }
 
 /* SweetAlert2, themed with the same tokens as the native dialogs. */
 :root {

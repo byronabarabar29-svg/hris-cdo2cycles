@@ -1,0 +1,66 @@
+/* Detail sheet (below 1024px). Tokens only; see ResponsivePanel.jsx. */
+.detail-sheet__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--overlay-bg);
+}
+.detail-sheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100vw);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+}
+.detail-sheet__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: var(--topbar-height);
+  padding: max(var(--space-8), env(safe-area-inset-top)) max(var(--space-16), env(safe-area-inset-right))
+    var(--space-8) var(--space-16);
+  border-bottom: 1px solid var(--border);
+}
+.detail-sheet__title {
+  margin: 0;
+  color: var(--brand);
+  font-size: var(--font-size-button);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.detail-sheet__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: var(--font-size-icon);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.detail-sheet__close:hover { background: var(--surface-muted); }
+.detail-sheet__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-16) max(var(--space-16), env(safe-area-inset-right))
+    max(var(--space-24), env(safe-area-inset-bottom)) var(--space-16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-sheet__close { transition: none; }
+}
