@@ -66,9 +66,8 @@ export const useRedirectAlert = (denial) => {
 }
 
 /**
- * `public` allows guests and applicants to browse jobs; admins stay in HR.
- * `guest` keeps signed-in accounts out of login screens.
- * `admin` / `applicant` keep each account inside its own area.
+ * `guest` keeps signed-in accounts on the public site and login screens only.
+ * `admin` / `applicant` keep each account strictly inside its own layout.
  */
 export const SessionGuard = ({ allow, children }) => {
   const session = useSession()
@@ -82,15 +81,7 @@ export const SessionGuard = ({ allow, children }) => {
       return {
         to: homeFor(user),
         title: 'Already signed in',
-        text: 'You’re signed in, so that page is not available. We’ve taken you to your dashboard.',
-      }
-    }
-
-    if (allow === 'public' && isStaff(user)) {
-      return {
-        to: homeFor(user),
-        title: 'HR only',
-        text: 'That page is for applicants. We’ve taken you back to the HR dashboard.',
+        text: 'Public pages and sign-in forms are for guests. We’ve taken you back to your own area.',
       }
     }
 
@@ -100,7 +91,7 @@ export const SessionGuard = ({ allow, children }) => {
             to: homeFor(user),
             state: { from: location.pathname },
             title: 'HR only',
-            text: 'That page is for HR staff. We’ve taken you back to your own dashboard.',
+            text: 'That page is for HR staff. We’ve taken you back to your applicant dashboard.',
           }
         : {
             to: '/admin/login',
@@ -124,12 +115,12 @@ export const SessionGuard = ({ allow, children }) => {
         ? {
             to: homeFor(user),
             title: 'Applicants only',
-            text: 'That page is for applicants. We’ve taken you to the HR dashboard.',
+            text: 'That page is for applicants. We’ve taken you back to the HR dashboard.',
           }
         : {
             to: '/login',
             title: 'Sign in required',
-            text: 'Sign in to open that page.',
+            text: 'Sign in to open your applicant dashboard.',
           }
     }
 

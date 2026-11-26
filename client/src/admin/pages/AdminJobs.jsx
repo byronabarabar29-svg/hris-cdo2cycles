@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   IoIosAdd,
+  IoIosArrowDown,
   IoIosCreate,
   IoIosCloseCircle,
   IoIosTrash,
@@ -11,6 +13,7 @@ import { SkeletonList } from '../../components/SkeletonList.jsx'
 import { notify } from '../../utils/notify.js'
 import { useSession } from '../../layout/SessionGuard.jsx'
 import { isManager } from '../../utils/roles.js'
+import { badgeForStatus } from '../applications-components/ApplicationTimeline'
 import '../admin-modal.css'
 
 const rowActions = [
@@ -54,6 +57,18 @@ const formatDate = (value) =>
         new Date(value)
       )
     : '—'
+
+const nameOf = (application) =>
+  application.name || `${application.firstName || ''} ${application.lastName || ''}`.trim()
+
+const initialsOf = (name) =>
+  String(name)
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
 
 const updateField = (setter) => (event) => {
   const { name, value } = event.target
@@ -141,6 +156,11 @@ export const AdminJobs = () => {
   const [postForm, setPostForm] = useState(emptyJobForm)
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [expandedJobId, setExpandedJobId] = useState(null)
+  const [applicantList, setApplicantList] = useState([])
+  const [applicantState, setApplicantState] = useState('idle')
+  const [applicantError, setApplicantError] = useState('')
+  const [applicantReloadKey, setApplicantReloadKey] = useState(0)
   const editDialogRef = useRef(null)
   const postDialogRef = useRef(null)
   const editTriggerRef = useRef(null)
@@ -149,6 +169,7 @@ export const AdminJobs = () => {
   useEffect(() => {
     let active = true
     setLoadState('loading')
+    setExpandedJobId(null)
     const loadJobs = async () => {
       try {
         const data = await api.listJobs()
@@ -166,6 +187,31 @@ export const AdminJobs = () => {
       active = false
     }
   }, [reloadKey])
+
+  /* Applicant names are personal data, so load them only when HR expands a
+     job. The applications endpoint is staff-only and already filters by job. */
+  useEffect(() => {
+    if (!expandedJobId) return
+    let active = true
+    setApplicantState('loading')
+    setApplicantError('')
+    const loadApplicants = async () => {
+      try {
+        const data = await api.listApplications(`?job=${encodeURIComponent(expandedJobId)}`)
+        if (!active) return
+        setApplicantList(data.items)
+        setApplicantState('ready')
+      } catch (requestError) {
+        if (!active) return
+        setApplicantError(requestError.message)
+        setApplicantState('error')
+      }
+    }
+    loadApplicants()
+    return () => {
+      active = false
+    }
+  }, [expandedJobId, applicantReloadKey])
 
   const runAction = async (action, success) => {
     setBusy(true)
@@ -342,10 +388,23 @@ export const AdminJobs = () => {
                       {job.status === 'open' ? 'Open' : 'Closed'}
                     </span>
                   </div>
-                  <p className="text-sm text-(--ink) mt-1 md:mt-0 md:text-right tabular-nums">
-                    <span className="md:hidden text-(--muted)">Applicants: </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedJobId((current) => (current === job._id ? null : job._id))
+                    }
+                    aria-expanded={expandedJobId === job._id}
+                    aria-controls={`job-applicants-${job._id}`}
+                    className="inline-flex items-center justify-end gap-1 min-h-11 mt-1 md:mt-0 px-2 rounded-(--radius-sm) text-sm font-bold text-(--brand) hover:bg-(--info-bg) tabular-nums"
+                  >
+                    <span className="md:hidden font-normal text-(--muted)">Applicants: </span>
                     {job.applicantCount ?? 0}
-                  </p>
+                    <IoIosArrowDown
+                      size={16}
+                      aria-hidden="true"
+                      className={expandedJobId === job._id ? 'rotate-180' : ''}
+                    />
+                  </button>
                   <div className="flex md:justify-end gap-1 mt-3 md:mt-0">
                     {canEditJobs && rowActions.map((a) => (
                       <button
@@ -365,6 +424,79 @@ export const AdminJobs = () => {
                       </button>
                     ))}
                   </div>
+                </div>
+                <div
+                  id={`job-applicants-${job._id}`}
+                  hidden={expandedJobId !== job._id}
+                  className="md:col-span-full mt-2 pt-(--space-16) border-t border-(--border)"
+                >
+                  {expandedJobId === job._id && (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-(--space-8) mb-(--space-12)">
+                        <h3 className="text-xs font-bold uppercase text-(--muted)">
+                          Applicants for {job.title}
+                        </h3>
+                        <Link
+                          to="/admin/applications"
+                          className="inline-flex items-center min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
+                        >
+                          All applications
+                        </Link>
+                      </div>
+                      {applicantState === 'loading' ? (
+                        <SkeletonList rows={2} label="Loading applicants…" />
+                      ) : applicantState === 'error' ? (
+                        <div role="alert" className="flex flex-wrap items-center gap-(--space-16)">
+                          <p className="text-sm text-(--danger)">
+                            We could not load applicants. {applicantError}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setApplicantReloadKey((key) => key + 1)}
+                            className="min-h-11 px-4 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand) hover:bg-(--info-bg)"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      ) : applicantList.length === 0 ? (
+                        <p className="text-sm text-(--muted)">
+                          No one has applied for this job yet.
+                        </p>
+                      ) : (
+                        <ul className="grid gap-(--space-8) sm:grid-cols-2">
+                          {applicantList.map((application) => (
+                            <li key={application._id}>
+                              <Link
+                                to={`/admin/applications/${application._id}`}
+                                className="flex flex-wrap md:flex-nowrap items-center gap-(--space-8) min-h-11 px-(--space-12) py-(--space-8) rounded-(--radius-sm) border border-(--border) hover:bg-(--surface-muted) focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
+                                >
+                                  {initialsOf(nameOf(application))}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block font-bold text-(--ink) truncate">
+                                    {nameOf(application) || 'Applicant'}
+                                  </span>
+                                  <span className="block text-xs text-(--muted) truncate">
+                                    {application.email || 'No email on file'}
+                                  </span>
+                                </span>
+                                <span className={`status ${badgeForStatus(application.status)}`}>
+                                  {application.status}
+                                </span>
+                                <span className="text-xs text-(--muted) whitespace-nowrap">
+                                  {formatDate(application.createdAt)}
+                                </span>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
                 </div>
               </li>
             ))}

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="../../client/src/index.css" />
   <link rel="stylesheet" href="../../client/src/admin/applications-components/ApplicantCredentials.css" />
   <link rel="stylesheet" href="../../client/src/user/User.css" />
+  <link rel="stylesheet" href="../../client/src/components/ApplicationForm.css" />
   <link rel="stylesheet" href="../../client/src/admin/admin-modal.css" />
   <link rel="stylesheet" href="../../client/src/components/DatePicker.css" />
   <link rel="stylesheet" href="../../client/src/components/shell/AppShell.css" />
@@ -48,6 +49,7 @@
         <li><a href="#credentials">Credential cards</a></li>
         <li><a href="#referral">Referral form</a></li>
         <li><a href="#roles">Browse roles</a></li>
+        <li><a href="#user-apply">User apply form</a></li>
         <li><a href="#staff">Staff accounts</a></li>
         <li><a href="#datepicker">Date picker</a></li>
         <li><a href="#shell">App shell</a></li>
@@ -459,6 +461,57 @@
               <button type="button">Apply for this role</button>
             </li>
           </ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- USER APPLY FORM -->
+    <section id="user-apply" class="ref-section" data-shot>
+      <h2>User apply form</h2>
+      <p class="ref-lead">Signed-in applicants apply for another role inside the user layout. The form reuses <code>ApplicationForm.css</code>; account-creation fields are hidden and the account details are filled in.</p>
+      <div class="demo container" inert>
+        <section class="user-panel" aria-labelledby="user-apply-spec-title">
+          <div class="user-panel__head">
+            <div>
+              <p class="user-eyebrow">My applications</p>
+              <h3 id="user-apply-spec-title" class="user-title">Apply for Service mechanic</h3>
+              <p class="user-subtitle">We have saved your details from your account. Check them, then send the application.</p>
+            </div>
+            <span class="user-count">2 / 3 applied</span>
+          </div>
+          <p class="user-note"><strong>You can apply to 1 more role.</strong> Each role can be applied for once.</p>
+        </section>
+        <section class="user-panel" aria-labelledby="user-apply-form-spec-title">
+          <h3 id="user-apply-form-spec-title">Application form</h3>
+          <form class="application-form">
+            <div class="application-form__row">
+              <div class="field">
+                <label for="ua-first">First name <span class="note">(required)</span></label>
+                <input id="ua-first" type="text" value="Juan" />
+              </div>
+              <div class="field">
+                <label for="ua-last">Last name <span class="note">(required)</span></label>
+                <input id="ua-last" type="text" value="Dela Cruz" />
+              </div>
+            </div>
+            <div class="application-form__row">
+              <div class="field">
+                <label for="ua-email">Email address <span class="note">(required)</span></label>
+                <input id="ua-email" type="email" value="juan@example.com" />
+              </div>
+              <div class="field">
+                <label for="ua-position">Position <span class="note">(required)</span></label>
+                <select id="ua-position"><option>Service mechanic</option></select>
+              </div>
+            </div>
+            <label class="application-form__consent" for="ua-consent">
+              <input id="ua-consent" type="checkbox" checked />
+              <span>I agree that CDO 2 Cycles may keep my application and files for up to 12 months to consider me for this role.</span>
+            </label>
+            <div class="application-form__actions">
+              <button type="button" class="application-form__primary">Send application</button>
+            </div>
+          </form>
         </section>
       </div>
     </section>

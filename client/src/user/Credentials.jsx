@@ -245,11 +245,11 @@ export const Credentials = () => {
           <p className="user-eyebrow">My account</p>
           <h1 className="user-title">Credentials</h1>
           <p className="user-subtitle">
-            Keep your details current. HR sees them when reviewing your application.
+            Add or update your details here. HR sees them when they review your application.
           </p>
         </div>
         {editing ? (
-          <span className="status">Editing</span>
+          <span className="status">Not saved yet</span>
         ) : (
           <button type="button" className="user-btn" onClick={startEditing}>
             <IoIosCreate size={18} aria-hidden="true" /> Edit credentials
@@ -335,7 +335,7 @@ export const Credentials = () => {
                       <span className="creds-step" aria-hidden="true">2</span>
                       <h2 id="government-heading">Government requirements</h2>
                     </span>
-                    <p>For new employees</p>
+                    <p>You can add these now or after you’re hired.</p>
                   </div>
                   <div className="creds-grid creds-grid--single">
                     <div className="user-field">
@@ -351,7 +351,7 @@ export const Credentials = () => {
                       <input id="cred-philhealth" type="text" value={credentials.philhealth} onChange={(event) => updateField('philhealth', event.target.value)} />
                     </div>
                   </div>
-                  <p className="user-hint">Your ID numbers are private. Only HR can see them.</p>
+                  <p className="user-hint">Only HR can see these numbers. You can leave them blank for now.</p>
                 </section>
               </div>
 
@@ -414,7 +414,7 @@ export const Credentials = () => {
                         rows={2}
                         value={credentials.notes}
                         onChange={(event) => updateField('notes', event.target.value)}
-                        placeholder="Anything else HR should know"
+                        placeholder="Example: preferred shift or start date"
                       />
                     </div>
                   </div>
@@ -429,7 +429,7 @@ export const Credentials = () => {
                     <span className="user-count">{credentials.skills.length} added</span>
                   </div>
                   {credentials.skills.length === 0 ? (
-                    <p className="creds-empty">No skills added yet.</p>
+                    <p className="creds-empty">You haven’t added any skills yet. Add one below.</p>
                   ) : (
                     <ul className="creds-tag-list">
                       {credentials.skills.map((skill) => (
@@ -475,7 +475,7 @@ export const Credentials = () => {
                   <span className="user-count">{credentials.experiences.length} added</span>
                 </div>
                 {credentials.experiences.length === 0 ? (
-                  <p className="creds-empty">No experiences added yet.</p>
+                  <p className="creds-empty">No work experience added yet. Use “Add experience” for each previous job.</p>
                 ) : null}
                 {credentials.experiences.map((item, index) => (
                   <div key={item.id} className="creds-experience">
@@ -534,7 +534,7 @@ export const Credentials = () => {
             </div>
 
             <div className="creds-footer">
-              <p className="user-hint">All fields are optional. Save when you’re done.</p>
+              <p className="user-hint">Everything here is optional. Save your changes so HR sees the latest details.</p>
               {hasSavedCredentials(user) && (
                 <button type="button" className="user-btn user-btn--ghost" onClick={cancelEditing}>
                   Cancel
@@ -551,9 +551,9 @@ export const Credentials = () => {
           <div className="creds-summary__head">
             <div>
               <h2 id="credentials-summary-title">Your credentials</h2>
-              <p className="user-hint">Saved to your account and visible to HR.</p>
+              <p className="user-hint">Saved to your account. HR sees these details when they review your application.</p>
             </div>
-            <span className="status status--success">Complete</span>
+            <span className="status status--success">Saved</span>
           </div>
 
           <ProfilePhotoPicker user={user} onUpdated={handlePhotoUpdated} />
@@ -597,7 +597,7 @@ export const Credentials = () => {
                   ))}
                 </ul>
               ) : (
-                <p className="creds-empty">No capabilities selected.</p>
+                <p className="creds-empty">You haven’t selected any capabilities yet.</p>
               )}
               {credentials.skills.length ? (
                 <ul className="creds-tag-list" aria-label="Skills">
@@ -606,7 +606,7 @@ export const Credentials = () => {
                   ))}
                 </ul>
               ) : (
-                <p className="creds-empty">No skills added.</p>
+                <p className="creds-empty">You haven’t added any skills yet.</p>
               )}
             </div>
 
@@ -617,18 +617,18 @@ export const Credentials = () => {
                   {credentials.experiences.map((item, index) => (
                     <article key={item.id || index} className="creds-summary__experience">
                       <h4>
-                        {item.role || 'Role not specified'}
+                        {item.role || 'Job title not provided'}
                         {item.company ? ` · ${item.company}` : ''}
                       </h4>
                       <p className="creds-summary__period">
-                        {formatMonth(item.start) || 'Start not set'} – {formatMonth(item.end) || 'Present'}
+                        {formatMonth(item.start) || 'Start month not provided'} – {formatMonth(item.end) || 'Present'}
                       </p>
                       {item.details && <p className="creds-summary__detail">{item.details}</p>}
                     </article>
                   ))}
                 </div>
               ) : (
-                <p className="creds-empty">No experiences added.</p>
+                <p className="creds-empty">No work experience added yet.</p>
               )}
             </div>
           </div>

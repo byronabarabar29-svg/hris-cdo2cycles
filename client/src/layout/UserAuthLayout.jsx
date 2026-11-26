@@ -23,12 +23,12 @@ export const UserAuthLayout = () => {
         ? {
             to: homeFor(sessionUser),
             title: 'Applicants only',
-            text: 'That page is for applicants. We’ve taken you to the HR dashboard.',
+            text: 'That page is for applicants. We’ve taken you back to the HR portal.',
           }
         : {
             to: '/login',
             title: 'Sign in required',
-            text: 'Sign in to open your dashboard.',
+            text: 'Sign in to open your applicant dashboard.',
           }
     }
 
@@ -36,7 +36,7 @@ export const UserAuthLayout = () => {
       return {
         to: homeFor(sessionUser),
         title: 'Wrong account',
-        text: 'That dashboard belongs to another applicant. We’ve taken you to your own.',
+        text: 'That dashboard belongs to another applicant. We’ve taken you back to your own.',
       }
     }
 

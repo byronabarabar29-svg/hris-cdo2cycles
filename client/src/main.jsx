@@ -24,7 +24,7 @@ const router = createBrowserRouter([
     },
     {
       path : '/',
-      element : <SessionGuard allow="public"><RootLayout/></SessionGuard>,
+      element : <SessionGuard allow="guest"><RootLayout/></SessionGuard>,
       HydrateFallback : SessionChecking,
       children : [
         {
@@ -55,7 +55,7 @@ const router = createBrowserRouter([
       {
         path : '/admin/confirm-email',
         HydrateFallback : SessionChecking,
-        lazy : lazyPage(() => import('./pages/ConfirmEmail.jsx'), 'ConfirmEmail')
+        lazy : lazyPage(() => import('./pages/ConfirmEmail.jsx'), 'ConfirmEmail', guest)
       },
       {
         path : '/admin',
@@ -142,6 +142,10 @@ const router = createBrowserRouter([
           {
             path : '/user/:id/roles',
             lazy : lazyPage(() => import('./user/BrowseRoles.jsx'), 'BrowseRoles')
+          },
+          {
+            path : '/user/:id/apply',
+            lazy : lazyPage(() => import('./user/UserApply.jsx'), 'UserApply')
           }
           ]
       }

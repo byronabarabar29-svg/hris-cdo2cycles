@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
-import { useSession } from '../layout/SessionGuard.jsx'
 import './Index.css'
 import { StickyApplyBar } from '../components/StickyApplyBar.jsx'
 import logo from '../../media/images/logo.png';
@@ -79,7 +78,6 @@ export const Index = () => {
   const [loadState, setLoadState] = useState('loading')
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const { user } = useSession()
 
   useEffect(() => {
     let active = true
@@ -145,14 +143,7 @@ export const Index = () => {
               </p>
               <div className='careers-actions'>
                 <a className='button accent' href='#roles'>View open roles</a>
-                {user ? (
-                  <Link className='careers-text-link' to={`/user/${user.id}/index`}>
-                    Back to your dashboard
-                  </Link>
-                ) : (
-                  <Link className='careers-text-link' to='/login'>Already applied? Sign in</Link>
-                )}
-
+                <Link className='careers-text-link' to='/login'>Already applied? Sign in</Link>
               </div>
               <dl className='careers-stats'>
                 {stats.map((stat) => (

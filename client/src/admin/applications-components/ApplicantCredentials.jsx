@@ -66,7 +66,7 @@ const Tags = ({ items, label }) =>
       ))}
     </ul>
   ) : (
-    <p className="app-creds__empty">None added.</p>
+    <p className="app-creds__empty">No {label.toLowerCase()} added yet.</p>
   )
 
 /** Read-only credentials saved on the applicant's account, shown to HR. */
@@ -132,14 +132,14 @@ export const ApplicantCredentials = ({
             )}
           </div>
         </div>
-        {hasCredentials && <span className="status status--success">On file</span>}
+        {hasCredentials && <span className="status status--success">Details saved</span>}
       </div>
 
       {loading ? (
-        <p className="app-creds__message" role="status">Loading credentials…</p>
+        <p className="app-creds__message" role="status">Loading saved details…</p>
       ) : !hasCredentials ? (
         <p className="app-creds__message">
-          No credentials are saved for this applicant yet.
+          This applicant hasn’t saved any details yet. They can add them on their Credentials page.
         </p>
       ) : (
         <div className="app-creds__grid">
@@ -185,11 +185,11 @@ export const ApplicantCredentials = ({
                     className="app-creds__experience"
                   >
                     <h4 className="app-creds__experience-title">
-                      {item.role || 'Role not specified'}
+                      {item.role || 'Job title not provided'}
                       {item.company ? ` · ${item.company}` : ''}
                     </h4>
                     <p className="app-creds__period">
-                      {formatMonth(item.start) || 'Start not set'} – {formatMonth(item.end) || 'Present'}
+                      {formatMonth(item.start) || 'Start month not provided'} – {formatMonth(item.end) || 'Present'}
                     </p>
                     {item.details && (
                       <p className="app-creds__detail">{item.details}</p>
@@ -198,7 +198,7 @@ export const ApplicantCredentials = ({
                 ))}
               </ul>
             ) : (
-              <p className="app-creds__empty">No experiences added.</p>
+              <p className="app-creds__empty">No work experience added yet.</p>
             )}
           </Group>
         </div>

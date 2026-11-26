@@ -154,7 +154,7 @@ export const BrowseRoles = () => {
                 ) : (
                   <Link
                     className="user-btn"
-                    to={`/apply?job=${encodeURIComponent(job._id)}`}
+                    to={`/user/${id}/apply?job=${encodeURIComponent(job._id)}`}
                     aria-label={`Apply for ${job.title}`}
                   >
                     Apply for this role
