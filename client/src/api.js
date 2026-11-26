@@ -184,6 +184,18 @@ export const api = {
   updateAppliedPosition: (id, position) =>
     http.patch(`/applications/mine/${id}/position`, { position }),
 
+  // Exam review (server-owned question sets; answers are graded on the API)
+  approveCredentials: (id) => http.post(`/exams/applications/${id}/approve-credentials`),
+  getCredentialsReview: (id) => http.get(`/exams/applications/${id}/credentials-review`),
+  getExamAttempts: (id) => http.get(`/exams/applications/${id}/attempts`),
+  listExamAttempts: () => http.get('/exams/attempts'),
+  getMyExam: (id) => http.get(`/exams/applications/${id}`),
+  startExam: (id) => http.post(`/exams/applications/${id}/start`),
+  submitExam: (id, answers) => http.post(`/exams/applications/${id}/submit`, { answers }),
+  getExamReview: (attemptId) => http.get(`/exams/attempts/${attemptId}/review`),
+  grantExamRetake: (attemptId, note) =>
+    http.post(`/exams/attempts/${attemptId}/grant-retake`, { note }),
+
   // Referrals
   createReferral: (referral) => http.post('/referrals', referral),
 

@@ -7,6 +7,7 @@ import { env } from './src/config/env.js'
 import { connectDB, disconnectDB, ensureDatabase } from './src/config/db.js'
 import { Admin } from './src/models/Admin.js'
 import { Application } from './src/models/Application.js'
+import { ExamAttempt } from './src/models/ExamAttempt.js'
 import { Job } from './src/models/Job.js'
 import { Referral } from './src/models/Referral.js'
 import { User } from './src/models/User.js'
@@ -16,6 +17,7 @@ import { verifyMailer } from './src/utils/mailer.js'
 import adminRoutes from './src/routes/adminRoute.js'
 import applicationRoutes from './src/routes/applicationRoute.js'
 import authRoutes from './src/routes/authRoute.js'
+import examRoutes from './src/routes/examRoute.js'
 import jobRoutes from './src/routes/jobRoute.js'
 import notificationRoutes from './src/routes/notificationRoute.js'
 import referralRoutes from './src/routes/referralRoute.js'
@@ -36,6 +38,7 @@ app.use('/api/users', userRoutes)
 app.use('/api/admins', adminRoutes)
 app.use('/api/jobs', jobRoutes)
 app.use('/api/applications', applicationRoutes)
+app.use('/api/exams', examRoutes)
 app.use('/api/statistics', statisticRoutes)
 app.use('/api/search', searchRoutes)
 app.use('/api/notifications', notificationRoutes)
@@ -48,7 +51,7 @@ let server
 
 try {
   await connectDB()
-  const { created } = await ensureDatabase([User, Admin, Job, Application, Referral])
+  const { created } = await ensureDatabase([User, Admin, Job, Application, ExamAttempt, Referral])
   if (created.length) {
     console.log(`Created collections: ${created.join(', ')}`)
   }

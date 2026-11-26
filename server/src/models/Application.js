@@ -20,6 +20,54 @@ const timelineEntrySchema = new mongoose.Schema(
   { _id: true }
 )
 
+// Review progress lives beside the application status instead of adding new
+// statuses, so the existing timeline, filters and statistics stay unchanged.
+const credentialsReviewSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ['pending', 'approved'], default: 'pending' },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+    byName: { type: String, trim: true, maxlength: 160 },
+    at: { type: Date },
+    note: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: false }
+)
+
+const secondChanceSchema = new mongoose.Schema(
+  {
+    granted: { type: Boolean, default: false },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+    byName: { type: String, trim: true, maxlength: 160 },
+    at: { type: Date },
+    note: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: false }
+)
+
+const examStateSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ['locked', 'ready', 'in_progress', 'submitted', 'passed', 'failed'],
+      default: 'locked',
+    },
+    setKey: { type: String, trim: true },
+    setVersion: { type: String, trim: true },
+    attempts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ExamAttempt' }],
+    submittedAt: { type: Date },
+    secondChance: { type: secondChanceSchema, default: () => ({}) },
+  },
+  { _id: false }
+)
+
+const reviewSchema = new mongoose.Schema(
+  {
+    credentials: { type: credentialsReviewSchema, default: () => ({}) },
+    exam: { type: examStateSchema, default: () => ({}) },
+  },
+  { _id: false }
+)
+
 // Snapshot of the application at submission time; personal data is kept
 // minimal and file contents are never stored in the database.
 const applicationSchema = new mongoose.Schema(
@@ -44,6 +92,7 @@ const applicationSchema = new mongoose.Schema(
       index: true,
     },
     timeline: { type: [timelineEntrySchema], default: () => [] },
+    review: { type: reviewSchema, default: () => ({}) },
     consentGivenAt: { type: Date },
   },
   { timestamps: true }

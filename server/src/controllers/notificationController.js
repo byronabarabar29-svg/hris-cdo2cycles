@@ -1,5 +1,6 @@
 import { Admin } from '../models/Admin.js'
 import { Application } from '../models/Application.js'
+import { ExamAttempt } from '../models/ExamAttempt.js'
 import { Job } from '../models/Job.js'
 import { isManager } from '../config/roles.js'
 
@@ -28,7 +29,7 @@ async function buildNotifications(auth) {
   const since = new Date(now - WINDOW_DAYS * DAY)
   const items = []
 
-  const [created, changed] = await Promise.all([
+  const [created, changed, exams] = await Promise.all([
     Application.find({ createdAt: { $gte: since } })
       .sort({ createdAt: -1 })
       .limit(MAX_ITEMS)
@@ -38,6 +39,11 @@ async function buildNotifications(auth) {
       .sort({ updatedAt: -1 })
       .limit(MAX_ITEMS)
       .select('firstName lastName position timeline')
+      .lean(),
+    ExamAttempt.find({ submittedAt: { $gte: since } })
+      .sort({ submittedAt: -1 })
+      .limit(MAX_ITEMS)
+      .populate({ path: 'application', select: 'firstName lastName position' })
       .lean(),
   ])
 
@@ -65,6 +71,20 @@ async function buildNotifications(auth) {
         to: `/admin/applications/${item._id}`,
       })
     }
+  }
+
+  for (const attempt of exams) {
+    const item = attempt.application
+    if (!item || !attempt.submittedAt) continue
+    const result = attempt.passed ? 'Passed' : 'Not passed'
+    items.push({
+      id: `exam:${attempt._id}`,
+      type: 'exam',
+      kind: 'Exam result',
+      text: `${nameOf(item)} scored ${attempt.score}/${attempt.total} (${result}) for ${item.position}.`,
+      at: attempt.submittedAt,
+      to: `/admin/exams?attempt=${attempt._id}`,
+    })
   }
 
   if (manager) {

@@ -1,102 +1,176 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
+  IoIosAlert,
   IoIosCheckmarkCircle,
   IoIosCloseCircle,
   IoIosFlag,
   IoIosOpen,
   IoIosTime,
 } from 'react-icons/io'
+import { api } from '../api.js'
 import './User.css'
 import './Exam.css'
 
-/* Practice exam only — results stay in this browser session. */
-const questions = [
-  {
-    question: 'Before starting a motorcycle service, what should you check first?',
-    options: [
-      "The owner's manual and service history",
-      'Only the tire pressure',
-      'The colour of the battery',
-      'Nothing; start immediately',
-    ],
-    correct: 0,
-  },
-  {
-    question: 'Which tool measures engine compression?',
-    options: ['Torque wrench', 'Compression gauge', 'Feeler gauge', 'Tyre gauge'],
-    correct: 1,
-  },
-  {
-    question: 'How should you respond when a customer disputes an invoice?',
-    options: [
-      'Argue until they agree',
-      'Ignore the concern',
-      'Listen, review the charges and explain clearly',
-      'Discount the bill immediately',
-    ],
-    correct: 2,
-  },
-  {
-    question: 'How often should a drive chain be checked for lubrication?',
-    options: ['Once a year', 'Every service or as needed', 'Only when it breaks', 'Never'],
-    correct: 1,
-  },
-  {
-    question: 'Which PPE is required when handling battery acid?',
-    options: [
-      'Safety glasses and acid-resistant gloves',
-      'Only a hair net',
-      'No protection needed',
-      'A cloth mask only',
-    ],
-    correct: 0,
-  },
-]
+/* Server-backed exam. Questions and grading come from the API; correct answers
+   are never sent to the browser. */
 
-const DURATION = 15 * 60
-const PASSING_PERCENT = 60
+const EXPECTED_QUESTIONS = 50
+const MAX_ATTEMPTS = 2
 
 const formatTime = (seconds) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat('en-PH', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(new Date(value))
+    : '—'
+
+const normalizeAnswers = (value, length) =>
+  Array.from({ length }, (_, index) =>
+    Number.isInteger(value?.[index]) ? value[index] : -1
+  )
+
+const secondsUntil = (value) =>
+  Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 1000))
+
 export const Exam = () => {
   const { id } = useParams()
   const homeTo = `/user/${id ?? '1'}/index`
+  const [loadState, setLoadState] = useState('loading')
+  const [loadError, setLoadError] = useState('')
+  const [application, setApplication] = useState(null)
+  const [exam, setExam] = useState(null)
   const [phase, setPhase] = useState('intro')
-  const [answers, setAnswers] = useState({})
-  const [current, setCurrent] = useState(0)
+  const [questions, setQuestions] = useState([])
+  const [answers, setAnswers] = useState([])
   const [flagged, setFlagged] = useState([])
-  const [timeLeft, setTimeLeft] = useState(DURATION)
+  const [current, setCurrent] = useState(0)
+  const [expiresAt, setExpiresAt] = useState(null)
+  const [timeLeft, setTimeLeft] = useState(0)
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
 
-  useEffect(() => {
-    if (phase !== 'taking') return undefined
-    const timer = window.setInterval(() => setTimeLeft((value) => Math.max(0, value - 1)), 1000)
-    return () => window.clearInterval(timer)
-  }, [phase])
-
-  useEffect(() => {
-    if (phase === 'taking' && timeLeft === 0) setPhase('result')
-  }, [phase, timeLeft])
-
-  const score = questions.reduce(
-    (total, question, index) => total + (answers[index] === question.correct ? 1 : 0),
-    0,
-  )
-  const passingScore = Math.ceil((questions.length * PASSING_PERCENT) / 100)
-  const passed = score >= passingScore
-  const answeredCount = Object.keys(answers).length
-
-  const beginExam = () => {
-    setAnswers({})
-    setCurrent(0)
+  const applyStarted = (data) => {
+    setQuestions(data.questions)
+    setAnswers(normalizeAnswers(data.answers, data.questions.length))
     setFlagged([])
-    setTimeLeft(DURATION)
-    setPhase('taking')
+    setCurrent(0)
+    setExpiresAt(data.expiresAt)
+    setTimeLeft(secondsUntil(data.expiresAt))
+    setMessage('')
+  }
+
+  const submitAnswers = async (values, automatic = false) => {
+    if (!application || busy) return
+    if (!automatic && values.filter((value) => value >= 0).length < questions.length) {
+      setMessage(`Answer all ${questions.length} questions before submitting. Unanswered items count as wrong.`)
+      return
+    }
+
+    setBusy(true)
+    setMessage(automatic ? 'Time is up. Submitting your answers…' : '')
+    try {
+      const submitted = await api.submitExam(application._id, values)
+      setResult(submitted)
+      setExam((previous) => ({
+        ...previous,
+        examStatus: submitted.passed ? 'passed' : 'failed',
+        attemptsUsed: (previous?.attemptsUsed || 0) + 1,
+        latestResult: submitted,
+        activeAttempt: null,
+      }))
+      setPhase('result')
+      setMessage('')
+    } catch (requestError) {
+      setMessage(requestError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      setLoadState('loading')
+      setLoadError('')
+      try {
+        const applications = await api.myApplications()
+        if (!active) return
+        const currentApplication =
+          applications.find((item) => String(item.user) === String(id)) || applications[0] || null
+        setApplication(currentApplication)
+        if (!currentApplication) {
+          setExam(null)
+          setLoadState('ready')
+          return
+        }
+
+        const state = await api.getMyExam(currentApplication._id)
+        if (!active) return
+        setExam(state)
+
+        if (state.activeAttempt) {
+          const started = await api.startExam(currentApplication._id)
+          if (!active) return
+          applyStarted(started)
+          setPhase('taking')
+        } else if (state.latestResult) {
+          setResult(state.latestResult)
+          setPhase('result')
+        } else {
+          setPhase('intro')
+        }
+        setLoadState('ready')
+      } catch (requestError) {
+        if (active) setLoadError(requestError.message)
+        if (active) setLoadState('error')
+      }
+    }
+    load()
+    return () => {
+      active = false
+    }
+  }, [id])
+
+  useEffect(() => {
+    if (phase !== 'taking' || !expiresAt) return undefined
+    const tick = () => setTimeLeft(secondsUntil(expiresAt))
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [phase, expiresAt])
+
+  useEffect(() => {
+    if (phase === 'taking' && timeLeft === 0 && !busy) submitAnswers(answers, true)
+  }, [phase, timeLeft, busy, answers])
+
+  const beginExam = async () => {
+    if (!application) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const started = await api.startExam(application._id)
+      applyStarted(started)
+      setPhase('taking')
+    } catch (requestError) {
+      setMessage(requestError.message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const chooseOption = (optionIndex) =>
-    setAnswers((previous) => ({ ...previous, [current]: optionIndex }))
+    setAnswers((previous) => {
+      const next = [...previous]
+      next[current] = optionIndex
+      return next
+    })
 
   const toggleFlag = () =>
     setFlagged((previous) =>
@@ -105,7 +179,56 @@ export const Exam = () => {
         : [...previous, current],
     )
 
+  if (loadState === 'loading') {
+    return (
+      <div className="user-page exam-page">
+        <header className="exam-header">
+          <div>
+            <p className="user-eyebrow">My account</p>
+            <h1 className="user-title">Exam</h1>
+          </div>
+        </header>
+        <section className="user-panel" role="status">
+          <p className="user-subtitle">Loading your exam status…</p>
+        </section>
+      </div>
+    )
+  }
+
+  if (loadState === 'error') {
+    return (
+      <div className="user-page exam-page">
+        <header className="exam-header">
+          <div>
+            <p className="user-eyebrow">My account</p>
+            <h1 className="user-title">Exam</h1>
+          </div>
+        </header>
+        <section className="user-panel" role="alert">
+          <h2 className="exam-section-heading">We could not load your exam</h2>
+          <p className="user-subtitle">{loadError} Go back to your dashboard and try again.</p>
+          <Link to={homeTo} className="user-btn">Back to dashboard</Link>
+        </section>
+      </div>
+    )
+  }
+
+  const questionCount = exam?.questionCount || EXPECTED_QUESTIONS
+  const durationMinutes = exam?.durationMinutes || 60
+  const passingPercent = exam?.passingPercent || 60
+  const attemptsUsed = exam?.attemptsUsed || 0
+  const canTakeExam = Boolean(exam?.credentialsApproved) &&
+    ['ready', 'in_progress'].includes(exam?.examStatus) &&
+    !exam?.activeAttempt &&
+    attemptsUsed < MAX_ATTEMPTS
+  const awaitingReview = Boolean(exam?.latestResult) && !exam?.secondChanceGranted
+  const canUseSecondChance = Boolean(exam?.secondChanceGranted) &&
+    !exam?.latestResult?.passed &&
+    attemptsUsed < MAX_ATTEMPTS
+
   if (phase === 'intro') {
+    const locked = !exam?.credentialsApproved
+
     return (
       <div className="user-page exam-page">
         <header className="exam-header">
@@ -113,26 +236,42 @@ export const Exam = () => {
             <p className="user-eyebrow">My account</p>
             <h1 className="user-title">Exam</h1>
             <p className="user-subtitle">
-              Practice the assessment below. Your result stays in this browser and is not sent to HR.
+              {locked
+                ? 'Your exam opens after HR reviews your credentials.'
+                : 'One exam for the role you applied for. Your score is saved for HR review.'}
             </p>
           </div>
-          <span className="status status--warning">Practice</span>
+          <span className={`status ${locked ? 'status--warning' : 'status--info'}`}>
+            {exam?.secondChanceGranted ? 'Second chance' : locked ? 'Locked' : 'Ready'}
+          </span>
         </header>
 
         <section className="user-panel" aria-labelledby="exam-access-heading">
           <div className="exam-access">
-            <span className="exam-access__icon">
-              <IoIosOpen size={28} aria-hidden="true" />
+            <span className={`exam-access__icon ${locked ? 'is-warning' : ''}`}>
+              {locked ? <IoIosAlert size={28} aria-hidden="true" /> : <IoIosOpen size={28} aria-hidden="true" />}
             </span>
             <div className="exam-access__text">
-              <h2 id="exam-access-heading">Practice mode</h2>
+              <h2 id="exam-access-heading">
+                {exam?.secondChanceGranted ? 'Your second chance is ready' : locked ? 'Waiting for HR approval' : 'Your exam is ready'}
+              </h2>
               <p>
-                HR-assigned exams are not available yet. You can take this practice version now;
-                nothing is recorded on the server.
+                {locked
+                  ? 'Complete your credentials and wait for HR to approve them. We will email you when the exam opens.'
+                  : exam?.secondChanceGranted
+                    ? 'HR reviewed your first attempt and gave you one more chance. The 1-hour timer starts when you begin.'
+                    : 'HR approved your details, so you are halfway through the review process. Take the exam to continue.'}
               </p>
             </div>
-            <span className="status status--warning">Practice</span>
+            <span className={`status ${locked ? 'status--warning' : 'status--success'}`}>
+              {locked ? 'Locked' : 'Unlocked'}
+            </span>
           </div>
+          {!application && (
+            <p className="user-hint">
+              You have not applied for a role yet. Choose a role first, then come back here.
+            </p>
+          )}
         </section>
 
         <section className="user-panel" aria-labelledby="exam-rules-heading">
@@ -142,18 +281,32 @@ export const Exam = () => {
             </h2>
           </div>
           <ul className="exam-rules">
-            <li><strong>{questions.length}</strong><span>multiple-choice questions</span></li>
-            <li><strong>15 min</strong><span>time limit</span></li>
-            <li><strong>{PASSING_PERCENT}%</strong><span>passing score</span></li>
+            <li><strong>{questionCount}</strong><span>multiple-choice questions</span></li>
+            <li><strong>{durationMinutes} min</strong><span>time limit</span></li>
+            <li><strong>{passingPercent}%</strong><span>passing score</span></li>
           </ul>
           <p className="user-subtitle">
-            You can flag questions to review before submitting. Answers are kept in this browser session only.
+            You can flag questions to review before submitting. Your answers and score are saved on the server;
+            HR will review them after you submit.
           </p>
+          {message && <p className="exam-message" role="status">{message}</p>}
           <div className="exam-intro__actions">
-            <button type="button" className="user-btn" onClick={beginExam}>
-              Start exam
-            </button>
-            <p className="user-hint">Sample exam — no results are submitted.</p>
+            {canTakeExam ? (
+              <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
+                {busy ? 'Opening exam…' : exam?.secondChanceGranted ? 'Use second chance' : 'Start exam'}
+              </button>
+            ) : (
+              <Link to={credentialsTo(id)} className="user-btn user-btn--ghost">
+                Review my credentials
+              </Link>
+            )}
+            <p className="user-hint">
+              {locked
+                ? 'No action is needed until HR approves your details.'
+                : awaitingReview
+                  ? 'Your latest exam is with HR for review.'
+                  : 'The timer starts only when you press the button.'}
+            </p>
           </div>
         </section>
       </div>
@@ -163,6 +316,7 @@ export const Exam = () => {
   if (phase === 'taking') {
     const question = questions[current]
     const isLast = current === questions.length - 1
+    const answeredCount = answers.filter((value) => value >= 0).length
 
     return (
       <div className="user-page exam-page">
@@ -196,10 +350,10 @@ export const Exam = () => {
           </div>
 
           <fieldset className="exam-question">
-            <legend>{question.question}</legend>
+            <legend>{question?.prompt}</legend>
             <div className="exam-options">
-              {question.options.map((option, index) => (
-                <label key={option} className="exam-option">
+              {(question?.options || []).map((option, index) => (
+                <label key={`${question.id}-${index}`} className="exam-option">
                   <input
                     type="radio"
                     name={`question-${current}`}
@@ -212,22 +366,22 @@ export const Exam = () => {
             </div>
           </fieldset>
 
-          <div className="exam-nav" aria-label="Question navigator">
+          <nav className="exam-nav" aria-label="Question navigator">
             {questions.map((item, index) => (
               <button
-                key={item.question}
+                key={item.id}
                 type="button"
                 aria-label={`Go to question ${index + 1}`}
                 aria-current={index === current ? 'step' : undefined}
                 onClick={() => setCurrent(index)}
-                className={`exam-nav__btn ${answers[index] !== undefined ? 'is-answered' : ''} ${
+                className={`exam-nav__btn ${answers[index] >= 0 ? 'is-answered' : ''} ${
                   index === current ? 'is-current' : ''
                 } ${flagged.includes(index) ? 'is-flagged' : ''}`}
               >
                 {index + 1}
               </button>
             ))}
-          </div>
+          </nav>
 
           <div className="exam-actions">
             <div className="exam-actions__group">
@@ -259,11 +413,17 @@ export const Exam = () => {
                   Next
                 </button>
               )}
-              <button type="button" className="user-btn" onClick={() => setPhase('result')}>
-                Submit exam
+              <button
+                type="button"
+                className="user-btn"
+                onClick={() => submitAnswers(answers)}
+                disabled={busy}
+              >
+                {busy ? 'Submitting…' : 'Submit exam'}
               </button>
             </div>
           </div>
+          {message && <p className="exam-message" role="status">{message}</p>}
           <p className="user-hint">
             {answeredCount} of {questions.length} answered
             {flagged.length > 0 ? ` · ${flagged.length} flagged` : ''}
@@ -273,78 +433,70 @@ export const Exam = () => {
     )
   }
 
+  const total = result?.total || questionCount
+  const score = result?.score || 0
+  const percent = total ? Math.round((score / total) * 100) : 0
+  const passingScore = Math.ceil((total * passingPercent) / 100)
+
   return (
     <div className="user-page exam-page">
       <header className="exam-header">
         <div>
           <p className="user-eyebrow">My account</p>
           <h1 className="user-title">Exam result</h1>
-          <p className="user-subtitle">A preview of your result and answer review.</p>
+          <p className="user-subtitle">Your score is saved. HR reviews the answers before the next step.</p>
         </div>
-        <span className={`status ${passed ? 'status--success' : 'status--danger'}`}>
-          {passed ? 'Passed' : 'Not passed'}
+        <span className={`status ${result?.passed ? 'status--success' : 'status--danger'}`}>
+          {result?.passed ? 'Passed' : 'Not passed'}
         </span>
       </header>
 
       <section className="user-panel" aria-labelledby="exam-result-heading">
         <div className="exam-result">
-          <span className="exam-result__score">
-            {Math.round((score / questions.length) * 100)}%
-          </span>
+          <span className="exam-result__score">{percent}%</span>
           <div className="exam-result__text">
-            <h2 id="exam-result-heading">You answered {score} of {questions.length} correctly</h2>
+            <h2 id="exam-result-heading">You answered {score} of {total} correctly</h2>
             <p>
-              Passing score is {passingScore} of {questions.length} ({PASSING_PERCENT}%).
-              {' '}{answeredCount < questions.length
-                ? `You left ${questions.length - answeredCount} question(s) unanswered.`
-                : 'You answered every question.'}
+              Passing score is {passingScore} of {total} ({passingPercent}%).
+              {' '}Attempt {result?.attempt || 1} of {MAX_ATTEMPTS}, submitted {formatDate(result?.submittedAt)}.
             </p>
           </div>
-          {passed ? (
+          {result?.passed ? (
             <IoIosCheckmarkCircle size={40} className="exam-result__icon is-pass" aria-hidden="true" />
           ) : (
             <IoIosCloseCircle size={40} className="exam-result__icon is-fail" aria-hidden="true" />
           )}
         </div>
-        <p className="exam-note">
-          Preview only — this result was not saved or shared with HR.
-        </p>
+        {result?.late && (
+          <p className="exam-note">This attempt was submitted after the 1-hour time limit.</p>
+        )}
       </section>
 
-      <section className="user-panel" aria-labelledby="exam-review-heading">
+      <section className="user-panel" aria-labelledby="exam-next-heading">
         <div className="creds-section__head">
-          <h2 id="exam-review-heading" className="exam-section-heading">
-            Answer review
-          </h2>
+          <h2 id="exam-next-heading" className="exam-section-heading">What happens next</h2>
         </div>
-        {questions.map((question, index) => {
-          const chosen = answers[index]
-          const correct = chosen === question.correct
-          return (
-            <div key={question.question} className="exam-review__item">
-              <h3>{index + 1}. {question.question}</h3>
-              <p className={`exam-review__answer ${correct ? 'is-correct' : 'is-wrong'}`}>
-                {correct ? <IoIosCheckmarkCircle size={16} aria-hidden="true" /> : <IoIosCloseCircle size={16} aria-hidden="true" />}
-                {' '}{chosen === undefined ? 'No answer' : question.options[chosen]}
-              </p>
-              {!correct && (
-                <p className="exam-review__answer">
-                  <span>Correct answer: {question.options[question.correct]}</span>
-                </p>
-              )}
-            </div>
-          )
-        })}
+        <p className="user-subtitle">
+          {result?.passed
+            ? 'HR will review your answers and move your application forward when ready.'
+            : canUseSecondChance
+              ? 'HR has granted your second chance. You can take the exam one more time.'
+              : 'HR will review your answers and decide the next step. A second chance is only offered after a failed attempt.'}
+        </p>
+        {message && <p className="exam-message" role="status">{message}</p>}
+        <div className="exam-actions">
+          <Link to={homeTo} className="user-btn user-btn--ghost">
+            Back to dashboard
+          </Link>
+          {canUseSecondChance && (
+            <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
+              {busy ? 'Opening exam…' : 'Use second chance'}
+            </button>
+          )}
+        </div>
       </section>
-
-      <div className="exam-actions">
-        <Link to={homeTo} className="user-btn user-btn--ghost">
-          Back to dashboard
-        </Link>
-        <button type="button" className="user-btn" onClick={beginExam}>
-          Retake exam
-        </button>
-      </div>
     </div>
   )
 }
+
+const credentialsTo = (id) => `/user/${id ?? '1'}/credentials`

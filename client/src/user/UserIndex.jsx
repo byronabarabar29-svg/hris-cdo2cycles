@@ -11,6 +11,7 @@ import {
   IoIosDocument,
   IoIosDownload,
   IoIosPerson,
+  IoIosTime,
   IoIosTrash,
 } from 'react-icons/io'
 import { badgeForStatus } from '../admin/applications-components/ApplicationTimeline.jsx'
@@ -212,7 +213,11 @@ export const UserIndex = () => {
     : []
   const fullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim()
   const credentialsTo = `/user/${id || user?.id}/credentials`
+  const examTo = `/user/${id || user?.id}/exams`
   const missingCredentials = Boolean(user) && !hasSavedCredentials(user)
+  const credentialApproved = application?.review?.credentials?.status === 'approved'
+  const examReady = credentialApproved && ['ready', 'in_progress'].includes(application?.review?.exam?.status)
+  const examWaiting = credentialApproved && ['submitted', 'passed', 'failed'].includes(application?.review?.exam?.status)
 
 
   const timeline = useMemo(() => {
@@ -426,6 +431,25 @@ export const UserIndex = () => {
                 <span>
                   You haven’t filled out your credentials yet.{' '}
                   <Link to={credentialsTo}>Complete them now</Link> so HR has your details.
+                </span>
+              </p>
+            )}
+            {examReady && (
+              <p className="user-cred-alert">
+                <IoIosCheckmarkCircle size={18} aria-hidden="true" />
+                <span>
+                  {application?.review?.exam?.secondChance?.granted
+                    ? 'HR gave you a second chance at the exam.'
+                    : 'HR approved your details — you are halfway through review.'}{' '}
+                  <Link to={examTo}>Take your exam now</Link>.
+                </span>
+              </p>
+            )}
+            {examWaiting && (
+              <p className="user-cred-alert">
+                <IoIosTime size={18} aria-hidden="true" />
+                <span>
+                  Your exam is with HR for review. <Link to={examTo}>See your result</Link>.
                 </span>
               </p>
             )}

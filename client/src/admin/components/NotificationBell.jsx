@@ -4,6 +4,7 @@ import {
   LuBell,
   LuBriefcase,
   LuCalendarDays,
+  LuClipboardCheck,
   LuCircleCheck,
   LuCircleX,
   LuGift,
@@ -24,6 +25,7 @@ const PANEL_ITEMS = 8
 /** Icon + tone per notification kind (also used by the Notifications page). */
 export const NOTIFICATION_STYLE = {
   application: { icon: LuUserPlus, tone: '' },
+  exam: { icon: LuClipboardCheck, tone: '' },
   status: { icon: LuCalendarDays, tone: '' },
   job: { icon: LuBriefcase, tone: '' },
   staff: { icon: LuUserCheck, tone: '' },

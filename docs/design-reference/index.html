@@ -11,8 +11,10 @@
   <link rel="stylesheet" href="../../client/src/index.css" />
   <link rel="stylesheet" href="../../client/src/admin/applications-components/ApplicantCredentials.css" />
   <link rel="stylesheet" href="../../client/src/user/User.css" />
+  <link rel="stylesheet" href="../../client/src/user/Exam.css" />
   <link rel="stylesheet" href="../../client/src/components/ApplicationForm.css" />
   <link rel="stylesheet" href="../../client/src/admin/admin-modal.css" />
+  <link rel="stylesheet" href="../../client/src/admin/pages/AdminExams.css" />
   <link rel="stylesheet" href="../../client/src/components/DatePicker.css" />
   <link rel="stylesheet" href="../../client/src/components/shell/AppShell.css" />
   <link rel="stylesheet" href="../../client/src/admin/components/GlobalSearch.css" />
@@ -47,6 +49,9 @@
         <li><a href="#forms">Form fields</a></li>
         <li><a href="#cards">Cards</a></li>
         <li><a href="#credentials">Credential cards</a></li>
+        <li><a href="#exam">Exam states</a></li>
+        <li><a href="#exam-review">Exam review</a></li>
+        <li><a href="#answer-sheet">Answer sheet</a></li>
         <li><a href="#referral">Referral form</a></li>
         <li><a href="#roles">Browse roles</a></li>
         <li><a href="#user-apply">User apply form</a></li>
@@ -229,7 +234,7 @@
     <!-- CREDENTIAL CARDS -->
     <section id="credentials" class="ref-section" data-shot>
       <h2>Credential cards</h2>
-      <p class="ref-lead">Read-only applicant details shown to HR, rendered with <code>ApplicantCredentials.css</code>. The profile photo sits beside the heading; labels sit above bold values, long values wrap inside their cell, and missing values are muted.</p>
+      <p class="ref-lead">Read-only applicant details shown to HR, rendered with <code>ApplicantCredentials.css</code>. The profile photo sits beside the heading; labels sit above bold values, long values wrap inside their cell, and missing values are muted. Columns are added only when each card has enough room for its text.</p>
       <div class="demo container" inert>
         <section class="app-creds">
           <div class="app-creds__head">
@@ -254,6 +259,10 @@
                   <dt class="app-creds__label">Mobile number</dt>
                   <dd class="app-creds__value">0917 123 4567</dd>
                 </div>
+                <div class="app-creds__row app-creds__row--wide">
+                  <dt class="app-creds__label">Address</dt>
+                  <dd class="app-creds__value">Blk 12 Lot 4, Phase 2, Upper Carmen, Cagayan de Oro City, Misamis Oriental</dd>
+                </div>
               </dl>
             </section>
             <section class="app-creds__group">
@@ -271,6 +280,176 @@
             </section>
           </div>
         </section>
+      </div>
+    </section>
+
+    <!-- EXAM STATES -->
+    <section id="exam" class="ref-section" data-shot>
+      <h2>Exam states</h2>
+      <p class="ref-lead">Applicant exam screens rendered with <code>User.css</code> and <code>Exam.css</code>. The status badge and copy state the gate; icon tint supports, but does not replace, the words.</p>
+      <div class="demo container" inert>
+        <section class="user-panel" aria-label="Locked exam">
+          <div class="exam-access">
+            <span class="exam-access__icon is-warning" aria-hidden="true">!</span>
+            <div class="exam-access__text">
+              <h3>Waiting for HR approval</h3>
+              <p>Complete your credentials and wait for HR to approve them. We will email you when the exam opens.</p>
+            </div>
+            <span class="status status--warning">Locked</span>
+          </div>
+        </section>
+        <section class="user-panel" aria-label="Ready exam">
+          <div class="exam-access">
+            <span class="exam-access__icon" aria-hidden="true">&rarr;</span>
+            <div class="exam-access__text">
+              <h3>Your exam is ready</h3>
+              <p>HR approved your details, so you are halfway through the review process. Take the exam to continue.</p>
+            </div>
+            <span class="status status--success">Unlocked</span>
+          </div>
+          <h3 class="exam-section-heading">Before you begin</h3>
+          <ul class="exam-rules">
+            <li><strong>50</strong><span>multiple-choice questions</span></li>
+            <li><strong>60 min</strong><span>time limit</span></li>
+            <li><strong>60%</strong><span>passing score</span></li>
+          </ul>
+          <div class="exam-intro__actions"><button type="button" class="user-btn">Start exam</button></div>
+        </section>
+        <section class="user-panel" aria-label="Exam result">
+          <div class="exam-result">
+            <span class="exam-result__score">84%</span>
+            <div class="exam-result__text">
+              <h3>You answered 42 of 50 correctly</h3>
+              <p>Passing score is 30 of 50 (60%). Your score is saved for HR review.</p>
+            </div>
+          </div>
+          <p class="exam-note">Submitted Nov 26, 2026 · Attempt 1 of 2</p>
+        </section>
+      </div>
+    </section>
+
+    <!-- EXAM REVIEW -->
+    <section id="exam-review" class="ref-section" data-shot>
+      <h2>Exam review</h2>
+      <p class="ref-lead">HR-wide attempt list and full-width selected-result card from <code>AdminExams.jsx</code> and <code>AdminExams.css</code>. Outcome is always written in words; the tint supports the badge. On phones the table rows become stacked cards and the result card stacks its sections.</p>
+      <div class="demo container" inert>
+        <div class="exam-admin-table-wrap">
+          <table class="exam-admin-table">
+            <thead>
+              <tr>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Applicant</th>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Attempt</th>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Score</th>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Result</th>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Submitted</th>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Review</th>
+                <th scope="col" class="text-xs font-bold uppercase text-(--muted)"><span class="sr-only">Open review</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Applicant"><strong>Juan Dela Cruz</strong><br /><span class="text-sm text-(--muted)">Service mechanic</span></td>
+                <td data-label="Attempt">1 of 2</td>
+                <td data-label="Score">42/50</td>
+                <td data-label="Result"><span class="status status--success">Passed</span></td>
+                <td data-label="Submitted">Nov 26, 2026, 10:45 AM</td>
+                <td data-label="Review">Needs review</td>
+                <td data-label="Open"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
+              </tr>
+              <tr>
+                <td data-label="Applicant"><strong>Maria Santos</strong><br /><span class="text-sm text-(--muted)">Parts clerk</span></td>
+                <td data-label="Attempt">1 of 2</td>
+                <td data-label="Score">24/50</td>
+                <td data-label="Result"><span class="status status--warning">Retake granted</span></td>
+                <td data-label="Submitted">Nov 25, 2026, 4:10 PM</td>
+                <td data-label="Review">Reviewed Nov 26, 2026</td>
+                <td data-label="Open"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="exam-detail-card mt-(--space-16)">
+          <div class="exam-detail-card__head">
+            <div>
+              <p class="text-xs font-bold uppercase text-(--muted)">Selected result</p>
+              <h3 class="exam-detail-card__heading">Maria Santos</h3>
+              <p class="text-sm text-(--muted)">Parts clerk</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:var(--space-14);align-items:center">
+              <span class="status status--warning">Retake granted</span>
+              <button type="button" class="inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Close</button>
+            </div>
+          </div>
+          <div class="exam-detail-card__body">
+            <section class="exam-detail-card__section">
+              <h4 class="exam-detail-card__label">Score</h4>
+              <p class="exam-detail-card__percent">48%</p>
+              <p class="text-sm font-bold text-(--ink)">24 of 50 correct</p>
+              <p class="text-sm text-(--muted)">Passing mark: 30 of 50 (60%)</p>
+              <div class="exam-detail-card__meter" role="img" aria-label="48% of questions correct"><span style="width:48%"></span></div>
+              <p class="mt-(--space-14) text-sm text-(--muted)">21 wrong · 5 unanswered</p>
+              <button type="button" class="mt-(--space-16) inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Answer sheet</button>
+            </section>
+            <section class="exam-detail-card__section">
+              <h4 class="exam-detail-card__label">Attempt details</h4>
+              <dl class="exam-facts">
+                <div><dt>Attempt</dt><dd>1 of 2</dd></div>
+                <div><dt>Started</dt><dd>Nov 25, 2026, 3:05 PM</dd></div>
+                <div><dt>Submitted</dt><dd>Nov 25, 2026, 4:10 PM</dd></div>
+                <div><dt>Time used</dt><dd>65 min · after the time limit</dd></div>
+                <div><dt>Question set</dt><dd>parts-clerk · v1</dd></div>
+                <div><dt>Reviewed</dt><dd>Nov 26, 2026 · Ana Cruz</dd></div>
+              </dl>
+            </section>
+            <section class="exam-detail-card__section">
+              <h4 class="exam-detail-card__label">Review</h4>
+              <p class="text-sm text-(--muted)">Application: In review</p>
+              <p class="mt-(--space-8) text-sm text-(--muted)">Second chance granted by Ana Cruz on Nov 26, 2026.</p>
+              <div class="mt-(--space-16)" style="display:flex;flex-wrap:wrap;gap:var(--space-14)">
+                <button type="button" class="inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Open application</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANSWER SHEET DIALOG -->
+    <section id="answer-sheet" class="ref-section" data-shot>
+      <h2>Answer sheet dialog</h2>
+      <p class="ref-lead">The 50-question sheet from <code>AdminExams.jsx</code> opens in a native <code>&lt;dialog&gt;</code>. Esc and Close return focus to the button. Correct answers are HR-only; the applicant API never sends them.</p>
+      <div class="demo" inert>
+        <div class="admin-modal exam-answer-modal" role="dialog" aria-labelledby="answer-sheet-spec-title" style="position:static;inset:auto;margin:0;max-height:none">
+          <div class="admin-modal__head exam-answer-modal__head">
+            <div>
+              <h2 id="answer-sheet-spec-title">Answer sheet · attempt 1</h2>
+              <p class="admin-modal__intro">Maria Santos · Parts clerk · parts-clerk v1</p>
+            </div>
+            <button type="button" class="admin-modal__close" aria-label="Close answer sheet">×</button>
+          </div>
+          <div class="exam-answer-modal__summary">
+            <span class="status status--danger">Not passed</span>
+            <p><strong>24/50</strong> correct · 21 wrong · 5 unanswered</p>
+            <p class="text-(--muted)">Submitted Nov 25, 2026, 4:10 PM · after the time limit</p>
+          </div>
+          <ol class="exam-admin-answers exam-answer-modal__answers">
+            <li class="exam-admin-answer is-correct">
+              <p class="exam-admin-answer__number">Question 1</p>
+              <p class="text-sm font-bold text-(--ink)">Which service interval applies to this motorcycle?</p>
+              <p class="mt-(--space-8) text-sm text-(--success)"><strong>Applicant:</strong> Every 3,000 km</p>
+              <p class="mt-(--space-8) text-sm text-(--muted)"><strong>Correct:</strong> Every 3,000 km</p>
+            </li>
+            <li class="exam-admin-answer is-wrong">
+              <p class="exam-admin-answer__number">Question 2</p>
+              <p class="text-sm font-bold text-(--ink)">How should a parts clerk verify a spare part?</p>
+              <p class="mt-(--space-8) text-sm text-(--danger)"><strong>Applicant:</strong> By price only</p>
+              <p class="mt-(--space-8) text-sm text-(--muted)"><strong>Correct:</strong> Match the part number and model</p>
+            </li>
+          </ol>
+          <div class="admin-modal__actions exam-answer-modal__actions">
+            <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close answer sheet</button>
+          </div>
+        </div>
       </div>
     </section>
 

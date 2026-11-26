@@ -1,0 +1,82 @@
+{
+  "activeVersion": 1,
+  "defaultSetKey": "placeholder",
+  "passingPercent": 60,
+  "durationMinutes": 60,
+  "roleAliases": {
+    "service-mechanic": "placeholder",
+    "mechanic": "placeholder",
+    "parts-clerk": "placeholder",
+    "parts": "placeholder",
+    "sales-consultant": "placeholder",
+    "sales": "placeholder",
+    "cashier": "placeholder",
+    "loan-credit-processor": "placeholder",
+    "loan-processor": "placeholder",
+    "credit-processor": "placeholder",
+    "admin": "placeholder",
+    "administrator": "placeholder",
+    "marketing": "placeholder"
+  },
+  "versions": {
+    "1": {
+      "sets": {
+        "placeholder": {
+          "title": "Placeholder exam",
+          "questions": [
+            { "id": "ph-001", "prompt": "Placeholder question 1. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-002", "prompt": "Placeholder question 2. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-003", "prompt": "Placeholder question 3. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-004", "prompt": "Placeholder question 4. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-005", "prompt": "Placeholder question 5. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-006", "prompt": "Placeholder question 6. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-007", "prompt": "Placeholder question 7. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-008", "prompt": "Placeholder question 8. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-009", "prompt": "Placeholder question 9. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-010", "prompt": "Placeholder question 10. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-011", "prompt": "Placeholder question 11. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-012", "prompt": "Placeholder question 12. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-013", "prompt": "Placeholder question 13. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-014", "prompt": "Placeholder question 14. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-015", "prompt": "Placeholder question 15. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-016", "prompt": "Placeholder question 16. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-017", "prompt": "Placeholder question 17. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-018", "prompt": "Placeholder question 18. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-019", "prompt": "Placeholder question 19. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-020", "prompt": "Placeholder question 20. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-021", "prompt": "Placeholder question 21. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-022", "prompt": "Placeholder question 22. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-023", "prompt": "Placeholder question 23. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-024", "prompt": "Placeholder question 24. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-025", "prompt": "Placeholder question 25. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-026", "prompt": "Placeholder question 26. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-027", "prompt": "Placeholder question 27. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-028", "prompt": "Placeholder question 28. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-029", "prompt": "Placeholder question 29. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-030", "prompt": "Placeholder question 30. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-031", "prompt": "Placeholder question 31. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-032", "prompt": "Placeholder question 32. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-033", "prompt": "Placeholder question 33. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-034", "prompt": "Placeholder question 34. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-035", "prompt": "Placeholder question 35. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-036", "prompt": "Placeholder question 36. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-037", "prompt": "Placeholder question 37. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-038", "prompt": "Placeholder question 38. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-039", "prompt": "Placeholder question 39. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-040", "prompt": "Placeholder question 40. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-041", "prompt": "Placeholder question 41. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-042", "prompt": "Placeholder question 42. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-043", "prompt": "Placeholder question 43. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-044", "prompt": "Placeholder question 44. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-045", "prompt": "Placeholder question 45. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-046", "prompt": "Placeholder question 46. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 },
+            { "id": "ph-047", "prompt": "Placeholder question 47. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 2 },
+            { "id": "ph-048", "prompt": "Placeholder question 48. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 3 },
+            { "id": "ph-049", "prompt": "Placeholder question 49. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 0 },
+            { "id": "ph-050", "prompt": "Placeholder question 50. Replace with a role-specific question.", "options": ["Placeholder A", "Placeholder B", "Placeholder C", "Placeholder D"], "answer": 1 }
+          ]
+        }
+      }
+    }
+  }
+}

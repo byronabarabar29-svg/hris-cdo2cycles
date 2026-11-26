@@ -4,6 +4,7 @@ import {
   LuBell,
   LuBriefcase,
   LuChartColumn,
+  LuClipboardCheck,
   LuLayoutDashboard,
   LuLogOut,
   LuShieldCheck,
@@ -29,6 +30,7 @@ const navGroups = (user) => [
     label: 'Hiring',
     items: [
       { to: '/admin/applications', label: 'Applications', icon: LuUsers },
+      { to: '/admin/exams', label: 'Exams', icon: LuClipboardCheck },
       { to: '/admin/jobs', label: 'Jobs', icon: LuBriefcase },
     ],
   },

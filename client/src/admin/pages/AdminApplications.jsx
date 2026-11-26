@@ -7,7 +7,6 @@ import {
   IoIosPhonePortrait,
   IoIosTime,
   IoIosDocument,
-  IoIosUndo,
 } from 'react-icons/io'
 import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api.js'
@@ -60,7 +59,6 @@ export const AdminApplications = () => {
   const [panelOpen, setPanelOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [undo, setUndo] = useState(null)
 
 
   useEffect(() => {
@@ -112,51 +110,6 @@ export const AdminApplications = () => {
 
   const selected = items.find((application) => application._id === selectedId) ?? null
 
-  const replaceItem = (updated) =>
-    setItems((current) => current.map((item) => (item._id === updated._id ? updated : item)))
-
-  const changeStatus = async (application, nextStatus) => {
-    if (!application || nextStatus === application.status) return
-    setBusy(true)
-    setMessage('')
-    try {
-      const updated = await api.updateApplication(application._id, {
-        status: nextStatus,
-        note: '',
-      })
-      replaceItem(updated)
-      setUndo({ id: application._id, status: application.status })
-      setMessage(`Status changed to ${nextStatus}.`)
-      notify('success', 'Status updated', `${nameOf(application)} is now ${nextStatus}.`)
-    } catch (requestError) {
-      setMessage(requestError.message)
-      notify('error', 'Status update failed', requestError.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const undoStatus = async () => {
-    if (!undo) return
-    setBusy(true)
-    setMessage('')
-    try {
-      const updated = await api.updateApplication(undo.id, {
-        status: undo.status,
-        note: '',
-      })
-      replaceItem(updated)
-      setMessage(`Status restored to ${undo.status}.`)
-      setUndo(null)
-      notify('success', 'Status restored', `The application is back to ${undo.status}.`)
-    } catch (requestError) {
-      setMessage(requestError.message)
-      notify('error', 'Could not restore status', requestError.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const deleteApplication = async (application) => {
     if (!application) return
     setBusy(true)
@@ -165,7 +118,6 @@ export const AdminApplications = () => {
       await api.deleteApplication(application._id)
       setItems((current) => current.filter((item) => item._id !== application._id))
       if (selectedId === application._id) setSelectedId(null)
-      setUndo(null)
       setMessage('Application deleted.')
       notify('success', 'Application deleted', `${nameOf(application)} was removed from the list.`)
     } catch (requestError) {
@@ -278,7 +230,6 @@ export const AdminApplications = () => {
                       setSelectedId(application._id)
                       setPanelOpen(true)
                       setMessage('')
-                      setUndo(null)
                     }}
                     aria-current={application._id === selected?._id ? 'true' : undefined}
                     className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors ${
@@ -399,36 +350,9 @@ export const AdminApplications = () => {
             )}
 
             <div className="mt-5 pt-5 border-t border-(--border) space-y-4">
-              <div>
-                <label htmlFor="detail-status" className="block text-xs font-bold uppercase text-(--muted) mb-2">
-                  Status
-                </label>
-                <select
-                  id="detail-status"
-                  value={selected.status}
-                  disabled={busy}
-                  onChange={(event) => changeStatus(selected, event.target.value)}
-                  className="w-full min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2 disabled:opacity-50"
-                >
-                  {statuses.filter((status) => status !== 'All').map((status) => (
-                    <option key={status}>{status}</option>
-                  ))}
-                </select>
-                {message && (
-                  <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-(--muted)">
-                    <span>{message}</span>
-                    {undo && undo.id === selected._id && (
-                      <button
-                        type="button"
-                        onClick={undoStatus}
-                        className="inline-flex items-center gap-1 min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
-                      >
-                        <IoIosUndo aria-hidden="true" /> Undo
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              {message && (
+                <div role="status" className="text-xs text-(--muted)">{message}</div>
+              )}
               <button
                 type="button"
                 onClick={downloadResume}

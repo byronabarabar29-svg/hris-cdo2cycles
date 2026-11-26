@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import mongoose from 'mongoose'
 import { Application, APPLICATION_STATUSES } from '../models/Application.js'
-import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
@@ -190,25 +189,15 @@ export async function getApplication(req, res) {
 }
 
 export async function updateApplication(req, res) {
-  const { status, note } = req.body
-  if (status !== undefined && !APPLICATION_STATUSES.includes(status)) {
-    throw new ApiError(400, 'Unknown application status.')
+  if (req.body.status !== undefined) {
+    throw new ApiError(400, 'Application status is managed by the hiring review workflow.')
   }
 
   const application = await Application.findById(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
 
-  if (status && status !== application.status) {
-    const admin = await Admin.findById(req.auth.id).select('firstName lastName')
-    const byName = admin ? `${admin.firstName} ${admin.lastName}`.trim() : 'HR team'
-    application.status = status
-    application.timeline.push({
-      status,
-      note: cleanString(note, 2000),
-      by: req.auth.id,
-      byName,
-    })
-  } else if (note) {
+  const { note } = req.body
+  if (note) {
     application.note = cleanString(note, 2000)
   }
 

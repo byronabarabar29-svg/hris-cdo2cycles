@@ -84,6 +84,10 @@ const router = createBrowserRouter([
                 ]
               },
               {
+                path : 'exams',
+                lazy : lazyPage(() => import('./admin/pages/AdminExams.jsx'), 'AdminExams')
+              },
+              {
                 path : 'jobs',
                 lazy : lazyPage(() => import('./admin/pages/AdminJobs.jsx'), 'AdminJobs'),
                 children : [

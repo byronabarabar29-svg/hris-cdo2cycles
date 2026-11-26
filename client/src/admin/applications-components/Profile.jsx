@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api.js'
 import { notify } from '../../utils/notify.js'
 import { useSession } from '../../layout/SessionGuard.jsx'
@@ -12,12 +12,10 @@ import {
   IoIosDocument,
   IoIosDownload,
   IoIosBusiness,
-  IoIosUndo,
+  IoIosCheckmarkCircle,
 } from 'react-icons/io'
 import { ApplicationTimeline, badgeForStatus } from './ApplicationTimeline'
 import { ApplicantCredentials } from './ApplicantCredentials'
-
-const statuses = ['New', 'In review', 'Interview', 'Offer', 'Hired', 'Rejected']
 
 const initialsOf = (name) =>
   String(name)
@@ -43,6 +41,12 @@ const nameOf = (application) =>
 
 const backLinkClass =
   'inline-flex min-h-11 items-center gap-2 text-sm font-bold text-(--brand) underline underline-offset-4 hover:text-(--brand-deep)'
+
+const primaryButtonClass =
+  'inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) bg-(--brand) text-(--on-brand) text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) disabled:opacity-50 disabled:cursor-not-allowed'
+
+const ghostButtonClass =
+  'inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) border border-(--brand) text-(--brand) text-xs font-bold uppercase tracking-wide hover:bg-(--info-bg) disabled:opacity-50 disabled:cursor-not-allowed'
 
 /** Applicant -> Employee -> Former employee. Shown to Sudo and RST Admin only. */
 const EmploymentStatusField = ({ applicant, onSaved }) => {
@@ -97,14 +101,25 @@ const Profile = () => {
   const { user: sessionUser } = useSession()
   const canManagePeople = isManager(sessionUser)
   const { id } = useParams()
+  const navigate = useNavigate()
   const [application, setApplication] = useState(null)
   const [applicant, setApplicant] = useState(null)
   const [credentialsLoading, setCredentialsLoading] = useState(false)
-  const [status, setStatus] = useState('New')
   const [loadState, setLoadState] = useState('loading')
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [undoStatus, setUndoStatus] = useState(null)
+  const [credentialReview, setCredentialReview] = useState(null)
+  const [attempts, setAttempts] = useState([])
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewMessage, setReviewMessage] = useState('')
+
+  const refreshReviewData = async (applicationId) => {
+    const [credentials, examAttempts] = await Promise.all([
+      api.getCredentialsReview(applicationId),
+      api.getExamAttempts(applicationId),
+    ])
+    setCredentialReview(credentials)
+    setAttempts(examAttempts)
+  }
 
   useEffect(() => {
     if (!id) {
@@ -117,7 +132,6 @@ const Profile = () => {
         const data = await api.getApplication(id)
         if (!active) return
         setApplication(data)
-        setStatus(data.status || 'New')
         setLoadState('ready')
       } catch {
         if (active) setLoadState('error')
@@ -155,6 +169,25 @@ const Profile = () => {
     }
   }, [application?.user])
 
+  useEffect(() => {
+    if (!application?._id) {
+      setCredentialReview(null)
+      setAttempts([])
+      return undefined
+    }
+    let active = true
+    refreshReviewData(application._id)
+      .then(() => {
+        if (active) setReviewMessage('')
+      })
+      .catch((requestError) => {
+        if (active) setReviewMessage(requestError.message)
+      })
+    return () => {
+      active = false
+    }
+  }, [application?._id])
+
   const download = async (path) => {
     setMessage('')
     try {
@@ -165,48 +198,25 @@ const Profile = () => {
     }
   }
 
-  const handleStatusChange = async (event) => {
-    const nextStatus = event.target.value
-    setBusy(true)
-    setMessage('')
+  const approveCredentials = async () => {
+    setReviewBusy(true)
+    setReviewMessage('')
     try {
-      const updated = await api.updateApplication(id, {
-        status: nextStatus,
-        note: '',
-      })
-      setApplication(updated)
-      setStatus(updated.status || nextStatus)
-      setUndoStatus(application.status)
-      setMessage(`Status changed to ${nextStatus}.`)
-      notify('success', 'Status updated', `The application is now ${nextStatus}.`)
+      const data = await api.approveCredentials(id)
+      setApplication(data.application)
+      await refreshReviewData(id)
+      setReviewMessage(data.message)
+      notify('success', 'Credentials approved', data.message)
     } catch (requestError) {
-      setMessage(requestError.message)
-      notify('error', 'Status update failed', requestError.message)
+      setReviewMessage(requestError.message)
+      notify('error', 'Could not approve credentials', requestError.message)
     } finally {
-      setBusy(false)
+      setReviewBusy(false)
     }
   }
 
-  const resetStatus = async () => {
-    if (!undoStatus) return
-    setBusy(true)
-    setMessage('')
-    try {
-      const updated = await api.updateApplication(id, {
-        status: undoStatus,
-        note: '',
-      })
-      setApplication(updated)
-      setStatus(updated.status || undoStatus)
-      setMessage(`Status restored to ${undoStatus}.`)
-      setUndoStatus(null)
-      notify('success', 'Status restored', `The application is back to ${undoStatus}.`)
-    } catch (requestError) {
-      setMessage(requestError.message)
-      notify('error', 'Could not restore status', requestError.message)
-    } finally {
-      setBusy(false)
-    }
+  const openAttempt = (attemptId) => {
+    navigate(`/admin/exams?attempt=${attemptId}`)
   }
 
   if (loadState === 'loading') {
@@ -262,7 +272,7 @@ const Profile = () => {
             </p>
           </div>
         </div>
-        <span className={`status ${badgeForStatus(status)}`}>{status}</span>
+        <span className={`status ${badgeForStatus(application.status)}`}>{application.status}</span>
       </header>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-(--space-16) items-start">
@@ -329,7 +339,7 @@ const Profile = () => {
               Progress
             </h2>
             <div className="mt-(--space-16)">
-              <ApplicationTimeline status={status} />
+              <ApplicationTimeline status={application.status} />
             </div>
             {(application.timeline || []).length > 0 && (
               <ul className="mt-(--space-24) border-t border-(--border) pt-(--space-16) space-y-(--space-8)">
@@ -341,6 +351,101 @@ const Profile = () => {
                 ))}
               </ul>
             )}
+          </section>
+
+          <section
+            aria-labelledby="hiring-review-heading"
+            className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-(--space-8)">
+              <h2 id="hiring-review-heading" className="text-lg font-bold uppercase text-(--ink)">
+                Hiring review
+              </h2>
+              <span className={`status ${credentialReview?.status === 'approved' ? 'status--success' : 'status--warning'}`}>
+                {credentialReview?.status === 'approved' ? 'Exam unlocked' : 'Credentials pending'}
+              </span>
+            </div>
+
+            {reviewMessage && (
+              <p role="status" className="mt-(--space-16) text-sm text-(--muted)">{reviewMessage}</p>
+            )}
+
+            <div className="mt-(--space-16) grid grid-cols-1 sm:grid-cols-2 gap-(--space-24)">
+              <div>
+                <h3 className="text-sm font-bold uppercase text-(--ink)">Credentials</h3>
+                {!credentialReview ? (
+                  <p className="mt-(--space-8) text-sm text-(--muted)" role="status">Loading review checklist…</p>
+                ) : credentialReview.status === 'approved' ? (
+                  <p className="mt-(--space-8) text-sm text-(--muted)">
+                    Approved by {credentialReview.byName || 'HR'} on {formatDate(credentialReview.at)}.
+                    The applicant was emailed and can take the exam.
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-(--space-8) text-sm text-(--muted)">
+                      Check these details before unlocking the exam:
+                    </p>
+                    {credentialReview.missing?.length ? (
+                      <ul className="mt-(--space-8) space-y-(--space-8) text-sm text-(--danger)">
+                        {credentialReview.missing.map((item) => (
+                          <li key={item}>· {item}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-(--space-8) text-sm text-(--success)">
+                        All required details are ready. Government IDs stay optional.
+                      </p>
+                    )}
+                    {credentialReview.usingDefaultSet && (
+                      <p className="mt-(--space-8) text-xs text-(--muted)">
+                        Testing with the placeholder question set. Role-specific questions can be added to
+                        the server file later.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className={`mt-(--space-14) ${primaryButtonClass}`}
+                      onClick={approveCredentials}
+                      disabled={reviewBusy || Boolean(credentialReview.missing?.length)}
+                    >
+                      <IoIosCheckmarkCircle size={16} aria-hidden="true" />
+                      {reviewBusy ? 'Approving…' : 'Approve credentials & notify applicant'}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div>
+                <h3 className="text-sm font-bold uppercase text-(--ink)">Exam results</h3>
+                <p className="mt-(--space-8) text-xs text-(--muted)">
+                  Open a result on the Exams page to see the full answer sheet.
+                </p>
+                {attempts.length ? (
+                  <ul className="mt-(--space-8) space-y-(--space-8)">
+                    {attempts.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className={`w-full text-left ${ghostButtonClass}`}
+                          onClick={() => openAttempt(item.id)}
+                        >
+                          <span className="font-bold">View result · attempt {item.attempt}</span>
+                          <span className="ml-auto">
+                            {item.submittedAt
+                              ? `${item.score}/${item.total} · ${item.passed ? 'Passed' : 'Not passed'}`
+                              : 'In progress'}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-(--space-8) text-sm text-(--muted)">
+                    No exam submitted yet. The applicant can start once credentials are approved.
+                  </p>
+                )}
+              </div>
+            </div>
           </section>
 
           <section
@@ -356,31 +461,6 @@ const Profile = () => {
             )}
 
             <div className="mt-(--space-16) grid grid-cols-1 sm:grid-cols-2 gap-(--space-24)">
-              <div>
-                <label htmlFor="profile-status" className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
-                  Change status
-                </label>
-                <select
-                  id="profile-status"
-                  value={status}
-                  disabled={busy}
-                  onChange={handleStatusChange}
-                  className="w-full min-h-11 px-(--space-14) text-sm border border-(--field-border) rounded-(--radius-sm) bg-(--surface) text-(--ink) outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2 disabled:opacity-50"
-                >
-                  {statuses.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
-                {undoStatus && (
-                  <button
-                    type="button"
-                    onClick={resetStatus}
-                    className="mt-(--space-8) inline-flex min-h-11 items-center gap-1 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
-                  >
-                    <IoIosUndo aria-hidden="true" /> Undo
-                  </button>
-                )}
-              </div>
               {applicant && canManagePeople && (
                 <EmploymentStatusField applicant={applicant} onSaved={setApplicant} />
               )}

@@ -42,6 +42,9 @@ export async function verifyMailer() {
 export const clientLink = (pathname, token) =>
   `${env.clientOrigin.replace(/\/$/, '')}${pathname}?token=${encodeURIComponent(token)}`
 
+/** Plain client page link for signed-in applicants (no token in the URL). */
+export const clientPage = (pathname) => `${env.clientOrigin.replace(/\/$/, '')}${pathname}`
+
 /** `content` is the options object for renderEmail (see emailTemplate.js). */
 async function send({ to, subject, ...content }) {
   const link = content.action?.url
@@ -133,5 +136,43 @@ export function sendPasswordChangedNotice({ to, firstName }) {
     ],
     tone: 'warning',
     details: [{ label: 'What happened', value: 'Password changed' }],
+  })
+}
+
+export function sendExamReadyEmail({ to, firstName, position, examUrl }) {
+  return send({
+    to,
+    subject: 'Your exam is ready — CDO 2 Cycles application',
+    preheader: `HR approved your details for ${position || 'your applied role'}.`,
+    heading: `Hi ${firstName || 'there'},`,
+    paragraphs: [
+      `HR has reviewed your details for ${position || 'your applied role'} and approved them.`,
+      'You are halfway through the review process. Take the exam in your applicant account to continue.',
+    ],
+    details: [
+      { label: 'Your next step', value: 'Take the exam' },
+      { label: 'Time limit', value: '1 hour' },
+    ],
+    action: { label: 'Open my exam', url: examUrl },
+    footnote: 'You can also open the Exam tab in your applicant dashboard at any time.',
+  })
+}
+
+export function sendRetakeGrantedEmail({ to, firstName, position, examUrl }) {
+  return send({
+    to,
+    subject: 'You have one more chance at your exam — CDO 2 Cycles',
+    preheader: `HR gave you a second chance for ${position || 'your applied role'}.`,
+    heading: `Hi ${firstName || 'there'},`,
+    paragraphs: [
+      `HR reviewed your exam for ${position || 'your applied role'} and has given you one more chance.`,
+      'Open your applicant account to take the exam again. The 1-hour timer starts when you begin.',
+    ],
+    details: [
+      { label: 'Your next step', value: 'Retake the exam' },
+      { label: 'Chances left', value: '1' },
+    ],
+    action: { label: 'Retake my exam', url: examUrl },
+    footnote: 'Only one retake is available. HR will decide the next step after your second attempt.',
   })
 }

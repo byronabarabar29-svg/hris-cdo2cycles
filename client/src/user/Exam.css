@@ -21,6 +21,13 @@
   font-size: 12px;
   text-align: left;
 }
+.exam-message {
+  margin: var(--space-16) 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
 
 .exam-access {
   display: flex;
@@ -38,6 +45,10 @@
   border-radius: var(--radius-pill);
   background: var(--success-bg);
   color: var(--success);
+}
+.exam-access__icon.is-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 .exam-access__text {
   flex: 1 1 260px;
