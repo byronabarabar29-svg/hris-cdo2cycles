@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
 import {
   addMyDocuments,
   createApplication,
@@ -17,6 +16,7 @@ import {
 } from '../controllers/applicationController.js'
 import { optionalAuth, requireAuth, requireRole, requireStaff } from '../middleware/auth.js'
 import { MANAGER_ROLES } from '../config/roles.js'
+import { applicationLimiter, sensitiveLimiter } from '../middleware/rateLimit.js'
 import { applicationUpload, userDocumentUpload } from '../middleware/upload.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
@@ -24,16 +24,7 @@ const router = Router()
 const adminOnly = [requireAuth, requireStaff]
 const managersOnly = [requireAuth, requireStaff, requireRole(...MANAGER_ROLES)]
 
-// Status changes ask for the staff member's password; limit guessing attempts.
-const sensitiveLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { message: 'Too many attempts. Try again in a few minutes.' },
-})
-
-router.post('/', optionalAuth, applicationUpload, asyncHandler(createApplication))
+router.post('/', applicationLimiter, optionalAuth, applicationUpload, asyncHandler(createApplication))
 router.get('/mine', requireAuth, asyncHandler(myApplications))
 router.post('/mine/:id/files', requireAuth, userDocumentUpload, asyncHandler(addMyDocuments))
 router.patch('/mine/:id/position', requireAuth, asyncHandler(updateMyPosition))

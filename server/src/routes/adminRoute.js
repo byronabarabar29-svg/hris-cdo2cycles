@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
 import {
   changeMyPassword,
   getAdmin,
@@ -13,19 +12,11 @@ import {
   updateStaff,
 } from '../controllers/adminController.js'
 import { requireAuth, requireRole, requireStaff } from '../middleware/auth.js'
+import { sensitiveLimiter } from '../middleware/rateLimit.js'
 import { MANAGER_ROLES } from '../config/roles.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
-
-// Limits password guessing on the self-service forms and invite email spam.
-const sensitiveLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { message: 'Too many attempts. Try again in a few minutes.' },
-})
 
 const managers = requireRole(...MANAGER_ROLES)
 

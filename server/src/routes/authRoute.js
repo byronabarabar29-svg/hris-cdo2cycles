@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
 import {
   acceptInvite,
   confirmEmail,
@@ -11,26 +10,10 @@ import {
   register,
 } from '../controllers/authController.js'
 import { requireAuth } from '../middleware/auth.js'
+import { signInLimiter, tokenLimiter } from '../middleware/rateLimit.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = Router()
-
-const signInLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { message: 'Too many sign-in attempts. Try again in a few minutes.' },
-})
-
-// Invite and email-confirm links are bearer tokens: limit guessing.
-const tokenLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 30,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { message: 'Too many attempts. Try again in a few minutes.' },
-})
 
 router.post('/login', signInLimiter, asyncHandler(login))
 router.post('/register', signInLimiter, asyncHandler(register))

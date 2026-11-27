@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
+// import dotenv from 'dotenv' dotenv.config() // process.env.TEST
 
 import { env } from './src/config/env.js'
 import { connectDB, disconnectDB, ensureDatabase } from './src/config/db.js'
