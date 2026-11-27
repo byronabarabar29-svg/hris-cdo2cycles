@@ -172,10 +172,14 @@ export const api = {
   myApplications: () => http.get('/applications/mine'),
   getApplication: (id) => http.get(`/applications/${id}`),
   updateApplication: (id, patch) => http.patch(`/applications/${id}`, patch),
+  updateApplicationStatus: (id, patch) => http.post(`/applications/${id}/status`, patch),
   deleteApplication: (id) => http.delete(`/applications/${id}`),
   downloadResume: (id) => download(`/applications/${id}/resume`, 'resume'),
   downloadAttachment: (id, index) =>
     download(`/applications/${id}/files/${index}`, `attachment-${index}`),
+  previewResume: (id) => http.get(`/applications/${id}/resume/preview`, { responseType: 'blob' }),
+  previewAttachment: (id, index) =>
+    http.get(`/applications/${id}/files/${index}/preview`, { responseType: 'blob' }),
   uploadDocuments: (id, files) => {
     const formData = new FormData()
     files.forEach((file) => formData.append('documents', file))
@@ -186,6 +190,7 @@ export const api = {
 
   // Exam review (server-owned question sets; answers are graded on the API)
   approveCredentials: (id) => http.post(`/exams/applications/${id}/approve-credentials`),
+  allowExam: (id) => http.post(`/exams/applications/${id}/allow-exam`),
   getCredentialsReview: (id) => http.get(`/exams/applications/${id}/credentials-review`),
   getExamAttempts: (id) => http.get(`/exams/applications/${id}/attempts`),
   listExamAttempts: () => http.get('/exams/attempts'),
@@ -201,9 +206,6 @@ export const api = {
 
   // HR statistics
   getStatistics: (params = '') => http.get(`/statistics${params}`),
-
-  // Applicant / employee status (Sudo, RST Admin)
-  setUserStatus: (id, patch) => http.patch(`/users/${id}/status`, patch),
 
   // HR staff team (Sudo > RST Admin > RST Staff)
   listAdmins: (params = '') => http.get(`/admins${params}`),

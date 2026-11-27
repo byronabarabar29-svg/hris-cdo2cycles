@@ -228,6 +228,12 @@ export const Exam = () => {
 
   if (phase === 'intro') {
     const locked = !exam?.credentialsApproved
+    const waitingForExam =
+      !locked &&
+      !exam?.secondChanceGranted &&
+      !exam?.latestResult &&
+      !['ready', 'in_progress'].includes(exam?.examStatus)
+    const gated = locked || waitingForExam
 
     return (
       <div className="user-page exam-page">
@@ -237,34 +243,50 @@ export const Exam = () => {
             <h1 className="user-title">Exam</h1>
             <p className="user-subtitle">
               {locked
-                ? 'Your exam opens after HR reviews your credentials.'
-                : 'One exam for the role you applied for. Your score is saved for HR review.'}
+                ? 'Your exam opens after HR approves your credentials and allows you to take it.'
+                : waitingForExam
+                  ? 'Your credentials are approved. HR will allow the exam next.'
+                  : 'One exam for the role you applied for. Your score is saved for HR review.'}
             </p>
           </div>
-          <span className={`status ${locked ? 'status--warning' : 'status--info'}`}>
-            {exam?.secondChanceGranted ? 'Second chance' : locked ? 'Locked' : 'Ready'}
+          <span className={`status ${gated ? 'status--warning' : 'status--info'}`}>
+            {exam?.secondChanceGranted
+              ? 'Second chance'
+              : locked
+                ? 'Locked'
+                : waitingForExam
+                  ? 'Credentials approved'
+                  : 'Ready'}
           </span>
         </header>
 
         <section className="user-panel" aria-labelledby="exam-access-heading">
           <div className="exam-access">
-            <span className={`exam-access__icon ${locked ? 'is-warning' : ''}`}>
-              {locked ? <IoIosAlert size={28} aria-hidden="true" /> : <IoIosOpen size={28} aria-hidden="true" />}
+            <span className={`exam-access__icon ${gated ? 'is-warning' : ''}`}>
+              {gated ? <IoIosAlert size={28} aria-hidden="true" /> : <IoIosOpen size={28} aria-hidden="true" />}
             </span>
             <div className="exam-access__text">
               <h2 id="exam-access-heading">
-                {exam?.secondChanceGranted ? 'Your second chance is ready' : locked ? 'Waiting for HR approval' : 'Your exam is ready'}
+                {exam?.secondChanceGranted
+                  ? 'Your second chance is ready'
+                  : locked
+                    ? 'Waiting for credential approval'
+                    : waitingForExam
+                      ? 'Waiting for HR to allow your exam'
+                      : 'Your exam is ready'}
               </h2>
               <p>
                 {locked
-                  ? 'Complete your credentials and wait for HR to approve them. We will email you when the exam opens.'
-                  : exam?.secondChanceGranted
-                    ? 'HR reviewed your first attempt and gave you one more chance. The 1-hour timer starts when you begin.'
-                    : 'HR approved your details, so you are halfway through the review process. Take the exam to continue.'}
+                  ? 'Complete your credentials and wait for HR to approve them. We will email you when they are approved.'
+                  : waitingForExam
+                    ? 'HR approved your credentials. You can take the exam as soon as HR allows it. We will email you when it opens.'
+                    : exam?.secondChanceGranted
+                      ? 'HR reviewed your first attempt and gave you one more chance. The 1-hour timer starts when you begin.'
+                      : 'HR approved your credentials and allowed you to take the exam. The 1-hour timer starts when you begin.'}
               </p>
             </div>
-            <span className={`status ${locked ? 'status--warning' : 'status--success'}`}>
-              {locked ? 'Locked' : 'Unlocked'}
+            <span className={`status ${gated ? 'status--warning' : 'status--success'}`}>
+              {gated ? 'Locked' : 'Unlocked'}
             </span>
           </div>
           {!application && (
@@ -289,6 +311,11 @@ export const Exam = () => {
             You can flag questions to review before submitting. Your answers and score are saved on the server;
             HR will review them after you submit.
           </p>
+          {exam?.usingPlaceholder && (
+            <p className="user-hint">
+              All roles use the same placeholder question set for now.
+            </p>
+          )}
           {message && <p className="exam-message" role="status">{message}</p>}
           <div className="exam-intro__actions">
             {canTakeExam ? (
@@ -303,9 +330,11 @@ export const Exam = () => {
             <p className="user-hint">
               {locked
                 ? 'No action is needed until HR approves your details.'
-                : awaitingReview
-                  ? 'Your latest exam is with HR for review.'
-                  : 'The timer starts only when you press the button.'}
+                : waitingForExam
+                  ? 'No action is needed until HR allows the exam.'
+                  : awaitingReview
+                    ? 'Your latest exam is with HR for review.'
+                    : 'The timer starts only when you press the button.'}
             </p>
           </div>
         </section>

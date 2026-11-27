@@ -49,6 +49,8 @@
         <li><a href="#forms">Form fields</a></li>
         <li><a href="#cards">Cards</a></li>
         <li><a href="#credentials">Credential cards</a></li>
+        <li><a href="#status-dialog">Status confirmation</a></li>
+        <li><a href="#document-preview">Document preview</a></li>
         <li><a href="#exam">Exam states</a></li>
         <li><a href="#exam-review">Exam review</a></li>
         <li><a href="#answer-sheet">Answer sheet</a></li>
@@ -234,22 +236,23 @@
     <!-- CREDENTIAL CARDS -->
     <section id="credentials" class="ref-section" data-shot>
       <h2>Credential cards</h2>
-      <p class="ref-lead">Read-only applicant details shown to HR, rendered with <code>ApplicantCredentials.css</code>. The profile photo sits beside the heading; labels sit above bold values, long values wrap inside their cell, and missing values are muted. Columns are added only when each card has enough room for its text.</p>
+      <p class="ref-lead">Read-only applicant details shown to HR, rendered with <code>ApplicantCredentials.css</code>. The profile photo sits beside the heading; each group is a native disclosure (open by default, keyboard accessible) so HR can collapse sections on the full-width profile. Labels sit above bold values, long values wrap inside their cell, and missing values are muted.</p>
       <div class="demo container" inert>
         <section class="app-creds">
           <div class="app-creds__head">
             <div class="app-creds__identity">
               <div class="app-creds__avatar" aria-hidden="true"><span>JM</span></div>
               <div class="app-creds__identity-text">
-                <h3 class="app-creds__title">Applicant credentials</h3>
+                <h3 class="app-creds__title">Applicant details</h3>
                 <p class="app-creds__identity-name">Juan Dela Cruz</p>
               </div>
             </div>
             <span class="status status--success">On file</span>
           </div>
           <div class="app-creds__grid">
-            <section class="app-creds__group">
-              <h4 class="app-creds__group-title">Personal details</h4>
+            <details class="app-creds__group" open>
+              <summary class="app-creds__group-title">Applicant credentials</summary>
+              <div class="app-creds__group-body">
               <dl class="app-creds__rows">
                 <div class="app-creds__row">
                   <dt class="app-creds__label">Birthday</dt>
@@ -264,9 +267,11 @@
                   <dd class="app-creds__value">Blk 12 Lot 4, Phase 2, Upper Carmen, Cagayan de Oro City, Misamis Oriental</dd>
                 </div>
               </dl>
-            </section>
-            <section class="app-creds__group">
-              <h4 class="app-creds__group-title">Government requirements</h4>
+              </div>
+            </details>
+            <details class="app-creds__group" open>
+              <summary class="app-creds__group-title">Government requirements</summary>
+              <div class="app-creds__group-body">
               <dl class="app-creds__rows">
                 <div class="app-creds__row">
                   <dt class="app-creds__label">SSS number</dt>
@@ -277,25 +282,94 @@
                   <dd class="app-creds__value app-creds__value--empty">—</dd>
                 </div>
               </dl>
-            </section>
+              </div>
+            </details>
           </div>
         </section>
+      </div>
+    </section>
+
+    <!-- STATUS CONFIRMATION DIALOG -->
+    <section id="status-dialog" class="ref-section" data-shot>
+      <h2>Status confirmation dialog</h2>
+      <p class="ref-lead">HR chooses a status on the application profile, then confirms with their own password in a native <code>&lt;dialog&gt;</code>. The change is only written after the server verifies the password; the timeline records the new status and the staff member's name.</p>
+      <div class="demo" inert>
+        <div class="admin-modal" role="dialog" aria-label="Status confirmation specimen" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
+          <div class="admin-modal__head">
+            <div>
+              <h2 id="status-spec-title">Confirm status change</h2>
+              <p class="admin-modal__intro">Juan Dela Cruz: <strong>In review</strong> → <strong>Interview</strong>. Enter your password to save this change.</p>
+            </div>
+            <button type="button" class="admin-modal__close" aria-label="Cancel status change">×</button>
+          </div>
+          <form class="admin-modal__form">
+            <div class="admin-modal__field">
+              <label for="status-spec-password">Your password</label>
+              <input id="status-spec-password" type="password" value="example" readonly />
+              <p class="hint">Required only to confirm changes made by HR staff.</p>
+            </div>
+            <div class="admin-modal__actions">
+              <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Cancel</button>
+              <button type="button" class="admin-modal__btn">Save status</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOCUMENT PREVIEW DIALOG -->
+    <section id="document-preview" class="ref-section" data-shot>
+      <h2>Document preview dialog</h2>
+      <p class="ref-lead">The "Preview all documents" button opens one native <code>&lt;dialog&gt;</code> listing every file the applicant submitted. PDFs and images render inline from an authenticated blob URL; DOC/DOCX files offer a download. Esc and Close return focus to the button.</p>
+      <div class="demo" inert>
+        <div class="admin-modal admin-modal--wide document-preview-modal" role="dialog" aria-label="Document preview specimen" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
+          <div class="admin-modal__head document-preview-modal__head">
+            <div>
+              <h2 id="document-spec-title">Submitted documents</h2>
+              <p class="admin-modal__intro">2 files from Juan Dela Cruz. Choose a file to preview it; PDF and image files open here, other files can be downloaded.</p>
+            </div>
+            <button type="button" class="admin-modal__close" aria-label="Close document preview">×</button>
+          </div>
+          <div class="document-preview-modal__body">
+            <ul class="document-preview-modal__list" aria-label="Submitted documents">
+              <li><button type="button" class="document-preview-modal__item is-active" aria-current="true">Resume.pdf</button></li>
+              <li><button type="button" class="document-preview-modal__item">NBI-clearance.pdf</button></li>
+            </ul>
+            <div class="document-preview-modal__pane">
+              <p class="text-sm text-(--muted)">The PDF renders here from an inline, no-store blob URL in the app.</p>
+            </div>
+          </div>
+          <div class="admin-modal__actions">
+            <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Download selected</button>
+            <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close</button>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- EXAM STATES -->
     <section id="exam" class="ref-section" data-shot>
       <h2>Exam states</h2>
-      <p class="ref-lead">Applicant exam screens rendered with <code>User.css</code> and <code>Exam.css</code>. The status badge and copy state the gate; icon tint supports, but does not replace, the words.</p>
+      <p class="ref-lead">Applicant exam screens rendered with <code>User.css</code> and <code>Exam.css</code>. Credential approval and exam access are two separate HR steps, each with its own status and copy.</p>
       <div class="demo container" inert>
         <section class="user-panel" aria-label="Locked exam">
           <div class="exam-access">
             <span class="exam-access__icon is-warning" aria-hidden="true">!</span>
             <div class="exam-access__text">
-              <h3>Waiting for HR approval</h3>
-              <p>Complete your credentials and wait for HR to approve them. We will email you when the exam opens.</p>
+              <h3>Waiting for credential approval</h3>
+              <p>Complete your credentials and wait for HR to approve them. We will email you when they are approved.</p>
             </div>
             <span class="status status--warning">Locked</span>
+          </div>
+        </section>
+        <section class="user-panel" aria-label="Exam waiting for access">
+          <div class="exam-access">
+            <span class="exam-access__icon is-warning" aria-hidden="true">!</span>
+            <div class="exam-access__text">
+              <h3>Waiting for HR to allow your exam</h3>
+              <p>HR approved your credentials. You can take the exam as soon as HR allows it. We will email you when it opens.</p>
+            </div>
+            <span class="status status--info">Credentials approved</span>
           </div>
         </section>
         <section class="user-panel" aria-label="Ready exam">
@@ -303,7 +377,7 @@
             <span class="exam-access__icon" aria-hidden="true">&rarr;</span>
             <div class="exam-access__text">
               <h3>Your exam is ready</h3>
-              <p>HR approved your details, so you are halfway through the review process. Take the exam to continue.</p>
+              <p>HR approved your credentials and allowed you to take the exam. The 1-hour timer starts when you begin.</p>
             </div>
             <span class="status status--success">Unlocked</span>
           </div>
@@ -331,67 +405,69 @@
     <!-- EXAM REVIEW -->
     <section id="exam-review" class="ref-section" data-shot>
       <h2>Exam review</h2>
-      <p class="ref-lead">HR-wide attempt list and full-width selected-result card from <code>AdminExams.jsx</code> and <code>AdminExams.css</code>. Outcome is always written in words; the tint supports the badge. On phones the table rows become stacked cards and the result card stacks its sections.</p>
+      <p class="ref-lead">HR-wide attempt list and review dialog from <code>AdminExams.jsx</code> and <code>AdminExams.css</code>. Choosing Review opens one native dialog with an overview and an answer-sheet view; its title, result and tabs stay in view while the sheet scrolls. Outcome is always written in words; the tint supports the badge. Rows are stacked cards on phones, two per row on tablets, and a dense table from 1280px up, where all six columns fit beside the HR sidebar.</p>
       <div class="demo container" inert>
         <div class="exam-admin-table-wrap">
           <table class="exam-admin-table">
             <thead>
               <tr>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Applicant</th>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Attempt</th>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Score</th>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Result</th>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Submitted</th>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)">Review</th>
-                <th scope="col" class="text-xs font-bold uppercase text-(--muted)"><span class="sr-only">Open review</span></th>
+                <th scope="col">Applicant</th>
+                <th scope="col">Attempt</th>
+                <th scope="col">Score</th>
+                <th scope="col">Result</th>
+                <th scope="col">Submitted</th>
+                <th scope="col" class="exam-admin-table__action">Review</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td data-label="Applicant"><strong>Juan Dela Cruz</strong><br /><span class="text-sm text-(--muted)">Service mechanic</span></td>
+                <td data-label="Applicant" class="exam-admin-table__applicant"><strong>Juan Dela Cruz</strong><br /><span class="text-sm text-(--muted)">Service mechanic</span></td>
                 <td data-label="Attempt">1 of 2</td>
-                <td data-label="Score">42/50</td>
-                <td data-label="Result"><span class="status status--success">Passed</span></td>
-                <td data-label="Submitted">Nov 26, 2026, 10:45 AM</td>
-                <td data-label="Review">Needs review</td>
-                <td data-label="Open"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
+                <td data-label="Score" class="exam-admin-table__score">42/50 · 84%</td>
+                <td data-label="Result" class="exam-admin-table__result"><span class="status status--success">Passed</span><span class="text-xs text-(--muted)">Needs review</span></td>
+                <td data-label="Submitted" class="exam-admin-table__date">Nov 26, 2026, 10:45 AM</td>
+                <td class="exam-admin-table__action"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
               </tr>
               <tr>
-                <td data-label="Applicant"><strong>Maria Santos</strong><br /><span class="text-sm text-(--muted)">Parts clerk</span></td>
+                <td data-label="Applicant" class="exam-admin-table__applicant"><strong>Maria Santos</strong><br /><span class="text-sm text-(--muted)">Parts clerk</span></td>
                 <td data-label="Attempt">1 of 2</td>
-                <td data-label="Score">24/50</td>
-                <td data-label="Result"><span class="status status--warning">Retake granted</span></td>
-                <td data-label="Submitted">Nov 25, 2026, 4:10 PM</td>
-                <td data-label="Review">Reviewed Nov 26, 2026</td>
-                <td data-label="Open"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
+                <td data-label="Score" class="exam-admin-table__score">24/50 · 48%</td>
+                <td data-label="Result" class="exam-admin-table__result"><span class="status status--warning">Retake granted</span><span class="text-xs text-(--muted)">Reviewed Nov 26, 2026</span></td>
+                <td data-label="Submitted" class="exam-admin-table__date">Nov 25, 2026, 4:10 PM</td>
+                <td class="exam-admin-table__action"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="exam-detail-card mt-(--space-16)">
-          <div class="exam-detail-card__head">
+        <div class="admin-modal exam-review-modal" role="dialog" aria-labelledby="review-spec-title" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
+          <div class="admin-modal__head exam-review-modal__head">
             <div>
-              <p class="text-xs font-bold uppercase text-(--muted)">Selected result</p>
-              <h3 class="exam-detail-card__heading">Maria Santos</h3>
-              <p class="text-sm text-(--muted)">Parts clerk</p>
+              <p class="text-xs font-bold uppercase text-(--muted)">Exam review</p>
+              <h2 id="review-spec-title">Review exam</h2>
+              <p class="admin-modal__intro">Maria Santos · Parts clerk · parts-clerk v1</p>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:var(--space-14);align-items:center">
+            <button type="button" class="admin-modal__close" aria-label="Close exam review">×</button>
+            <div class="exam-review-modal__summary">
               <span class="status status--warning">Retake granted</span>
-              <button type="button" class="inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Close</button>
+              <p><strong>24/50</strong> · 48% correct</p>
+              <p class="text-(--muted)">Attempt 1 of 2 · submitted Nov 25, 2026, 4:10 PM · after the time limit</p>
+            </div>
+            <div class="exam-review-modal__tabs" aria-label="Exam review sections">
+              <button type="button" class="exam-review-modal__tab is-active" aria-pressed="true">Overview</button>
+              <button type="button" class="exam-review-modal__tab" aria-pressed="false">Answer sheet (50)</button>
             </div>
           </div>
-          <div class="exam-detail-card__body">
-            <section class="exam-detail-card__section">
-              <h4 class="exam-detail-card__label">Score</h4>
+          <div class="exam-review-modal__body exam-review-modal__overview">
+            <section class="exam-review-modal__section">
+              <h3 class="exam-detail-card__label">Score</h3>
               <p class="exam-detail-card__percent">48%</p>
               <p class="text-sm font-bold text-(--ink)">24 of 50 correct</p>
               <p class="text-sm text-(--muted)">Passing mark: 30 of 50 (60%)</p>
               <div class="exam-detail-card__meter" role="img" aria-label="48% of questions correct"><span style="width:48%"></span></div>
-              <p class="mt-(--space-14) text-sm text-(--muted)">21 wrong · 5 unanswered</p>
-              <button type="button" class="mt-(--space-16) inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Answer sheet</button>
+              <p class="mt-(--space-14) text-sm text-(--muted)">24 correct · 21 wrong · 5 unanswered</p>
             </section>
-            <section class="exam-detail-card__section">
-              <h4 class="exam-detail-card__label">Attempt details</h4>
+            <section class="exam-review-modal__section">
+              <h3 class="exam-detail-card__label">Attempt details</h3>
               <dl class="exam-facts">
                 <div><dt>Attempt</dt><dd>1 of 2</dd></div>
                 <div><dt>Started</dt><dd>Nov 25, 2026, 3:05 PM</dd></div>
@@ -401,14 +477,18 @@
                 <div><dt>Reviewed</dt><dd>Nov 26, 2026 · Ana Cruz</dd></div>
               </dl>
             </section>
-            <section class="exam-detail-card__section">
-              <h4 class="exam-detail-card__label">Review</h4>
+            <section class="exam-review-modal__section">
+              <h3 class="exam-detail-card__label">Review</h3>
               <p class="text-sm text-(--muted)">Application: In review</p>
               <p class="mt-(--space-8) text-sm text-(--muted)">Second chance granted by Ana Cruz on Nov 26, 2026.</p>
-              <div class="mt-(--space-16)" style="display:flex;flex-wrap:wrap;gap:var(--space-14)">
+              <div class="exam-review-modal__section-actions">
+                <button type="button" class="inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Answer sheet</button>
                 <button type="button" class="inline-flex min-h-11 items-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Open application</button>
               </div>
             </section>
+          </div>
+          <div class="admin-modal__actions exam-review-modal__actions">
+            <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close review</button>
           </div>
         </div>
       </div>
@@ -416,38 +496,59 @@
 
     <!-- ANSWER SHEET DIALOG -->
     <section id="answer-sheet" class="ref-section" data-shot>
-      <h2>Answer sheet dialog</h2>
-      <p class="ref-lead">The 50-question sheet from <code>AdminExams.jsx</code> opens in a native <code>&lt;dialog&gt;</code>. Esc and Close return focus to the button. Correct answers are HR-only; the applicant API never sends them.</p>
+      <h2>Answer sheet view</h2>
+      <p class="ref-lead">The 50-question sheet is a view inside the exam review dialog in <code>AdminExams.jsx</code>. Esc and Close return focus to the Review button. Correct answers are HR-only; the applicant API never sends them.</p>
       <div class="demo" inert>
-        <div class="admin-modal exam-answer-modal" role="dialog" aria-labelledby="answer-sheet-spec-title" style="position:static;inset:auto;margin:0;max-height:none">
-          <div class="admin-modal__head exam-answer-modal__head">
+        <div class="admin-modal exam-review-modal" role="dialog" aria-label="Answer sheet specimen" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
+          <div class="admin-modal__head exam-review-modal__head">
             <div>
-              <h2 id="answer-sheet-spec-title">Answer sheet · attempt 1</h2>
+              <p class="text-xs font-bold uppercase text-(--muted)">Exam review</p>
+              <h2 id="answer-spec-title">Review exam</h2>
               <p class="admin-modal__intro">Maria Santos · Parts clerk · parts-clerk v1</p>
             </div>
-            <button type="button" class="admin-modal__close" aria-label="Close answer sheet">×</button>
+            <button type="button" class="admin-modal__close" aria-label="Close exam review">×</button>
+            <div class="exam-review-modal__summary">
+              <span class="status status--danger">Not passed</span>
+              <p><strong>24/50</strong> · 48% correct</p>
+              <p class="text-(--muted)">Submitted Nov 25, 2026, 4:10 PM · after the time limit</p>
+            </div>
+            <div class="exam-review-modal__tabs" aria-label="Exam review sections">
+              <button type="button" class="exam-review-modal__tab" aria-pressed="false">Overview</button>
+              <button type="button" class="exam-review-modal__tab is-active" aria-pressed="true">Answer sheet (50)</button>
+            </div>
           </div>
-          <div class="exam-answer-modal__summary">
-            <span class="status status--danger">Not passed</span>
-            <p><strong>24/50</strong> correct · 21 wrong · 5 unanswered</p>
-            <p class="text-(--muted)">Submitted Nov 25, 2026, 4:10 PM · after the time limit</p>
+          <div class="exam-review-modal__body">
+            <p class="exam-review-modal__note">
+              <span>24 correct · 21 wrong · 5 unanswered</span>
+              <span>Correct answers are shown to HR only.</span>
+            </p>
+            <ol class="exam-admin-answers">
+              <li class="exam-admin-answer is-correct">
+                <div class="exam-admin-answer__head">
+                  <p class="exam-admin-answer__number">Question 1</p>
+                  <span class="status status--success">Correct</span>
+                </div>
+                <p class="text-sm font-bold text-(--ink)">Which service interval applies to this motorcycle?</p>
+                <div class="exam-admin-answer__answers">
+                  <p class="text-sm text-(--success)"><strong>Applicant:</strong> Every 3,000 km</p>
+                  <p class="text-sm text-(--muted)"><strong>Correct:</strong> Every 3,000 km</p>
+                </div>
+              </li>
+              <li class="exam-admin-answer is-wrong">
+                <div class="exam-admin-answer__head">
+                  <p class="exam-admin-answer__number">Question 2</p>
+                  <span class="status status--danger">Wrong</span>
+                </div>
+                <p class="text-sm font-bold text-(--ink)">How should a parts clerk verify a spare part?</p>
+                <div class="exam-admin-answer__answers">
+                  <p class="text-sm text-(--danger)"><strong>Applicant:</strong> By price only</p>
+                  <p class="text-sm text-(--muted)"><strong>Correct:</strong> Match the part number and model</p>
+                </div>
+              </li>
+            </ol>
           </div>
-          <ol class="exam-admin-answers exam-answer-modal__answers">
-            <li class="exam-admin-answer is-correct">
-              <p class="exam-admin-answer__number">Question 1</p>
-              <p class="text-sm font-bold text-(--ink)">Which service interval applies to this motorcycle?</p>
-              <p class="mt-(--space-8) text-sm text-(--success)"><strong>Applicant:</strong> Every 3,000 km</p>
-              <p class="mt-(--space-8) text-sm text-(--muted)"><strong>Correct:</strong> Every 3,000 km</p>
-            </li>
-            <li class="exam-admin-answer is-wrong">
-              <p class="exam-admin-answer__number">Question 2</p>
-              <p class="text-sm font-bold text-(--ink)">How should a parts clerk verify a spare part?</p>
-              <p class="mt-(--space-8) text-sm text-(--danger)"><strong>Applicant:</strong> By price only</p>
-              <p class="mt-(--space-8) text-sm text-(--muted)"><strong>Correct:</strong> Match the part number and model</p>
-            </li>
-          </ol>
-          <div class="admin-modal__actions exam-answer-modal__actions">
-            <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close answer sheet</button>
+          <div class="admin-modal__actions exam-review-modal__actions">
+            <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close review</button>
           </div>
         </div>
       </div>

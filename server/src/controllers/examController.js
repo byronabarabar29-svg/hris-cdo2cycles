@@ -4,7 +4,6 @@ import { User } from '../models/User.js'
 import { Admin } from '../models/Admin.js'
 import { ApiError } from '../middleware/error.js'
 import { cleanString } from '../utils/input.js'
-import { missingCredentialDetails } from '../utils/credentialsReview.js'
 import {
   examSettings,
   defaultSetKey,
@@ -16,6 +15,7 @@ import {
 } from '../config/exams.js'
 import {
   clientPage,
+  sendCredentialsApprovedEmail,
   sendExamReadyEmail,
   sendRetakeGrantedEmail,
 } from '../utils/mailer.js'
@@ -47,11 +47,11 @@ const ensureApplicationOpen = (application) => {
   }
 }
 
-/** HR approves the required details and unlocks the exam for the applicant. */
+/** HR approves the required details. Exam access is a separate decision. */
 export async function approveCredentials(req, res) {
   const application = await findApplication(req.params.id)
   ensureApplicationOpen(application)
-  const user = await User.findById(application.user).select('firstName email phone credentials position')
+  const user = await User.findById(application.user).select('firstName email')
   if (!user) throw new ApiError(404, 'Applicant account not found.')
 
   if (application.review?.credentials?.status === 'approved') {
@@ -62,14 +62,6 @@ export async function approveCredentials(req, res) {
     })
   }
 
-  const missing = missingCredentialDetails(user, application)
-  if (missing.length) {
-    throw new ApiError(400, `Cannot approve yet. Missing: ${missing.join(', ')}.`)
-  }
-
-  const setKey = findSetKey(application.position) || defaultSetKey()
-
-  const settings = examSettings()
   const byName = await actorName(req)
   const at = new Date()
 
@@ -78,12 +70,69 @@ export async function approveCredentials(req, res) {
   application.review.credentials.byName = byName
   application.review.credentials.at = at
   application.review.credentials.note = cleanString(req.body?.note, 2000)
-  application.review.exam.status = 'ready'
-  application.review.exam.setKey = setKey
-  application.review.exam.setVersion = String(settings.version)
   application.timeline.push({
     status: application.status,
-    note: 'Credentials approved. Exam unlocked.',
+    note: 'Credentials approved.',
+    at,
+    by: req.auth.id,
+    byName,
+  })
+  await application.save()
+
+  let emailSent = true
+  try {
+    await sendCredentialsApprovedEmail({
+      to: application.email || user.email,
+      firstName: application.firstName || user.firstName,
+      position: application.position,
+    })
+  } catch (error) {
+    emailSent = false
+    console.error(`Credentials-approved email failed: ${error.message}`)
+  }
+
+  res.json({
+    application: application.toJSON(),
+    emailSent,
+    message: emailSent
+      ? 'Credentials approved. HR can now allow the exam.'
+      : 'Credentials approved. The email could not be sent, but HR can now allow the exam.',
+  })
+}
+
+/** HR separately allows an applicant with approved credentials to take the exam. */
+export async function allowExam(req, res) {
+  const application = await findApplication(req.params.id)
+  ensureApplicationOpen(application)
+
+  if (application.review?.credentials?.status !== 'approved') {
+    throw new ApiError(400, 'Approve the credentials before allowing the exam.')
+  }
+
+  if (!application.review) application.review = {}
+  if (!application.review.exam) application.review.exam = {}
+  const exam = application.review.exam
+  if (['ready', 'in_progress'].includes(exam.status) || exam.attempts?.length) {
+    return res.json({
+      application: application.toJSON(),
+      emailSent: false,
+      message: 'This applicant already has exam access.',
+    })
+  }
+  if (['passed', 'failed'].includes(exam.status)) {
+    throw new ApiError(400, 'This applicant has already submitted an exam. Use the retake review instead.')
+  }
+
+  const settings = examSettings()
+  const byName = await actorName(req)
+  const at = new Date()
+
+  exam.status = 'ready'
+  exam.setKey = findSetKey(application.position) || defaultSetKey()
+  exam.setVersion = String(settings.version)
+  application.timeline.push({
+    status: application.status,
+    note: 'Exam access allowed.',
     at,
     by: req.auth.id,
     byName,
@@ -93,8 +142,8 @@ export async function approveCredentials(req, res) {
   let emailSent = true
   try {
     await sendExamReadyEmail({
-      to: application.email || user.email,
-      firstName: application.firstName || user.firstName,
+      to: application.email,
+      firstName: application.firstName,
       position: application.position,
       examUrl: examUrlFor(application),
     })
@@ -107,23 +156,26 @@ export async function approveCredentials(req, res) {
     application: application.toJSON(),
     emailSent,
     message: emailSent
-      ? 'Credentials approved. The applicant was notified by email.'
-      : 'Credentials approved. The applicant was notified in the portal, but the email could not be sent.',
+      ? 'Exam access allowed. The applicant was notified by email.'
+      : 'Exam access allowed. The email could not be sent, but the exam is open in the portal.',
   })
 }
 
-/** HR checklist used by the application profile before the approve action. */
+/** HR sees the credential decision and exam state on the application profile. */
 export async function getCredentialsReview(req, res) {
   const application = await findApplication(req.params.id)
-  const user = await User.findById(application.user).select('phone credentials position')
-  if (!user) throw new ApiError(404, 'Applicant account not found.')
+  const userExists = await User.exists({ _id: application.user })
+  if (!userExists) throw new ApiError(404, 'Applicant account not found.')
 
   const setKey = findSetKey(application.position) || defaultSetKey()
+  const exam = application.review?.exam || {}
   res.json({
     status: application.review?.credentials?.status || 'pending',
     byName: application.review?.credentials?.byName || '',
     at: application.review?.credentials?.at || null,
-    missing: missingCredentialDetails(user, application),
+    examStatus: exam.status || 'locked',
+    examAllowed: ['ready', 'in_progress'].includes(exam.status) || Boolean(exam.attempts?.length),
+    attemptsUsed: exam.attempts?.length || 0,
     examSetKey: setKey,
     usingDefaultSet: setKey === defaultSetKey(),
   })
@@ -132,6 +184,7 @@ export async function getCredentialsReview(req, res) {
 /** HR list of exam attempts for one application. No answer data here. */
 export async function listAttempts(req, res) {
   const application = await findApplication(req.params.id)
+  const secondChanceGranted = Boolean(application.review?.exam?.secondChance?.granted)
   const attempts = await ExamAttempt.find({ application: application._id })
     .sort({ attempt: 1 })
     .select('attempt submittedAt score total passed late reviewedAt')
@@ -147,6 +200,7 @@ export async function listAttempts(req, res) {
       passed: Boolean(item.passed),
       late: Boolean(item.late),
       reviewedAt: item.reviewedAt || null,
+      secondChanceGranted,
     }))
   )
 }
@@ -202,12 +256,15 @@ export async function getApplicantExam(req, res) {
   const active = attempts.find((item) => !item.submittedAt)
   const latest = attempts.find((item) => item.submittedAt)
   const settings = examSettings()
+  const set = exam.setKey ? getSet(exam.setKey, exam.setVersion) : null
 
   res.json({
     credentialsApproved: application.review?.credentials?.status === 'approved',
     examStatus: exam.status || 'locked',
     setKey: exam.setKey || '',
-    questionCount: exam.setKey ? getSet(exam.setKey, exam.setVersion)?.questions.length || null : null,
+    setTitle: set?.title || '',
+    usingPlaceholder: Boolean(exam.setKey) && exam.setKey === defaultSetKey(),
+    questionCount: set?.questions.length || null,
     secondChanceGranted: Boolean(exam.secondChance?.granted),
     attemptsUsed: attempts.length,
     passingPercent: settings.passingPercent,

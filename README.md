@@ -69,10 +69,13 @@ HR routes require an admin access token, and applying requires consent.
 | GET | `/api/applications/mine` | Current applicant’s applications | auth |
 | GET | `/api/applications?status=&q=&job=` | List applications + `counts` | admin |
 | GET | `/api/applications/:id` | Get one application | admin |
-| PUT / PATCH | `/api/applications/:id` | Change status and/or append an HR note | admin |
+| PUT / PATCH | `/api/applications/:id` | Append an HR note (status is set below) | admin |
+| POST | `/api/applications/:id/status` | Change status after confirming the staff password; records a timeline entry | admin |
 | DELETE | `/api/applications/:id` | Delete application and its files | admin |
 | GET | `/api/applications/:id/resume` | Download résumé | admin |
+| GET | `/api/applications/:id/resume/preview` | Inline résumé for HR preview | admin |
 | GET | `/api/applications/:id/files/:index` | Download attachment | admin |
+| GET | `/api/applications/:id/files/:index/preview` | Inline attachment for HR preview | admin |
 | GET | `/api/admins`, `/api/admins/:id` | List/get HR accounts | admin |
 | GET | `/api/statistics?period=1m\|3m\|6m` | Hiring KPIs, funnel and weekly totals | admin |
 

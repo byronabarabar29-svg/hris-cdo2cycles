@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   LuArrowUpRight,
@@ -13,7 +13,6 @@ import {
 } from 'react-icons/lu'
 import { api } from '../../api.js'
 import { SkeletonList } from '../../components/SkeletonList.jsx'
-import { notify } from '../../utils/notify.js'
 import '../admin-modal.css'
 import './AdminExams.css'
 
@@ -89,29 +88,15 @@ const reviewButtonClass =
 const primaryButtonClass =
   'inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) bg-(--brand) text-(--on-brand) text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) disabled:opacity-50 disabled:cursor-not-allowed'
 
-/** Native <dialog>: Esc closes, focus stays inside and returns to the trigger. */
-const useAnswerDialog = () => {
-  const dialogRef = useRef(null)
-  const triggerRef = useRef(null)
-
-  const open = (event) => {
-    triggerRef.current = event?.currentTarget || null
-    if (!dialogRef.current?.open) dialogRef.current?.showModal()
-  }
-  const close = () => dialogRef.current?.close()
-  const onClose = () => {
-    if (triggerRef.current && document.contains(triggerRef.current)) triggerRef.current.focus()
-  }
-
-  return { dialogRef, open, close, onClose }
-}
-
-/** HR-wide exam attempts. The selected attempt gets a full-width detail card;
-    the answer sheet opens on demand in a dialog. */
+/** HR-wide attempt list. Review opens one dialog with an overview and an
+    answer-sheet view; `?attempt=<id>` lets profile/notification links land
+    straight in that dialog. */
 export const AdminExams = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const attemptParam = searchParams.get('attempt')
-  const answerDialog = useAnswerDialog()
+  const dialogRef = useRef(null)
+  const triggerRef = useRef(null)
+
   const [items, setItems] = useState([])
   const [settings, setSettings] = useState(null)
   const [counts, setCounts] = useState({ total: 0, inProgress: 0, needsReview: 0, passed: 0 })
@@ -120,13 +105,14 @@ export const AdminExams = () => {
   const [reloadKey, setReloadKey] = useState(0)
   const [query, setQuery] = useState('')
   const [resultFilter, setResultFilter] = useState('All')
-  const [selectedId, setSelectedId] = useState(null)
+
   const [detail, setDetail] = useState(null)
-  const [detailState, setDetailState] = useState('empty')
+  const [detailState, setDetailState] = useState('idle')
   const [detailError, setDetailError] = useState('')
-  const [detailMessage, setDetailMessage] = useState('')
+  const [detailNotice, setDetailNotice] = useState(null)
   const [detailBusy, setDetailBusy] = useState(false)
   const [detailReloadKey, setDetailReloadKey] = useState(0)
+  const [view, setView] = useState('overview')
 
   useEffect(() => {
     let active = true
@@ -153,30 +139,26 @@ export const AdminExams = () => {
     }
   }, [reloadKey])
 
-  // The URL owns the selected attempt so notification and profile links can
-  // land here with ?attempt=<id> and show the result immediately.
+  // The URL owns the selected attempt so deep links open the same review dialog.
   useEffect(() => {
-    let active = true
-
     if (!attemptParam) {
-      setSelectedId(null)
       setDetail(null)
-      setDetailState('empty')
+      setDetailState('idle')
       setDetailError('')
-      setDetailMessage('')
-      return () => {
-        active = false
-      }
+      setDetailNotice(null)
+      setView('overview')
+      return undefined
     }
 
-    setSelectedId(attemptParam)
+    let active = true
     setDetail(null)
     setDetailState('loading')
     setDetailError('')
-    setDetailMessage('')
+    setDetailNotice(null)
+    setView('overview')
 
     api
-      .getExamReview(attemptParam)
+      .getExamReview(encodeURIComponent(attemptParam))
       .then((review) => {
         if (!active) return
         setDetail(review)
@@ -193,8 +175,16 @@ export const AdminExams = () => {
     }
   }, [attemptParam, detailReloadKey])
 
+  // A native dialog traps focus, closes on Esc and returns focus on our terms.
   useEffect(() => {
-    if (!attemptParam && answerDialog.dialogRef.current?.open) answerDialog.close()
+    if (!attemptParam || !dialogRef.current) return undefined
+    if (!dialogRef.current.open) dialogRef.current.showModal()
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
   }, [attemptParam])
 
   const filtered = useMemo(() => {
@@ -214,7 +204,7 @@ export const AdminExams = () => {
     { label: 'Passed', value: counts.passed, hint: 'Passing score reached' },
   ]
 
-  const openAttempt = (attemptId) => {
+  const setAttemptParam = (attemptId) => {
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -225,7 +215,7 @@ export const AdminExams = () => {
     )
   }
 
-  const closeDetail = () => {
+  const clearAttemptParam = () => {
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -236,7 +226,34 @@ export const AdminExams = () => {
     )
   }
 
-  const retryDetail = () => setDetailReloadKey((key) => key + 1)
+  const restoreFocus = () => {
+    const matchingRow =
+      triggerRef.current && document.contains(triggerRef.current)
+        ? triggerRef.current
+        : Array.from(document.querySelectorAll('[data-attempt-id]')).find(
+            (node) => node.dataset.attemptId === attemptParam
+          )
+    const target = matchingRow || document.querySelector('.exam-page__search input')
+    target?.focus?.({ preventScroll: true })
+  }
+
+  const openAttempt = (event, attemptId) => {
+    triggerRef.current = event.currentTarget
+    setAttemptParam(attemptId)
+  }
+
+  const closeReview = () => {
+    if (dialogRef.current?.open) dialogRef.current.close()
+    else {
+      clearAttemptParam()
+      restoreFocus()
+    }
+  }
+
+  const onDialogClose = () => {
+    clearAttemptParam()
+    restoreFocus()
+  }
 
   const clearFilters = () => {
     setQuery('')
@@ -246,33 +263,36 @@ export const AdminExams = () => {
   const grantRetake = async () => {
     if (!detail?.canGrantRetake) return
     setDetailBusy(true)
-    setDetailMessage('')
+    setDetailNotice(null)
     try {
       const data = await api.grantExamRetake(detail.id)
       const updated = await api.getExamReview(detail.id)
       setDetail(updated)
+      setDetailNotice({ kind: 'success', text: data.message })
       setReloadKey((key) => key + 1)
-      setDetailMessage(data.message)
-      notify('success', 'Second chance granted', data.message)
     } catch (requestError) {
-      setDetailMessage(requestError.message)
-      notify('error', 'Could not grant a second chance', requestError.message)
+      setDetailNotice({ kind: 'error', text: requestError.message })
     } finally {
       setDetailBusy(false)
     }
   }
 
+  const submitted = Boolean(detail?.submittedAt)
   const stats = answerStats(detail)
-  const percent = detail?.total ? Math.round((detail.score / detail.total) * 100) : 0
+  const percent = submitted && detail.total ? Math.round((detail.score / detail.total) * 100) : 0
+  const passingMark = detail?.total ? Math.ceil((detail.total * detail.passingPercent) / 100) : 0
+  const questionCount = detail?.questions?.length || 0
 
   return (
-    <div className="exam-page mx-auto px-4 sm:px-6 py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">Exams</h1>
-        <p className="text-sm text-(--muted) mt-1 max-w-[70ch]">
-          Review every attempt, score and answer sheet. Correct answers stay on the server until you
-          open a review.
-        </p>
+    <div className="exam-page mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
+      <div className="exam-page__head">
+        <div className="exam-page__heading">
+          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">Exams</h1>
+          <p className="exam-page__subtitle">
+            Review every attempt, score and answer sheet. Correct answers stay on the server until you
+            open a review.
+          </p>
+        </div>
         {settings && (
           <div className="exam-page__settings" aria-label="Exam settings">
             <span>Version {settings.version}</span>
@@ -282,12 +302,12 @@ export const AdminExams = () => {
         )}
       </div>
 
-      <section aria-label="Exam summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-(--space-16) mb-(--space-24)">
+      <section aria-label="Exam summary" className="exam-page__stats">
         {summary.map((item) => (
-          <div key={item.label} className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16)">
-            <p className="text-3xl font-extrabold text-(--ink) leading-none">{item.value}</p>
-            <p className="text-xs font-bold uppercase text-(--muted) mt-(--space-8)">{item.label}</p>
-            <p className="text-sm text-(--muted) mt-(--space-8)">{item.hint}</p>
+          <div key={item.label} className="exam-page__stat">
+            <p className="exam-page__stat-label">{item.label}</p>
+            <p className="exam-page__stat-value">{item.value}</p>
+            <p className="exam-page__stat-hint">{item.hint}</p>
           </div>
         ))}
       </section>
@@ -297,183 +317,26 @@ export const AdminExams = () => {
           <p className="text-sm text-(--danger)">We could not load exams. {loadError} Please try again.</p>
           <button
             type="button"
-            onClick={() => setReloadKey((key) => key + 1)}
             className={reviewButtonClass}
+            onClick={() => setReloadKey((key) => key + 1)}
           >
             <LuRefreshCw aria-hidden="true" /> Retry
           </button>
         </div>
       )}
 
-      {attemptParam && (
-        <section aria-labelledby="exam-detail-heading" className="exam-detail-card">
-          {detailState === 'loading' && <SkeletonList framed rows={5} label="Loading exam details…" />}
-
-          {detailState === 'error' && (
-            <div role="alert">
-              <h2 id="exam-detail-heading" className="exam-detail-card__heading">Exam details</h2>
-              <p className="mt-(--space-14) text-sm text-(--danger)">
-                We could not load this exam. {detailError}
-              </p>
-              <div className="mt-(--space-16) flex flex-wrap gap-(--space-14)">
-                <button type="button" className={reviewButtonClass} onClick={retryDetail}>
-                  <LuRefreshCw aria-hidden="true" /> Retry
-                </button>
-                <button type="button" className={reviewButtonClass} onClick={closeDetail}>
-                  Close details
-                </button>
-              </div>
-            </div>
-          )}
-
-          {detailState === 'ready' && detail && (
-            <>
-              <div className="exam-detail-card__head">
-                <div>
-                  <p className="text-xs font-bold uppercase text-(--muted)">Selected result</p>
-                  <h2 id="exam-detail-heading" className="exam-detail-card__heading">
-                    {detail.applicant}
-                  </h2>
-                  <p className="text-sm text-(--muted)">{detail.position}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-(--space-14)">
-                  <span className={`status ${outcomeClass(outcomeOf(detail))}`}>{outcomeOf(detail)}</span>
-                  <button
-                    type="button"
-                    className={reviewButtonClass}
-                    onClick={closeDetail}
-                    aria-label="Clear selected exam result"
-                  >
-                    <LuX aria-hidden="true" /> Close
-                  </button>
-                </div>
-              </div>
-
-              <div className="exam-detail-card__body">
-                <section aria-labelledby="exam-score-heading" className="exam-detail-card__section">
-                  <h3 id="exam-score-heading" className="exam-detail-card__label">Score</h3>
-                  <p className="exam-detail-card__percent">{percent}%</p>
-                  <p className="text-sm font-bold text-(--ink)">
-                    {detail.score} of {detail.total} correct
-                  </p>
-                  <p className="text-sm text-(--muted)">
-                    Passing mark: {Math.ceil((detail.total * detail.passingPercent) / 100)} of{' '}
-                    {detail.total} ({detail.passingPercent}%)
-                  </p>
-                  <div
-                    className="exam-detail-card__meter"
-                    role="img"
-                    aria-label={`${percent}% of questions correct`}
-                  >
-                    <span style={{ width: `${percent}%` }} />
-                  </div>
-                  <p className="mt-(--space-14) text-sm text-(--muted)">
-                    {stats.wrong} wrong · {stats.blank} unanswered
-                  </p>
-                  {detail.passed ? (
-                    <LuCircleCheck size={28} className="text-(--success) mt-(--space-14)" aria-label="Passed" />
-                  ) : (
-                    <LuCircleAlert size={28} className="text-(--danger) mt-(--space-14)" aria-label="Not passed" />
-                  )}
-                </section>
-
-                <section aria-labelledby="exam-facts-heading" className="exam-detail-card__section">
-                  <h3 id="exam-facts-heading" className="exam-detail-card__label">Attempt details</h3>
-                  <dl className="exam-facts">
-                    <div>
-                      <dt>Attempt</dt>
-                      <dd>{detail.attempt} of 2</dd>
-                    </div>
-                    <div>
-                      <dt>Started</dt>
-                      <dd>{formatDateTime(detail.startedAt)}</dd>
-                    </div>
-                    <div>
-                      <dt>Submitted</dt>
-                      <dd>{formatDateTime(detail.submittedAt)}</dd>
-                    </div>
-                    <div>
-                      <dt>Time used</dt>
-                      <dd>
-                        <LuClock size={16} aria-hidden="true" />
-                        {minutesBetween(detail.startedAt, detail.submittedAt)}
-                        {detail.late ? ' · after the time limit' : ''}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Question set</dt>
-                      <dd>{detail.setKey} · v{detail.setVersion}</dd>
-                    </div>
-                    <div>
-                      <dt>Reviewed</dt>
-                      <dd>
-                        {detail.reviewedAt ? formatDate(detail.reviewedAt) : 'Needs review'}
-                        {detail.reviewedByName ? ` · ${detail.reviewedByName}` : ''}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-
-                <section aria-labelledby="exam-review-heading" className="exam-detail-card__section">
-                  <h3 id="exam-review-heading" className="exam-detail-card__label">Review</h3>
-                  <p className="text-sm text-(--muted)">
-                    {detail.applicationStatus
-                      ? `Application: ${detail.applicationStatus}`
-                      : 'Application status unavailable.'}
-                  </p>
-                  {detail.secondChance && (
-                    <p className="mt-(--space-8) text-sm text-(--muted)">
-                      Second chance granted by {detail.secondChance.byName} on{' '}
-                      {formatDate(detail.secondChance.at)}.
-                    </p>
-                  )}
-                  {detail.reviewNote && (
-                    <p className="mt-(--space-8) text-sm text-(--muted)">
-                      Review note: {detail.reviewNote}
-                    </p>
-                  )}
-                  {detailMessage && (
-                    <p role="status" className="mt-(--space-8) text-sm text-(--muted)">
-                      {detailMessage}
-                    </p>
-                  )}
-                  <div className="mt-(--space-16) flex flex-wrap items-center gap-(--space-14)">
-                    <button type="button" className={reviewButtonClass} onClick={answerDialog.open}>
-                      <LuBookOpen aria-hidden="true" /> Answer sheet
-                    </button>
-                    <Link to={`/admin/applications/${detail.applicationId}`} className={reviewButtonClass}>
-                      Open application <LuArrowUpRight aria-hidden="true" />
-                    </Link>
-                    {detail.canGrantRetake && (
-                      <button
-                        type="button"
-                        className={primaryButtonClass}
-                        onClick={grantRetake}
-                        disabled={detailBusy}
-                      >
-                        <LuClipboardCheck size={16} aria-hidden="true" />
-                        {detailBusy ? 'Granting…' : 'Grant second chance'}
-                      </button>
-                    )}
-                  </div>
-                </section>
-              </div>
-            </>
-          )}
-        </section>
-      )}
-
-      <section aria-labelledby="exam-attempts-heading" className="exam-attempts">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-(--space-14) mb-(--space-14)">
-          <h2 id="exam-attempts-heading" className="text-sm font-bold uppercase text-(--ink)">
-            Attempts
-          </h2>
-          <div className="flex flex-col sm:flex-row gap-(--space-8)">
-            <div className="relative">
+      <section aria-labelledby="exam-attempts-heading">
+        <div className="exam-page__toolbar">
+          <div className="exam-page__toolbar-head">
+            <h2 id="exam-attempts-heading">Attempts</h2>
+            <p className="exam-page__count">{filtered.length} of {items.length} attempts</p>
+          </div>
+          <div className="exam-page__filters">
+            <div className="exam-page__search">
               <LuSearch
                 size={18}
                 aria-hidden="true"
-                className="absolute left-(--space-14) top-1/2 -translate-y-1/2 text-(--muted) pointer-events-none"
+                className="pointer-events-none absolute left-(--space-14) top-1/2 -translate-y-1/2 text-(--muted)"
               />
               <input
                 type="search"
@@ -481,17 +344,17 @@ export const AdminExams = () => {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search applicant or role"
                 aria-label="Search applicant or role"
-                className="w-full min-h-11 pl-(--space-32) pr-(--space-14) text-sm border border-(--field-border) rounded-(--radius-sm) bg-(--surface) text-(--ink) outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
               />
             </div>
             <select
               aria-label="Filter by result"
               value={resultFilter}
               onChange={(event) => setResultFilter(event.target.value)}
-              className="min-h-11 px-(--space-14) text-sm border border-(--field-border) rounded-(--radius-sm) bg-(--surface) text-(--ink) outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
             >
               {resultOptions.map((option) => (
-                <option key={option}>{option}</option>
+                <option key={option} value={option}>
+                  {option === 'All' ? 'All results' : option}
+                </option>
               ))}
             </select>
           </div>
@@ -500,7 +363,7 @@ export const AdminExams = () => {
         {loadState === 'loading' && <SkeletonList framed rows={4} label="Loading exam attempts…" />}
 
         {loadState === 'ready' && filtered.length === 0 && (
-          <div className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-24)">
+          <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
             <p className="text-sm text-(--ink)">
               {items.length
                 ? 'No attempts match these filters.'
@@ -519,27 +382,29 @@ export const AdminExams = () => {
             <table className="exam-admin-table">
               <thead>
                 <tr>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">Applicant</th>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">Attempt</th>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">Score</th>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">Result</th>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">Submitted</th>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">Review</th>
-                  <th scope="col" className="text-xs font-bold uppercase text-(--muted)">
-                    <span className="sr-only">Open result</span>
-                  </th>
+                  <th scope="col">Applicant</th>
+                  <th scope="col">Attempt</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Submitted</th>
+                  <th scope="col" className="exam-admin-table__action">Review</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((item) => {
                   const outcome = outcomeOf(item)
+                  const reviewState = !item.submittedAt
+                    ? 'Not submitted'
+                    : item.reviewedAt
+                      ? `Reviewed ${formatDate(item.reviewedAt)}`
+                      : 'Needs review'
                   return (
-                    <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''}>
-                      <td data-label="Applicant">
+                    <tr key={item.id} className={attemptParam === item.id ? 'is-selected' : ''}>
+                      <td data-label="Applicant" className="exam-admin-table__applicant">
                         <span className="flex items-center gap-(--space-14)">
                           <span
                             aria-hidden="true"
-                            className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
                           >
                             {initialsOf(item.applicant)}
                           </span>
@@ -550,27 +415,24 @@ export const AdminExams = () => {
                         </span>
                       </td>
                       <td data-label="Attempt">{item.attempt} of 2</td>
-                      <td data-label="Score">
+                      <td data-label="Score" className="exam-admin-table__score">
                         {item.submittedAt
                           ? `${item.score}/${item.total} · ${Math.round((item.score / item.total) * 100)}%`
                           : '—'}
                       </td>
-                      <td data-label="Result">
+                      <td data-label="Result" className="exam-admin-table__result">
                         <span className={`status ${outcomeClass(outcome)}`}>{outcome}</span>
+                        <span className="text-xs text-(--muted)">{reviewState}</span>
                       </td>
-                      <td data-label="Submitted">{formatDateTime(item.submittedAt)}</td>
-                      <td data-label="Review">
-                        {!item.submittedAt
-                          ? '—'
-                          : item.reviewedAt
-                            ? `Reviewed ${formatDate(item.reviewedAt)}`
-                            : 'Needs review'}
+                      <td data-label="Submitted" className="exam-admin-table__date">
+                        {formatDateTime(item.submittedAt)}
                       </td>
-                      <td data-label="Open">
+                      <td className="exam-admin-table__action">
                         <button
                           type="button"
+                          data-attempt-id={item.id}
                           className={reviewButtonClass}
-                          onClick={() => openAttempt(item.id)}
+                          onClick={(event) => openAttempt(event, item.id)}
                           aria-label={`Review exam attempt ${item.attempt} for ${item.applicant}`}
                         >
                           Review
@@ -585,67 +447,257 @@ export const AdminExams = () => {
         )}
       </section>
 
-      {detail?.questions?.length > 0 && (
+      {attemptParam && (
         <dialog
-          ref={answerDialog.dialogRef}
-          className="admin-modal exam-answer-modal"
-          aria-labelledby="answer-sheet-title"
-          onClose={answerDialog.onClose}
+          ref={dialogRef}
+          className="admin-modal exam-review-modal"
+          aria-labelledby="exam-review-title"
+          onClose={onDialogClose}
         >
-          <div className="admin-modal__head exam-answer-modal__head">
+          <div className="admin-modal__head exam-review-modal__head">
             <div>
-              <h2 id="answer-sheet-title">Answer sheet · attempt {detail.attempt}</h2>
+              <p className="text-xs font-bold uppercase text-(--muted)">Exam review</p>
+              <h2 id="exam-review-title">Review exam</h2>
               <p className="admin-modal__intro">
-                {detail.applicant} · {detail.position} · {detail.setKey} v{detail.setVersion}
+                {detail
+                  ? `${detail.applicant} · ${detail.position} · ${detail.setKey} v${detail.setVersion}`
+                  : 'Loading attempt…'}
               </p>
             </div>
             <button
               type="button"
               className="admin-modal__close"
-              onClick={answerDialog.close}
-              aria-label="Close answer sheet"
+              onClick={closeReview}
+              aria-label="Close exam review"
+              autoFocus
             >
               <LuX aria-hidden="true" />
             </button>
+
+            {detailState === 'ready' && detail && (
+              <>
+                <div className="exam-review-modal__summary">
+                  <span className={`status ${outcomeClass(outcomeOf(detail))}`}>{outcomeOf(detail)}</span>
+                  {submitted ? (
+                    <>
+                      <p><strong>{detail.score}/{detail.total}</strong> · {percent}% correct</p>
+                      <p className="text-(--muted)">
+                        Attempt {detail.attempt} of 2 · submitted {formatDateTime(detail.submittedAt)}
+                        {detail.late ? ' · after the time limit' : ''}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p><strong>In progress</strong></p>
+                      <p className="text-(--muted)">
+                        Attempt {detail.attempt} of 2 · started {formatDateTime(detail.startedAt)}
+                      </p>
+                    </>
+                  )}
+                </div>
+                <div className="exam-review-modal__tabs" role="group" aria-label="Exam review sections">
+                  <button
+                    type="button"
+                    className={`exam-review-modal__tab${view === 'overview' ? ' is-active' : ''}`}
+                    aria-pressed={view === 'overview'}
+                    onClick={() => setView('overview')}
+                  >
+                    Overview
+                  </button>
+                  <button
+                    type="button"
+                    className={`exam-review-modal__tab${view === 'answers' ? ' is-active' : ''}`}
+                    aria-pressed={view === 'answers'}
+                    onClick={() => setView('answers')}
+                  >
+                    Answer sheet ({questionCount})
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
-          <div className="exam-answer-modal__summary">
-            <span className={`status ${outcomeClass(outcomeOf(detail))}`}>{outcomeOf(detail)}</span>
-            <p>
-              <strong>{detail.score}/{detail.total}</strong> correct · {stats.wrong} wrong ·{' '}
-              {stats.blank} unanswered
-            </p>
-            <p className="text-(--muted)">
-              Submitted {formatDateTime(detail.submittedAt)}
-              {detail.late ? ' · after the time limit' : ''}
-            </p>
+          <div className={`exam-review-modal__body${view === 'overview' ? ' exam-review-modal__overview' : ''}`}>
+            {detailState === 'loading' && <SkeletonList framed rows={5} label="Loading exam details…" />}
+
+            {detailState === 'error' && (
+              <div role="alert">
+                <h3 className="exam-detail-card__label">Exam details</h3>
+                <p className="text-sm text-(--danger)">We could not load this attempt. {detailError}</p>
+                <button
+                  type="button"
+                  className={`mt-(--space-16) ${reviewButtonClass}`}
+                  onClick={() => setDetailReloadKey((key) => key + 1)}
+                >
+                  <LuRefreshCw aria-hidden="true" /> Retry
+                </button>
+              </div>
+            )}
+
+            {detailState === 'ready' && detail && view === 'overview' && (
+              <>
+                <section className="exam-review-modal__section">
+                  <h3 className="exam-detail-card__label">Score</h3>
+                  {submitted ? (
+                    <>
+                      <p className="exam-detail-card__percent">{percent}%</p>
+                      <p className="text-sm font-bold text-(--ink)">
+                        {detail.score} of {detail.total} correct
+                      </p>
+                      <p className="text-sm text-(--muted)">
+                        Passing mark: {passingMark} of {detail.total} ({detail.passingPercent}%)
+                      </p>
+                      <div
+                        className="exam-detail-card__meter"
+                        role="img"
+                        aria-label={`${percent}% of questions correct`}
+                      >
+                        <span style={{ width: `${percent}%` }} />
+                      </div>
+                      <p className="mt-(--space-14) text-sm text-(--muted)">
+                        {stats.correct} correct · {stats.wrong} wrong · {stats.blank} unanswered
+                      </p>
+                      {detail.passed ? (
+                        <LuCircleCheck size={28} className="mt-(--space-14) text-(--success)" aria-label="Passed" />
+                      ) : (
+                        <LuCircleAlert size={28} className="mt-(--space-14) text-(--danger)" aria-label="Not passed" />
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-bold text-(--ink)">Not submitted yet</p>
+                      <p className="mt-(--space-8) text-sm text-(--muted)">
+                        Scores appear after the applicant submits this attempt.
+                      </p>
+                    </>
+                  )}
+                </section>
+
+                <section className="exam-review-modal__section">
+                  <h3 className="exam-detail-card__label">Attempt details</h3>
+                  <dl className="exam-facts">
+                    <div>
+                      <dt>Attempt</dt>
+                      <dd>{detail.attempt} of 2</dd>
+                    </div>
+                    <div>
+                      <dt>Started</dt>
+                      <dd>{formatDateTime(detail.startedAt)}</dd>
+                    </div>
+                    <div>
+                      <dt>Submitted</dt>
+                      <dd>{submitted ? formatDateTime(detail.submittedAt) : 'Not submitted'}</dd>
+                    </div>
+                    <div>
+                      <dt>Time used</dt>
+                      <dd>
+                        <LuClock size={16} aria-hidden="true" />
+                        {submitted
+                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? ' · after the time limit' : ''}`
+                          : 'In progress'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Question set</dt>
+                      <dd>{detail.setKey} · v{detail.setVersion}</dd>
+                    </div>
+                    <div>
+                      <dt>Reviewed</dt>
+                      <dd>
+                        {detail.reviewedAt
+                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` · ${detail.reviewedByName}` : ''}`
+                          : 'Needs review'}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section className="exam-review-modal__section">
+                  <h3 className="exam-detail-card__label">Review</h3>
+                  <p className="text-sm text-(--muted)">Application: {detail.applicationStatus}</p>
+                  {detail.secondChance && (
+                    <p className="mt-(--space-8) text-sm text-(--muted)">
+                      Second chance granted by {detail.secondChance.byName} on {formatDate(detail.secondChance.at)}.
+                    </p>
+                  )}
+                  {detail.reviewNote && (
+                    <p className="mt-(--space-8) text-sm text-(--muted)">Review note: {detail.reviewNote}</p>
+                  )}
+                  {detailNotice && (
+                    <p
+                      role={detailNotice.kind === 'error' ? 'alert' : 'status'}
+                      className={`mt-(--space-8) text-sm ${detailNotice.kind === 'error' ? 'text-(--danger)' : 'text-(--success)'}`}
+                    >
+                      {detailNotice.text}
+                    </p>
+                  )}
+                  <div className="exam-review-modal__section-actions">
+                    <button type="button" className={reviewButtonClass} onClick={() => setView('answers')}>
+                      <LuBookOpen aria-hidden="true" /> Answer sheet
+                    </button>
+                    <Link
+                      to={`/admin/applications/${detail.applicationId}`}
+                      className={reviewButtonClass}
+                    >
+                      Open application <LuArrowUpRight aria-hidden="true" />
+                    </Link>
+                    {detail.canGrantRetake && (
+                      <button
+                        type="button"
+                        className={primaryButtonClass}
+                        onClick={grantRetake}
+                        disabled={detailBusy}
+                      >
+                        <LuClipboardCheck size={16} aria-hidden="true" />
+                        {detailBusy ? 'Granting…' : 'Grant second chance'}
+                      </button>
+                    )}
+                  </div>
+                </section>
+              </>
+            )}
+
+            {detailState === 'ready' && detail && view === 'answers' && (
+              <>
+                <p className="exam-review-modal__note">
+                  <span>{stats.correct} correct · {stats.wrong} wrong · {stats.blank} unanswered</span>
+                  <span>Correct answers are shown to HR only.</span>
+                </p>
+                <ol className="exam-admin-answers">
+                  {detail.questions.map((question, index) => {
+                    const correct = question.selected === question.answer
+                    const unanswered = question.selected < 0
+                    return (
+                      <li
+                        key={question.id || index}
+                        className={`exam-admin-answer ${correct ? 'is-correct' : 'is-wrong'}`}
+                      >
+                        <div className="exam-admin-answer__head">
+                          <p className="exam-admin-answer__number">Question {index + 1}</p>
+                          <span className={`status ${unanswered ? '' : correct ? 'status--success' : 'status--danger'}`}>
+                            {unanswered ? 'Unanswered' : correct ? 'Correct' : 'Wrong'}
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-(--ink)">{question.prompt}</p>
+                        <div className="exam-admin-answer__answers">
+                          <p className={`text-sm ${correct ? 'text-(--success)' : 'text-(--danger)'}`}>
+                            <strong>Applicant:</strong> {chosenLabel(question)}
+                          </p>
+                          <p className="text-sm text-(--muted)">
+                            <strong>Correct:</strong> {question.options[question.answer]}
+                          </p>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </>
+            )}
           </div>
 
-          <ol className="exam-admin-answers exam-answer-modal__answers">
-            {detail.questions.map((question, index) => {
-              const correct = question.selected === question.answer
-              return (
-                <li key={question.id} className={`exam-admin-answer ${correct ? 'is-correct' : 'is-wrong'}`}>
-                  <p className="exam-admin-answer__number">Question {index + 1}</p>
-                  <p className="text-sm font-bold text-(--ink)">{question.prompt}</p>
-                  <p className={`mt-(--space-8) text-sm ${correct ? 'text-(--success)' : 'text-(--danger)'}`}>
-                    <strong>Applicant:</strong> {chosenLabel(question)}
-                  </p>
-                  <p className="mt-(--space-8) text-sm text-(--muted)">
-                    <strong>Correct:</strong> {question.options[question.answer]}
-                  </p>
-                </li>
-              )
-            })}
-          </ol>
-
-          <div className="admin-modal__actions exam-answer-modal__actions">
-            <button
-              type="button"
-              className="admin-modal__btn admin-modal__btn--ghost"
-              onClick={answerDialog.close}
-            >
-              Close answer sheet
+          <div className="admin-modal__actions exam-review-modal__actions">
+            <button type="button" className="admin-modal__btn admin-modal__btn--ghost" onClick={closeReview}>
+              Close review
             </button>
           </div>
         </dialog>

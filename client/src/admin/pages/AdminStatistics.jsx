@@ -95,7 +95,7 @@ export const AdminStatistics = () => {
   const hasApplications = (funnel[0]?.count || 0) > 0
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div>

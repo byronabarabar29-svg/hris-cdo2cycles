@@ -178,11 +178,99 @@
   color: var(--on-brand);
 }
 
+/* Wide preview dialog: document list beside the file itself. */
+.admin-modal--wide {
+  width: min(1040px, calc(100vw - var(--space-32)));
+  max-width: 1040px;
+}
+
+.document-preview-modal__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: var(--space-14);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.document-preview-modal__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  margin-top: var(--space-16);
+}
+
+.document-preview-modal__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-preview-modal__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-14);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--brand);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.document-preview-modal__item.is-active {
+  background: var(--info-bg);
+  border-color: var(--brand);
+  font-weight: 700;
+}
+
+.document-preview-modal__item:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.document-preview-modal__pane {
+  display: grid;
+  min-width: 0;
+  min-height: 240px;
+  place-items: center;
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  text-align: center;
+}
+
+.document-preview-modal__frame,
+.document-preview-modal__image {
+  width: 100%;
+  height: 60vh;
+  min-height: 320px;
+  border: 0;
+  background: var(--surface);
+  object-fit: contain;
+}
+
 @media (min-width: 640px) {
   .admin-modal__form--two-col {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .admin-modal__field--full {
     grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 768px) {
+  .document-preview-modal__body {
+    grid-template-columns: minmax(200px, 0.6fr) minmax(0, 1.4fr);
+    align-items: start;
   }
 }

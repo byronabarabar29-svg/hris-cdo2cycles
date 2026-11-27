@@ -139,15 +139,30 @@ export function sendPasswordChangedNotice({ to, firstName }) {
   })
 }
 
+/** Credential approval is only step one; the exam opens in a separate HR action. */
+export function sendCredentialsApprovedEmail({ to, firstName, position }) {
+  return send({
+    to,
+    subject: 'Your details were approved — CDO 2 Cycles application',
+    preheader: `HR approved your details for ${position || 'your applied role'}.`,
+    heading: `Hi ${firstName || 'there'},`,
+    paragraphs: [
+      `HR has reviewed and approved your details for ${position || 'your applied role'}.`,
+      'HR will let you know when your exam opens. No action is needed from you yet.',
+    ],
+    footnote: 'You can check the status of your application in your applicant account at any time.',
+  })
+}
+
 export function sendExamReadyEmail({ to, firstName, position, examUrl }) {
   return send({
     to,
     subject: 'Your exam is ready — CDO 2 Cycles application',
-    preheader: `HR approved your details for ${position || 'your applied role'}.`,
+    preheader: `HR has allowed you to take the exam for ${position || 'your applied role'}.`,
     heading: `Hi ${firstName || 'there'},`,
     paragraphs: [
-      `HR has reviewed your details for ${position || 'your applied role'} and approved them.`,
-      'You are halfway through the review process. Take the exam in your applicant account to continue.',
+      `HR has approved your details and allowed you to take the exam for ${position || 'your applied role'}.`,
+      'Open your applicant account to begin. The 1-hour timer starts only when you press Start exam.',
     ],
     details: [
       { label: 'Your next step', value: 'Take the exam' },

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import {
+  allowExam,
   approveCredentials,
   getApplicantExam,
   getCredentialsReview,
@@ -17,6 +18,7 @@ const router = Router()
 const staffOnly = [requireAuth, requireStaff]
 
 router.post('/applications/:id/approve-credentials', ...staffOnly, asyncHandler(approveCredentials))
+router.post('/applications/:id/allow-exam', ...staffOnly, asyncHandler(allowExam))
 router.get('/applications/:id/credentials-review', ...staffOnly, asyncHandler(getCredentialsReview))
 router.get('/applications/:id/attempts', ...staffOnly, asyncHandler(listAttempts))
 router.get('/attempts', ...staffOnly, asyncHandler(listAllAttempts))

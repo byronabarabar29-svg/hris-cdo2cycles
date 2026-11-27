@@ -142,7 +142,7 @@ export const AdminApplications = () => {
   if (id) return <Outlet />
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <div className="mb-8">
         <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">
           Applications

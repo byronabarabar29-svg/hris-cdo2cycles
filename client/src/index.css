@@ -65,6 +65,7 @@ html { scroll-behavior: smooth; }
   --space-48: 48px;
   --container-max: 720px;
   --container-wide: 1152px;
+  --container-full: 1600px;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-pill: 20px;

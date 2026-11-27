@@ -49,11 +49,13 @@ const Row = ({ label, value, wide = false }) => (
   </div>
 )
 
+/** Native disclosure: HR can open or collapse each group, and everything stays
+    keyboard accessible without extra JavaScript. */
 const Group = ({ title, children, wide = false }) => (
-  <section className={`app-creds__group${wide ? ' app-creds__group--wide' : ''}`}>
-    <h3 className="app-creds__group-title">{title}</h3>
-    {children}
-  </section>
+  <details className={`app-creds__group${wide ? ' app-creds__group--wide' : ''}`} open>
+    <summary className="app-creds__group-title">{title}</summary>
+    <div className="app-creds__group-body">{children}</div>
+  </details>
 )
 
 const Tags = ({ items, label }) =>
@@ -125,7 +127,7 @@ export const ApplicantCredentials = ({
           </div>
           <div className="app-creds__identity-text">
             <h2 id="applicant-credentials-heading" className="app-creds__title">
-              Applicant credentials
+              Applicant details
             </h2>
             {nameOf(applicant) && (
               <p className="app-creds__identity-name">{nameOf(applicant)}</p>
@@ -143,7 +145,7 @@ export const ApplicantCredentials = ({
         </p>
       ) : (
         <div className="app-creds__grid">
-          <Group title="Personal details">
+          <Group title="Applicant credentials">
             <dl className="app-creds__rows">
               <Row label="Birthday" value={formatFullDate(credentials.birthday)} />
               <Row label="Age" value={age === null ? '' : `${age} years old`} />

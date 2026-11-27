@@ -434,13 +434,21 @@ export const UserIndex = () => {
                 </span>
               </p>
             )}
+            {credentialApproved && !examReady && !examWaiting && (
+              <p className="user-cred-alert">
+                <IoIosCheckmarkCircle size={18} aria-hidden="true" />
+                <span>
+                  HR approved your details. You can take the exam once HR allows it.
+                </span>
+              </p>
+            )}
             {examReady && (
               <p className="user-cred-alert">
                 <IoIosCheckmarkCircle size={18} aria-hidden="true" />
                 <span>
                   {application?.review?.exam?.secondChance?.granted
                     ? 'HR gave you a second chance at the exam.'
-                    : 'HR approved your details — you are halfway through review.'}{' '}
+                    : 'HR approved your details and allowed you to take the exam.'}{' '}
                   <Link to={examTo}>Take your exam now</Link>.
                 </span>
               </p>

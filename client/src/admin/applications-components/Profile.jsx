@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api.js'
 import { notify } from '../../utils/notify.js'
-import { useSession } from '../../layout/SessionGuard.jsx'
-import { USER_STATUS_LABELS, isManager } from '../../utils/roles.js'
 import {
   IoIosArrowBack,
+  IoIosArrowForward,
   IoIosMail,
   IoIosPhonePortrait,
   IoIosTime,
@@ -13,9 +12,26 @@ import {
   IoIosDownload,
   IoIosBusiness,
   IoIosCheckmarkCircle,
+  IoIosEye,
+  IoIosLock,
 } from 'react-icons/io'
 import { ApplicationTimeline, badgeForStatus } from './ApplicationTimeline'
 import { ApplicantCredentials } from './ApplicantCredentials'
+import '../admin-modal.css'
+
+const APPLICATION_STATUSES = ['New', 'In review', 'Interview', 'Offer', 'Hired', 'Rejected']
+
+const extensionOf = (name) => String(name || '').split('.').pop().toLowerCase()
+
+const kindOf = (name) => {
+  const extension = extensionOf(name)
+  if (extension === 'pdf') return 'pdf'
+  if (['jpg', 'jpeg', 'png', 'webp'].includes(extension)) return 'image'
+  return 'file'
+}
+
+const fieldClass =
+  'w-full min-h-11 px-(--space-14) text-sm border border-(--field-border) rounded-(--radius-sm) bg-(--surface) text-(--ink) outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2 disabled:opacity-50'
 
 const initialsOf = (name) =>
   String(name)
@@ -32,8 +48,24 @@ const formatDate = (value) =>
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+        timeZone: 'Asia/Manila',
       }).format(new Date(value))
     : '—'
+
+const examOutcome = (item) => {
+  if (!item?.submittedAt) return 'In progress'
+  if (item.passed) return 'Passed'
+  if (item.secondChanceGranted) return 'Retake granted'
+  return 'Not passed'
+}
+
+const examOutcomeClass = (outcome) =>
+  ({
+    'In progress': 'status--info',
+    Passed: 'status--success',
+    'Not passed': 'status--danger',
+    'Retake granted': 'status--warning',
+  })[outcome] || ''
 
 const nameOf = (application) =>
   application?.name ||
@@ -48,58 +80,7 @@ const primaryButtonClass =
 const ghostButtonClass =
   'inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) border border-(--brand) text-(--brand) text-xs font-bold uppercase tracking-wide hover:bg-(--info-bg) disabled:opacity-50 disabled:cursor-not-allowed'
 
-/** Applicant -> Employee -> Former employee. Shown to Sudo and RST Admin only. */
-const EmploymentStatusField = ({ applicant, onSaved }) => {
-  const [saving, setSaving] = useState(false)
-  const [note, setNote] = useState('')
-
-  const change = async (event) => {
-    const status = event.target.value
-    setSaving(true)
-    setNote('')
-    try {
-      const patch = { status }
-      const now = new Date()
-      const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-      if (status === 'employee' && !applicant.dateHired) patch.dateHired = today
-      if (status === 'former_employee' && !applicant.dateSeparated) patch.dateSeparated = today
-      const updated = await api.setUserStatus(applicant.id, patch)
-      onSaved(updated)
-      setNote(`Saved: ${USER_STATUS_LABELS[updated.status]}.`)
-    } catch (error) {
-      setNote(error.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div>
-      <label htmlFor="profile-employment" className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
-        Person status
-      </label>
-      <select
-        id="profile-employment"
-        value={applicant.status || 'applicant'}
-        disabled={saving}
-        onChange={change}
-        aria-describedby={note ? 'profile-employment-note' : undefined}
-        className="w-full min-h-11 px-(--space-14) text-sm border border-(--field-border) rounded-(--radius-sm) bg-(--surface) text-(--ink) outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2 disabled:opacity-50"
-      >
-        {Object.entries(USER_STATUS_LABELS).map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
-      {note && (
-        <p id="profile-employment-note" role="status" className="mt-(--space-8) text-sm text-(--muted)">{note}</p>
-      )}
-    </div>
-  )
-}
-
 const Profile = () => {
-  const { user: sessionUser } = useSession()
-  const canManagePeople = isManager(sessionUser)
   const { id } = useParams()
   const navigate = useNavigate()
   const [application, setApplication] = useState(null)
@@ -111,6 +92,90 @@ const Profile = () => {
   const [attempts, setAttempts] = useState([])
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewMessage, setReviewMessage] = useState('')
+
+  const [statusValue, setStatusValue] = useState('')
+  const [statusNote, setStatusNote] = useState('')
+  const [statusPassword, setStatusPassword] = useState('')
+  const [statusBusy, setStatusBusy] = useState(false)
+  const [statusError, setStatusError] = useState('')
+  const statusDialogRef = useRef(null)
+  const statusTriggerRef = useRef(null)
+
+  const [activeDocumentKey, setActiveDocumentKey] = useState('')
+  const [documentUrl, setDocumentUrl] = useState('')
+  const [documentBusy, setDocumentBusy] = useState(false)
+  const [documentError, setDocumentError] = useState('')
+  const documentUrlRef = useRef('')
+  const documentsDialogRef = useRef(null)
+  const documentsTriggerRef = useRef(null)
+
+  const documents = useMemo(() => {
+    if (!application?._id) return []
+    const list = []
+    if (application.resume) {
+      list.push({
+        key: 'resume',
+        name: application.resumeName || 'Résumé',
+        kind: kindOf(application.resumeName || application.resume),
+        preview: () => api.previewResume(application._id),
+        download: () => api.downloadResume(application._id),
+      })
+    }
+    ;(application.additionalFiles || []).forEach((filename, index) => {
+      const name = application.additionalFileNames?.[index] || `Attachment ${index + 1}`
+      list.push({
+        key: `file-${index}`,
+        name,
+        kind: kindOf(name),
+        preview: () => api.previewAttachment(application._id, index),
+        download: () => api.downloadAttachment(application._id, index),
+      })
+    })
+    return list
+  }, [application])
+
+  const activeDocument = documents.find((item) => item.key === activeDocumentKey) || null
+
+  const credentialsApproved = credentialReview?.status === 'approved'
+  const examAllowed = Boolean(credentialReview?.examAllowed)
+
+  const revokeDocumentUrl = () => {
+    if (documentUrlRef.current) {
+      URL.revokeObjectURL(documentUrlRef.current)
+      documentUrlRef.current = ''
+    }
+    setDocumentUrl('')
+  }
+
+  useEffect(() => {
+    if (!activeDocumentKey || !documentsDialogRef.current?.open) return undefined
+    let active = true
+    revokeDocumentUrl()
+    setDocumentError('')
+    setDocumentBusy(true)
+    const chosen = documents.find((item) => item.key === activeDocumentKey)
+    if (!chosen) {
+      setDocumentBusy(false)
+      return undefined
+    }
+    chosen
+      .preview()
+      .then((blob) => {
+        if (!active) return
+        const url = URL.createObjectURL(blob)
+        documentUrlRef.current = url
+        setDocumentUrl(url)
+      })
+      .catch((requestError) => {
+        if (active) setDocumentError(requestError.message)
+      })
+      .finally(() => {
+        if (active) setDocumentBusy(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [activeDocumentKey, documents])
 
   const refreshReviewData = async (applicationId) => {
     const [credentials, examAttempts] = await Promise.all([
@@ -215,13 +280,89 @@ const Profile = () => {
     }
   }
 
+  const allowExam = async () => {
+    setReviewBusy(true)
+    setReviewMessage('')
+    try {
+      const data = await api.allowExam(id)
+      setApplication(data.application)
+      await refreshReviewData(id)
+      setReviewMessage(data.message)
+      notify('success', 'Exam access allowed', data.message)
+    } catch (requestError) {
+      setReviewMessage(requestError.message)
+      notify('error', 'Could not allow exam access', requestError.message)
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
   const openAttempt = (attemptId) => {
     navigate(`/admin/exams?attempt=${attemptId}`)
   }
 
+  const openStatusDialog = (event) => {
+    statusTriggerRef.current = event?.currentTarget || null
+    setStatusValue(application.status)
+    setStatusNote('')
+    setStatusPassword('')
+    setStatusError('')
+    if (!statusDialogRef.current?.open) statusDialogRef.current?.showModal()
+  }
+
+  const closeStatusDialog = () => statusDialogRef.current?.close()
+
+  const handleStatusDialogClose = () => {
+    setStatusPassword('')
+    setStatusError('')
+    const trigger = statusTriggerRef.current
+    if (trigger && document.contains(trigger)) trigger.focus()
+    statusTriggerRef.current = null
+  }
+
+  const submitStatus = async (event) => {
+    event.preventDefault()
+    setStatusBusy(true)
+    setStatusError('')
+    try {
+      const data = await api.updateApplicationStatus(id, {
+        status: statusValue,
+        note: statusNote,
+        password: statusPassword,
+      })
+      setApplication(data)
+      setMessage(`Status updated to ${data.status}.`)
+      notify('success', 'Status updated', `This application is now ${data.status}.`)
+      statusDialogRef.current?.close()
+    } catch (requestError) {
+      setStatusError(requestError.message)
+    } finally {
+      setStatusBusy(false)
+      setStatusPassword('')
+    }
+  }
+
+  const openDocuments = (event) => {
+    documentsTriggerRef.current = event?.currentTarget || null
+    setActiveDocumentKey(documents[0]?.key || '')
+    if (!documentsDialogRef.current?.open) documentsDialogRef.current?.showModal()
+  }
+
+  const closeDocuments = () => documentsDialogRef.current?.close()
+
+  const handleDocumentsClose = () => {
+    revokeDocumentUrl()
+    setActiveDocumentKey('')
+    setDocumentError('')
+    setDocumentBusy(false)
+    const trigger = documentsTriggerRef.current
+    if (trigger && document.contains(trigger)) trigger.focus()
+    documentsTriggerRef.current = null
+  }
+
   if (loadState === 'loading') {
     return (
-      <div className="max-w-(--container-max) mx-auto px-(--space-16) py-(--space-32)">
+      <div className="max-w-(--container-full) mx-auto px-(--space-16) py-(--space-32)">
         <p className="text-sm text-(--muted)" role="status">Loading application…</p>
       </div>
     )
@@ -229,7 +370,7 @@ const Profile = () => {
 
   if (loadState === 'error' || !application) {
     return (
-      <div className="max-w-(--container-max) mx-auto px-(--space-16) py-(--space-32)">
+      <div className="max-w-(--container-full) mx-auto px-(--space-16) py-(--space-32)">
         <Link to="/admin/applications" className={backLinkClass}>
           <IoIosArrowBack aria-hidden="true" /> Back to applications
         </Link>
@@ -249,7 +390,7 @@ const Profile = () => {
   }
 
   return (
-    <div className="max-w-(--container-wide) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
+    <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <Link to="/admin/applications" className={backLinkClass}>
         <IoIosArrowBack aria-hidden="true" /> Back to applications
       </Link>
@@ -275,7 +416,7 @@ const Profile = () => {
         <span className={`status ${badgeForStatus(application.status)}`}>{application.status}</span>
       </header>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-(--space-16) items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-(--space-16) items-start">
         <div className="space-y-(--space-16)">
           <section
             aria-labelledby="application-details-heading"
@@ -357,12 +498,29 @@ const Profile = () => {
             aria-labelledby="hiring-review-heading"
             className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
           >
-            <div className="flex flex-wrap items-center justify-between gap-(--space-8)">
-              <h2 id="hiring-review-heading" className="text-lg font-bold uppercase text-(--ink)">
-                Hiring review
-              </h2>
-              <span className={`status ${credentialReview?.status === 'approved' ? 'status--success' : 'status--warning'}`}>
-                {credentialReview?.status === 'approved' ? 'Exam unlocked' : 'Credentials pending'}
+            <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h2 id="hiring-review-heading" className="text-lg font-bold uppercase text-(--ink)">
+                  Hiring review
+                </h2>
+                <p className="mt-(--space-8) text-xs text-(--muted)">
+                  Two steps before this applicant can take the exam.
+                </p>
+              </div>
+              <span
+                className={`status ${
+                  examAllowed
+                    ? 'status--success'
+                    : credentialsApproved
+                      ? 'status--info'
+                      : 'status--warning'
+                }`}
+              >
+                {examAllowed
+                  ? 'Exam allowed'
+                  : credentialsApproved
+                    ? 'Credentials approved'
+                    : 'Credentials pending'}
               </span>
             </div>
 
@@ -370,82 +528,135 @@ const Profile = () => {
               <p role="status" className="mt-(--space-16) text-sm text-(--muted)">{reviewMessage}</p>
             )}
 
-            <div className="mt-(--space-16) grid grid-cols-1 sm:grid-cols-2 gap-(--space-24)">
-              <div>
-                <h3 className="text-sm font-bold uppercase text-(--ink)">Credentials</h3>
-                {!credentialReview ? (
-                  <p className="mt-(--space-8) text-sm text-(--muted)" role="status">Loading review checklist…</p>
-                ) : credentialReview.status === 'approved' ? (
-                  <p className="mt-(--space-8) text-sm text-(--muted)">
-                    Approved by {credentialReview.byName || 'HR'} on {formatDate(credentialReview.at)}.
-                    The applicant was emailed and can take the exam.
-                  </p>
-                ) : (
-                  <>
-                    <p className="mt-(--space-8) text-sm text-(--muted)">
-                      Check these details before unlocking the exam:
-                    </p>
-                    {credentialReview.missing?.length ? (
-                      <ul className="mt-(--space-8) space-y-(--space-8) text-sm text-(--danger)">
-                        {credentialReview.missing.map((item) => (
-                          <li key={item}>· {item}</li>
-                        ))}
-                      </ul>
+            <ol className="mt-(--space-16) grid grid-cols-1 gap-(--space-14) sm:grid-cols-2">
+              <li
+                className={`rounded-(--radius-md) border p-(--space-16) ${
+                  credentialsApproved ? 'border-(--border)' : 'border-(--brand)'
+                }`}
+              >
+                <div className="flex flex-col gap-(--space-14)">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${
+                      credentialsApproved
+                        ? 'bg-(--success-bg) text-(--success)'
+                        : 'bg-(--brand) text-(--on-brand)'
+                    }`}
+                  >
+                    {credentialsApproved ? <IoIosCheckmarkCircle size={22} /> : '1'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-center sm:justify-between">
+                      <h3 id="credentials-step-heading" className="text-sm font-bold uppercase text-(--ink)">
+                        Step 1 · Credentials
+                      </h3>
+                      <span className={`status ${credentialsApproved ? 'status--success' : 'status--warning'}`}>
+                        {credentialsApproved ? 'Approved' : 'Needs review'}
+                      </span>
+                    </div>
+                    {!credentialReview ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)" role="status">
+                        Loading review state…
+                      </p>
+                    ) : credentialsApproved ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)">
+                        Approved by {credentialReview.byName || 'HR'} on {formatDate(credentialReview.at)}.
+                        The applicant has been told their details are on file.
+                      </p>
                     ) : (
-                      <p className="mt-(--space-8) text-sm text-(--success)">
-                        All required details are ready. Government IDs stay optional.
-                      </p>
-                    )}
-                    {credentialReview.usingDefaultSet && (
-                      <p className="mt-(--space-8) text-xs text-(--muted)">
-                        Testing with the placeholder question set. Role-specific questions can be added to
-                        the server file later.
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className={`mt-(--space-14) ${primaryButtonClass}`}
-                      onClick={approveCredentials}
-                      disabled={reviewBusy || Boolean(credentialReview.missing?.length)}
-                    >
-                      <IoIosCheckmarkCircle size={16} aria-hidden="true" />
-                      {reviewBusy ? 'Approving…' : 'Approve credentials & notify applicant'}
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-sm font-bold uppercase text-(--ink)">Exam results</h3>
-                <p className="mt-(--space-8) text-xs text-(--muted)">
-                  Open a result on the Exams page to see the full answer sheet.
-                </p>
-                {attempts.length ? (
-                  <ul className="mt-(--space-8) space-y-(--space-8)">
-                    {attempts.map((item) => (
-                      <li key={item.id}>
+                      <>
+                        <p className="mt-(--space-8) text-sm text-(--muted)">
+                          Check the applicant's credentials yourself, then approve when you are satisfied.
+                        </p>
                         <button
                           type="button"
-                          className={`w-full text-left ${ghostButtonClass}`}
-                          onClick={() => openAttempt(item.id)}
+                          className={`mt-(--space-14) w-full sm:w-auto ${primaryButtonClass}`}
+                          onClick={approveCredentials}
+                          disabled={reviewBusy}
                         >
-                          <span className="font-bold">View result · attempt {item.attempt}</span>
-                          <span className="ml-auto">
-                            {item.submittedAt
-                              ? `${item.score}/${item.total} · ${item.passed ? 'Passed' : 'Not passed'}`
-                              : 'In progress'}
-                          </span>
+                          <IoIosCheckmarkCircle size={16} aria-hidden="true" />
+                          {reviewBusy ? 'Approving…' : 'Approve credentials'}
                         </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-(--space-8) text-sm text-(--muted)">
-                    No exam submitted yet. The applicant can start once credentials are approved.
-                  </p>
-                )}
-              </div>
-            </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </li>
+
+              <li className="rounded-(--radius-md) border border-(--border) p-(--space-16)">
+                <div className="flex flex-col gap-(--space-14)">
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${
+                      examAllowed
+                        ? 'bg-(--success-bg) text-(--success)'
+                        : credentialsApproved
+                          ? 'bg-(--brand) text-(--on-brand)'
+                          : 'bg-(--surface-muted) text-(--muted)'
+                    }`}
+                  >
+                    {examAllowed ? (
+                      <IoIosCheckmarkCircle size={22} />
+                    ) : credentialsApproved ? (
+                      '2'
+                    ) : (
+                      <IoIosLock size={18} />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-center sm:justify-between">
+                      <h3 id="exam-step-heading" className="text-sm font-bold uppercase text-(--ink)">
+                        Step 2 · Exam access
+                      </h3>
+                      <span
+                        className={`status ${
+                          examAllowed
+                            ? 'status--success'
+                            : credentialsApproved
+                              ? 'status--info'
+                              : ''
+                        }`}
+                      >
+                        {examAllowed ? 'Allowed' : credentialsApproved ? 'Ready' : 'Locked'}
+                      </span>
+                    </div>
+                    {!credentialReview ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)" role="status">
+                        Loading exam status…
+                      </p>
+                    ) : examAllowed ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)">
+                        The applicant can take the exam. {credentialReview.attemptsUsed} of 2 attempts used.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-(--space-8) text-sm text-(--muted)">
+                          {credentialsApproved
+                            ? 'Credentials are approved. Allow the exam when you are ready.'
+                            : 'Available after you approve the credentials.'}
+                        </p>
+                        {credentialsApproved && (
+                          <button
+                            type="button"
+                            className={`mt-(--space-14) w-full sm:w-auto ${primaryButtonClass}`}
+                            onClick={allowExam}
+                            disabled={reviewBusy}
+                          >
+                            <IoIosCheckmarkCircle size={16} aria-hidden="true" />
+                            {reviewBusy ? 'Allowing…' : 'Allow exam access'}
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {credentialReview?.usingDefaultSet && (
+                      <p className="mt-(--space-8) text-xs text-(--muted)">
+                        All roles currently use the same placeholder question set.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </li>
+            </ol>
           </section>
 
           <section
@@ -460,46 +671,87 @@ const Profile = () => {
               <p role="status" className="mt-(--space-16) text-sm text-(--muted)">{message}</p>
             )}
 
-            <div className="mt-(--space-16) grid grid-cols-1 sm:grid-cols-2 gap-(--space-24)">
-              {applicant && canManagePeople && (
-                <EmploymentStatusField applicant={applicant} onSaved={setApplicant} />
-              )}
-
-              <div>
-                <p className="text-xs font-bold uppercase text-(--muted) mb-(--space-8)">Documents</p>
-                {application.resume ? (
-                  <>
-                    <div className="flex items-center gap-(--space-14) rounded-(--radius-sm) border border-(--border) p-(--space-14)">
-                      <IoIosDocument size={24} className="text-(--brand) shrink-0" aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-(--ink)">{application.resume}</p>
-                        <p className="text-xs text-(--muted)">Résumé</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => download(() => api.downloadResume(application._id))}
-                      className="mt-(--space-14) inline-flex min-h-11 items-center gap-2 px-(--space-16) rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep)"
+            <div className="mt-(--space-16) space-y-(--space-24)">
+              <section aria-labelledby="status-update-heading">
+                <h3 id="status-update-heading" className="text-sm font-bold uppercase text-(--ink)">
+                  Application status
+                </h3>
+                <p className="mt-(--space-8) text-sm text-(--muted)">
+                  Current status: <strong className="text-(--ink)">{application.status}</strong>. Changing it
+                  needs your password and is recorded in the timeline with your name.
+                </p>
+                <div className="mt-(--space-14) grid grid-cols-1 sm:grid-cols-2 gap-(--space-14)">
+                  <label className="block">
+                    <span className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
+                      New status
+                    </span>
+                    <select
+                      value={statusValue || application.status}
+                      onChange={(event) => setStatusValue(event.target.value)}
+                      disabled={statusBusy}
+                      className={fieldClass}
                     >
-                      <IoIosDownload aria-hidden="true" /> Download résumé
+                      {APPLICATION_STATUSES.map((status) => (
+                        <option key={status} value={status}>{status}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
+                      Timeline note (optional)
+                    </span>
+                    <input
+                      type="text"
+                      value={statusNote}
+                      maxLength={2000}
+                      onChange={(event) => setStatusNote(event.target.value)}
+                      disabled={statusBusy}
+                      placeholder="Why the status changed"
+                      className={fieldClass}
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className={`mt-(--space-14) w-full sm:w-auto ${ghostButtonClass}`}
+                  onClick={openStatusDialog}
+                  disabled={statusBusy || (!statusNote && (statusValue || application.status) === application.status)}
+                >
+                  <IoIosLock aria-hidden="true" /> Update status
+                </button>
+              </section>
+
+              <section aria-labelledby="documents-heading" className="border-t border-(--border) pt-(--space-16)">
+                <div className="flex flex-wrap items-center justify-between gap-(--space-8)">
+                  <h3 id="documents-heading" className="text-sm font-bold uppercase text-(--ink)">
+                    Documents
+                  </h3>
+                  {documents.length > 0 && (
+                    <button type="button" className={ghostButtonClass} onClick={openDocuments}>
+                      <IoIosEye aria-hidden="true" /> Preview all documents ({documents.length})
                     </button>
-                  </>
+                  )}
+                </div>
+                {documents.length === 0 ? (
+                  <p className="mt-(--space-8) text-sm text-(--muted)">No documents were uploaded.</p>
                 ) : (
-                  <p className="text-sm text-(--muted)">No résumé was uploaded.</p>
+                  <ul className="mt-(--space-8) space-y-(--space-8)">
+                    {documents.map((document) => (
+                      <li key={document.key}>
+                        <button
+                          type="button"
+                          onClick={() => download(document.download)}
+                          className="flex w-full items-center gap-(--space-14) rounded-(--radius-sm) border border-(--border) p-(--space-14) text-left text-sm text-(--brand) hover:bg-(--info-bg)"
+                        >
+                          <IoIosDocument size={20} aria-hidden="true" />
+                          <span className="truncate">{document.name}</span>
+                          <IoIosDownload size={18} className="ml-auto shrink-0" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-                {(application.additionalFiles || []).map((filename, index) => (
-                  <button
-                    key={filename}
-                    type="button"
-                    onClick={() => download(() => api.downloadAttachment(application._id, index))}
-                    className="mt-(--space-8) flex w-full items-center gap-(--space-14) rounded-(--radius-sm) border border-(--border) p-(--space-14) text-left text-sm text-(--brand) hover:bg-(--info-bg)"
-                  >
-                    <IoIosDocument size={20} aria-hidden="true" />
-                    <span className="truncate">{filename}</span>
-                    <IoIosDownload size={18} className="ml-auto shrink-0" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
+              </section>
             </div>
           </section>
         </div>
@@ -510,6 +762,221 @@ const Profile = () => {
           className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
         />
       </div>
+
+      <section
+        aria-labelledby="exam-results-heading"
+        className="mt-(--space-16) bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
+      >
+        <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-center sm:justify-between">
+          <h2 id="exam-results-heading" className="text-lg font-bold uppercase text-(--ink)">
+            Exam results
+          </h2>
+          <div className="flex flex-wrap items-center gap-(--space-14)">
+            {credentialReview && (
+              <span className="text-xs text-(--muted)">
+                {attempts.length} of 2 attempts used
+              </span>
+            )}
+            <Link to="/admin/exams" className={ghostButtonClass}>
+              See all exams <IoIosArrowForward aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+        <p className="mt-(--space-8) text-xs text-(--muted)">
+          Review opens the attempt and its answer sheet on the Exams page.
+        </p>
+        {!credentialReview ? (
+          <p className="mt-(--space-16) text-sm text-(--muted)" role="status">
+            Loading exam results…
+          </p>
+        ) : attempts.length === 0 ? (
+          <p className="mt-(--space-16) text-sm text-(--muted)">
+            No exam submitted yet. The applicant can start once HR allows exam access.
+          </p>
+        ) : (
+          <ul className="mt-(--space-16) grid grid-cols-1 gap-(--space-8) md:grid-cols-2 xl:grid-cols-3">
+            {attempts.map((item) => {
+              const outcome = examOutcome(item)
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="flex h-full w-full flex-col gap-(--space-8) rounded-(--radius-sm) border border-(--border) p-(--space-16) text-left hover:bg-(--info-bg) sm:flex-row sm:items-center sm:gap-(--space-16)"
+                    onClick={() => openAttempt(item.id)}
+                    aria-label={`Review attempt ${item.attempt}, ${outcome}${
+                      item.submittedAt ? `, ${item.score} of ${item.total}` : ''
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-(--space-8)">
+                        <strong className="text-sm text-(--ink)">Attempt {item.attempt}</strong>
+                        <span className={`status ${examOutcomeClass(outcome)}`}>{outcome}</span>
+                      </span>
+                      <span className="mt-(--space-8) block text-sm text-(--muted)">
+                        {item.submittedAt
+                          ? `${item.score}/${item.total} · ${
+                              item.total ? Math.round((item.score / item.total) * 100) : 0
+                            }% · ${formatDate(item.submittedAt)}`
+                          : 'Not submitted yet'}
+                      </span>
+                      <span className="mt-(--space-8) block text-xs text-(--muted)">
+                        {!item.submittedAt
+                          ? 'In progress'
+                          : item.reviewedAt
+                            ? `Reviewed ${formatDate(item.reviewedAt)}`
+                            : 'Needs review'}
+                      </span>
+                      {item.late && (
+                        <span className="mt-(--space-8) block text-xs text-(--warning)">
+                          Submitted late
+                        </span>
+                      )}
+                    </span>
+                    <span className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-(--radius-pill) border border-(--brand) px-(--space-14) text-xs font-bold uppercase tracking-wide text-(--brand) sm:w-auto">
+                      Review <IoIosArrowForward aria-hidden="true" />
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <dialog
+        ref={statusDialogRef}
+        className="admin-modal"
+        aria-labelledby="status-dialog-title"
+        onClose={handleStatusDialogClose}
+      >
+        <div className="admin-modal__head">
+          <div>
+            <h2 id="status-dialog-title">Confirm status change</h2>
+            <p className="admin-modal__intro">
+              {nameOf(application)}: <strong>{application.status}</strong> →{' '}
+              <strong>{statusValue || application.status}</strong>. Enter your password to save this change.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="admin-modal__close"
+            onClick={closeStatusDialog}
+            aria-label="Cancel status change"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <form className="admin-modal__form" onSubmit={submitStatus}>
+          <div className="admin-modal__field">
+            <label htmlFor="status-password">Your password</label>
+            <input
+              id="status-password"
+              type="password"
+              autoComplete="current-password"
+              value={statusPassword}
+              onChange={(event) => setStatusPassword(event.target.value)}
+              disabled={statusBusy}
+              required
+            />
+            <p className="hint">Required only to confirm changes made by HR staff.</p>
+          </div>
+          {statusError && <p role="alert" className="text-sm text-(--danger)">{statusError}</p>}
+          <div className="admin-modal__actions">
+            <button
+              type="button"
+              className="admin-modal__btn admin-modal__btn--ghost"
+              onClick={closeStatusDialog}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="admin-modal__btn" disabled={statusBusy || !statusPassword}>
+              {statusBusy ? 'Saving…' : 'Save status'}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog
+        ref={documentsDialogRef}
+        className="admin-modal admin-modal--wide document-preview-modal"
+        aria-labelledby="documents-dialog-title"
+        onClose={handleDocumentsClose}
+      >
+        <div className="admin-modal__head">
+          <div>
+            <h2 id="documents-dialog-title">Submitted documents</h2>
+            <p className="admin-modal__intro">
+              {documents.length} file{documents.length === 1 ? '' : 's'} from {nameOf(application)}. Choose a
+              file to preview it; PDF and image files open here, other files can be downloaded.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="admin-modal__close"
+            onClick={closeDocuments}
+            aria-label="Close document preview"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <div className="document-preview-modal__body">
+          <ul className="document-preview-modal__list" aria-label="Submitted documents">
+            {documents.map((document) => (
+              <li key={document.key}>
+                <button
+                  type="button"
+                  className={`document-preview-modal__item ${activeDocumentKey === document.key ? 'is-active' : ''}`}
+                  aria-current={activeDocumentKey === document.key ? 'true' : undefined}
+                  onClick={() => setActiveDocumentKey(document.key)}
+                >
+                  <IoIosDocument aria-hidden="true" />
+                  <span className="truncate">{document.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="document-preview-modal__pane">
+            {documentBusy ? (
+              <p className="text-sm text-(--muted)" role="status">Loading preview…</p>
+            ) : documentError ? (
+              <p className="text-sm text-(--danger)" role="alert">{documentError}</p>
+            ) : activeDocument?.kind === 'pdf' && documentUrl ? (
+              <iframe
+                src={documentUrl}
+                title={`Preview of ${activeDocument.name}`}
+                className="document-preview-modal__frame"
+              />
+            ) : activeDocument?.kind === 'image' && documentUrl ? (
+              <img
+                src={documentUrl}
+                alt={`Preview of ${activeDocument.name}`}
+                className="document-preview-modal__image"
+              />
+            ) : (
+              <p className="text-sm text-(--muted)">
+                This file type cannot be shown here. Download it to view its contents.
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="admin-modal__actions">
+          <button
+            type="button"
+            className="admin-modal__btn admin-modal__btn--ghost"
+            onClick={() => activeDocument && download(activeDocument.download)}
+            disabled={!activeDocument}
+          >
+            <IoIosDownload aria-hidden="true" /> Download selected
+          </button>
+          <button
+            type="button"
+            className="admin-modal__btn admin-modal__btn--ghost"
+            onClick={closeDocuments}
+          >
+            Close
+          </button>
+        </div>
+      </dialog>
     </div>
   )
 }

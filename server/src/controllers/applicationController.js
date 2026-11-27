@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import mongoose from 'mongoose'
 import { Application, APPLICATION_STATUSES } from '../models/Application.js'
+import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
@@ -205,6 +206,39 @@ export async function updateApplication(req, res) {
   res.json(application.toJSON())
 }
 
+/** Status changes are a stronger action than editing a note: the signed-in
+    staff member must confirm their password before the status is written. */
+export async function updateApplicationStatus(req, res) {
+  const { status, note, password } = req.body
+  if (!APPLICATION_STATUSES.includes(status)) {
+    throw new ApiError(400, 'Choose a valid application status.')
+  }
+  if (typeof password !== 'string' || !password) {
+    throw new ApiError(400, 'Enter your password to change the status.')
+  }
+
+  const admin = await Admin.findById(req.auth.id).select('+password')
+  if (!admin || !(await admin.comparePassword(password))) {
+    throw new ApiError(400, 'Your password is incorrect.')
+  }
+
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+
+  const byName = [admin.firstName, admin.lastName].filter(Boolean).join(' ')
+  application.status = status
+  application.timeline.push({
+    status,
+    note: cleanString(note, 2000),
+    at: new Date(),
+    by: admin._id,
+    byName,
+  })
+  await application.save()
+
+  res.json(application.toJSON())
+}
+
 export async function deleteApplication(req, res) {
   const application = await Application.findByIdAndDelete(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
@@ -247,6 +281,42 @@ export async function downloadAttachment(req, res) {
     throw new ApiError(404, 'That attachment was not found.')
   }
   sendFile(req, res, filename, application.additionalFileNames?.[index], `attachment-${index}`)
+}
+
+/** Inline variant of sendFile for the HR document preview dialog. The type is
+    derived from the stored extension, never from a client-supplied value. */
+function sendPreview(req, res, filename, label) {
+  const filePath = safeUploadPath(filename)
+  if (!filePath || !fs.existsSync(filePath)) {
+    throw new ApiError(404, `No ${label} was uploaded for this application.`)
+  }
+  res.type(path.extname(filePath).toLowerCase())
+  res.set('Content-Disposition', 'inline')
+  res.set('Cache-Control', 'private, no-store')
+  res.sendFile(filePath)
+}
+
+export async function previewResume(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (!canAccessApplication(req, application)) {
+    throw new ApiError(403, 'You can only preview files from your own application.')
+  }
+  sendPreview(req, res, application.resume, 'resume')
+}
+
+export async function previewAttachment(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (!canAccessApplication(req, application)) {
+    throw new ApiError(403, 'You can only preview files from your own application.')
+  }
+  const index = Number(req.params.index)
+  const filename = application.additionalFiles?.[index]
+  if (!Number.isInteger(index) || index < 0 || !filename) {
+    throw new ApiError(404, 'That attachment was not found.')
+  }
+  sendPreview(req, res, filename, `attachment-${index}`)
 }
 
 export async function addMyDocuments(req, res) {

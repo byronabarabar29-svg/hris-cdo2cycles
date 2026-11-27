@@ -260,7 +260,7 @@ export const AdminAccount = () => {
   }, [reloadKey])
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+    <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32) flex flex-col gap-(--space-24)">
       <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">My account</h1>
 
       {loadState === 'loading' && <p className="text-sm text-(--muted)" role="status">Loading your account…</p>}
