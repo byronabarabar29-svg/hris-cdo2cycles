@@ -11,6 +11,7 @@ const experienceSchema = new mongoose.Schema(
     start: { type: String, trim: true, maxlength: 7 }, // YYYY-MM
     end: { type: String, trim: true, maxlength: 7 },
     details: { type: String, trim: true, maxlength: 2000 },
+    reference: { type: String, trim: true, maxlength: 200 },
   },
   { _id: false }
 )

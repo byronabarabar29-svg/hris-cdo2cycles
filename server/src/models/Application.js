@@ -9,6 +9,16 @@ export const APPLICATION_STATUSES = [
   'Rejected',
 ]
 
+export const APPLICATION_SOURCES = [
+  'CDO 2 Cycles website',
+  'Facebook or social media',
+  'Job board',
+  'Friend or family',
+  'Employee referral',
+  'Walk-in',
+  'Other',
+]
+
 const timelineEntrySchema = new mongoose.Schema(
   {
     status: { type: String, enum: APPLICATION_STATUSES, required: true },
@@ -81,6 +91,7 @@ const applicationSchema = new mongoose.Schema(
     position: { type: String, required: true, trim: true, maxlength: 120 },
     job: { type: mongoose.Schema.Types.ObjectId, ref: 'Job', index: true },
     note: { type: String, trim: true, maxlength: 2000 },
+    source: { type: String, enum: APPLICATION_SOURCES, trim: true },
     resume: { type: String },
     resumeName: { type: String, trim: true, maxlength: 254 },
     additionalFiles: [{ type: String }],

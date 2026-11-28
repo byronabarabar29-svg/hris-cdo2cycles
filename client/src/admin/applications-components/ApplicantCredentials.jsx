@@ -196,6 +196,11 @@ export const ApplicantCredentials = ({
                     {item.details && (
                       <p className="app-creds__detail">{item.details}</p>
                     )}
+                    {item.reference && (
+                      <p className="app-creds__detail">
+                        <strong>Contact reference:</strong> {item.reference}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -69,6 +69,7 @@ function normalizeCredentials(source = {}) {
       start: cleanString(item?.start, 7),
       end: cleanString(item?.end, 7),
       details: cleanString(item?.details, 2000),
+      reference: cleanString(item?.reference, 200),
     }))
   }
 

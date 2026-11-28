@@ -194,7 +194,7 @@ export const Credentials = () => {
       ...current,
       experiences: [
         ...current.experiences,
-        { id: String(Date.now()), company: '', role: '', start: '', end: '', details: '' },
+        { id: String(Date.now()), company: '', role: '', start: '', end: '', details: '', reference: '' },
       ],
     }))
 
@@ -337,7 +337,7 @@ export const Credentials = () => {
                     </span>
                     <p>You can add these now or after you’re hired.</p>
                   </div>
-                  <div className="creds-grid creds-grid--single">
+                  <div className="creds-grid">
                     <div className="user-field">
                       <label htmlFor="cred-sss">SSS number (Optional)</label>
                       <input id="cred-sss" type="text" value={credentials.sss} onChange={(event) => updateField('sss', event.target.value)} />
@@ -520,9 +520,24 @@ export const Credentials = () => {
                           onChange={(end) => updateExperience(item.id, 'end', end)}
                         />
                       </div>
-                      <div className="user-field creds-field--full">
+                      <div className="user-field creds-field--half">
                         <label htmlFor={`details-${item.id}`}>What did you do?</label>
                         <textarea id={`details-${item.id}`} rows={2} value={item.details} onChange={(event) => updateExperience(item.id, 'details', event.target.value)} />
+                      </div>
+                      <div className="user-field creds-field--half">
+                        <label htmlFor={`reference-${item.id}`}>Contact reference</label>
+                        <input
+                          id={`reference-${item.id}`}
+                          type="text"
+                          maxLength={200}
+                          placeholder="Name and mobile number"
+                          value={item.reference || ''}
+                          onChange={(event) => updateExperience(item.id, 'reference', event.target.value)}
+                          aria-describedby={`reference-hint-${item.id}`}
+                        />
+                        <p className="user-field__hint" id={`reference-hint-${item.id}`}>
+                          Someone we can contact to confirm this role. Optional.
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -624,6 +639,11 @@ export const Credentials = () => {
                         {formatMonth(item.start) || 'Start month not provided'} – {formatMonth(item.end) || 'Present'}
                       </p>
                       {item.details && <p className="creds-summary__detail">{item.details}</p>}
+                      {item.reference && (
+                        <p className="creds-summary__detail">
+                          <strong>Contact reference:</strong> {item.reference}
+                        </p>
+                      )}
                     </article>
                   ))}
                 </div>

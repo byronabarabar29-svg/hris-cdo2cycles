@@ -7,6 +7,16 @@ import './ApplicationForm.css'
 
 const MAX_FILE_MB = 5
 
+const SOURCE_OPTIONS = [
+  'CDO 2 Cycles website',
+  'Facebook or social media',
+  'Job board',
+  'Friend or family',
+  'Employee referral',
+  'Walk-in',
+  'Other',
+]
+
 export const ApplicationForm = ({ job, error }) => {
   const [jobs, setJobs] = useState([])
   const [position, setPosition] = useState(job?.title ?? '')
@@ -271,6 +281,20 @@ export const ApplicationForm = ({ job, error }) => {
             <option value='General application'>General application</option>
           </select>
         </div>
+      </div>
+
+      <div className='field'>
+        <label htmlFor='apply-source'>
+          Where did you learn about this job opening? <span className='note'>(optional)</span>
+        </label>
+        <select id='apply-source' name='source' defaultValue=''>
+          <option value=''>Choose an option</option>
+          {SOURCE_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className='field'>

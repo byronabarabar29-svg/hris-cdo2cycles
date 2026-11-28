@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import mongoose from 'mongoose'
-import { Application, APPLICATION_STATUSES } from '../models/Application.js'
+import { Application, APPLICATION_SOURCES, APPLICATION_STATUSES } from '../models/Application.js'
 import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
@@ -62,6 +62,11 @@ export async function createApplication(req, res) {
   }
   if (body.consent !== 'yes' && body.consent !== 'true' && body.consent !== 'on') {
     throw new ApiError(400, 'Please agree to the privacy notice before applying.')
+  }
+
+  const source = cleanString(body.source, 80)
+  if (source && !APPLICATION_SOURCES.includes(source)) {
+    throw new ApiError(400, 'Choose a valid option for where you learned about this job opening.')
   }
 
   // A signed-in applicant keeps their existing account; never create a second
@@ -137,6 +142,7 @@ export async function createApplication(req, res) {
     position: cleanString(body.position, 120),
     job: job?._id,
     note: cleanString(body.note, 2000),
+    source: source || undefined,
     ...filesFrom(req),
     consentGivenAt: new Date(),
     timeline: [{ status: 'New', note: 'Application received.' }],

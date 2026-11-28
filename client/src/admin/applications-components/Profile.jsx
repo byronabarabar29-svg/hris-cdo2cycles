@@ -11,6 +11,7 @@ import {
   IoIosDocument,
   IoIosDownload,
   IoIosBusiness,
+  IoIosMegaphone,
   IoIosCheckmarkCircle,
   IoIosEye,
   IoIosLock,
@@ -453,6 +454,12 @@ const Profile = () => {
                   <IoIosBusiness aria-hidden="true" /> Job
                 </dt>
                 <dd className="mt-(--space-8) text-sm text-(--ink)">{application.position}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="inline-flex items-center gap-2 text-xs font-bold uppercase text-(--muted)">
+                  <IoIosMegaphone aria-hidden="true" /> Heard about this job
+                </dt>
+                <dd className="mt-(--space-8) text-sm text-(--ink)">{application.source || '—'}</dd>
               </div>
               <div className="sm:col-span-2">
                 <dt className="inline-flex items-center gap-2 text-xs font-bold uppercase text-(--muted)">
