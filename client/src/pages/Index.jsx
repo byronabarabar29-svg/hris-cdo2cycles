@@ -4,7 +4,9 @@ import { api } from '../api.js'
 import './Index.css'
 import { StickyApplyBar } from '../components/StickyApplyBar.jsx'
 import logo from '../../media/images/logo.png';
-
+import motormateLogo from '../../media/images/motormatelogo.jpg';
+import ridefundLogo from '../../media/images/ridefund-mark.png';
+import multibikesLogo from '../../media/images/multibikesLogo.png'
 const summaryOf = (description = '') => {
   const text = String(description).replace(/\s+/g, ' ').trim()
   return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text
@@ -71,6 +73,39 @@ const initials = (name) =>
     .join('')
     .toUpperCase()
 
+// The other companies in the CDO 2 Cycles group. The source images are trimmed
+// to their artwork, so each logo keeps its own proportion instead of being
+// squeezed into a square. Names stay visible if an image ever fails to load.
+const groupCompanies = [
+  {
+    id: 'motormate',
+    name: 'Motormate',
+    logo: motormateLogo,
+    logoWidth: 1024,
+    logoHeight: 206,
+    variant: 'mark',
+  },
+  {
+    id: 'ridefund',
+    name: 'RideFund',
+    logo: ridefundLogo,
+    logoWidth: 273,
+    logoHeight: 287,
+    variant: 'mark',
+  },
+  {
+    id: 'multibikes',
+    name: 'multibikes',
+    logo: multibikesLogo,
+    logoWidth: 273,
+    logoHeight: 287,
+    variant: 'mark',
+  },
+]
+
+// Four identical sets keep the belt filled on wide screens. Only the first set
+// is exposed to assistive tech; the rest are visual copies for the loop.
+const groupCarouselCopies = 4
 
 export const Index = () => {
   const [selectedCity, setSelectedCity] = useState('all')
@@ -178,6 +213,50 @@ export const Index = () => {
             <div className='careers-hero__visual' aria-hidden='true'>
               <div className=''>
                 <img src={logo} alt='' />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Group companies: the brands that make up CDO 2 Cycles. */}
+        <section className='careers-group' aria-labelledby='group-heading'>
+          <div className='container careers-wrap'>
+            <div className='careers-group__panel'>
+              <div className='careers-group__copy'>
+                <p className='careers-eyebrow'>CDO 2 Cycles group</p>
+                <h2 id='group-heading'>Meet our companies</h2>
+                <p className='careers-group__lead'>
+                  Motormate and RideFund are part of the CDO 2 Cycles group.
+                </p>
+              </div>
+              <div className='careers-group__brands'>
+                <div className='careers-group__viewport'>
+                  <div className='careers-group__track'>
+                    {Array.from({ length: groupCarouselCopies }, (_, copy) => (
+                      <ul
+                        className='careers-group__set'
+                        key={copy}
+                        aria-hidden={copy > 0 ? 'true' : undefined}
+                      >
+                        {groupCompanies.map((company) => (
+                          <li className='careers-group__company' key={company.id}>
+                            <span
+                              className={`careers-group__logo careers-group__logo--${company.variant}`}
+                            >
+                              <img
+                                src={company.logo}
+                                alt=''
+                                width={company.logoWidth}
+                                height={company.logoHeight}
+                              />
+                            </span>
+                            <span className='careers-group__name'>{company.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

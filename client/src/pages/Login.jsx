@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import logo from '../../media/images/logo.png'
 import './Login.css'
-import { IoIosArrowRoundBack } from "react-icons/io";
+import { IoArrowBack } from "react-icons/io5";
 import { useNavigate } from 'react-router-dom';
 import { api, setAccessToken } from '../api.js'
 import { notify } from '../utils/notify.js'
@@ -44,15 +44,10 @@ export const Login = () => {
       <section className='login-card' aria-labelledby='login-heading'>
 
         <div className='login-back-row'>
-          <button
-            type='button'
-            className='login-back'
-            onClick={goBack}
-            aria-label='Go back'
-          >
-            <IoIosArrowRoundBack onClick={() => navigate(-1)} size={30} aria-hidden='true' />
-          </button>
-          <p>Go Back</p>
+          <a href="/" className='flex items-center justify-left gap-5'>
+                      <IoArrowBack size={30}/>
+                      <p>Go Back</p>
+                    </a>
         </div>
 
         <div className='login-card__brand'>

@@ -2,8 +2,8 @@
 //   npm run docs:screenshots
 // Optional env: CHROME_PATH=<browser exe>, APP_URL=http://localhost:5173 (also captures the running app)
 //
-// The reference page is served from a tiny local static server (loopback, random port, only /docs and
-// /client/src) so stylesheets are same-origin and the page can read declared CSS values.
+// The reference page is served from a tiny local static server (loopback, random port, only /docs,
+// /client/src and /client/media) so stylesheets are same-origin and the page can read declared CSS values.
 import puppeteer from 'puppeteer-core';
 import http from 'node:http';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -39,11 +39,11 @@ const VIEWPORTS = {
   mobile: { width: 390, height: 800, deviceScaleFactor: 2, isMobile: true },
 };
 
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const file = path.resolve(repo, '.' + rel);
-  const allowed = [path.join(repo, 'docs'), path.join(repo, 'client', 'src')].some((d) => file.startsWith(d + path.sep));
+  const allowed = [path.join(repo, 'docs'), path.join(repo, 'client', 'src'), path.join(repo, 'client', 'media')].some((d) => file.startsWith(d + path.sep));
   if (!allowed || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404).end('Not found'); return; }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
 });
@@ -80,7 +80,7 @@ try {
     await page.goto(pageUrl, { waitUntil: 'networkidle0' });
     await page.waitForSelector('body[data-ready="true"]', { timeout: 20000 });
     // Sticky nav and the back-to-top button would cover content in crops, so pin/hide them for capture only.
-    await page.addStyleTag({ content: '.ref-nav{position:static!important}.to-top{display:none!important}html{scroll-behavior:auto!important}' });
+    await page.addStyleTag({ content: '.ref-nav{position:static!important}.to-top{display:none!important}html{scroll-behavior:auto!important}.careers-group__track{animation:none!important;transform:none!important}' });
     await new Promise((r) => setTimeout(r, 300));
 
     const pageBox = await page.evaluate(() => ({ x: 0, y: 0, width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight }));
@@ -114,6 +114,8 @@ try {
       const page = await browser.newPage();
       await page.setViewport(viewport);
       await page.goto(appUrl, { waitUntil: 'networkidle0' });
+      // Freeze the running company belt so screenshots are deterministic.
+      await page.addStyleTag({ content: '.careers-group__track{animation:none!important;transform:none!important}' });
       await page.screenshot({ path: path.join(appShots, `app-home-${name}.png`), fullPage: true });
       // Mobile and tablet collapse the nav behind a menu button: capture it open too.
       if (viewport.width < 1024) {

@@ -129,7 +129,7 @@ Rules:
 - Only animate `opacity` and `transform` (`collapse` height is the single exception).
 - Enter with `--ease-out`; exit with `--ease-in` and ~20% shorter.
 - Motion never blocks input or delays navigation (page transitions are enter-only).
-- No motion on first load except the page fade, no parallax, carousels or loops (no infinite pulses).
+- No motion on first load except the page fade, no parallax and no infinite pulses. The group-companies belt is the one explicit exception: it loops continuously because the site owner asked for a running company strip; it pauses on hover/focus and stops under reduced motion.
 - `prefers-reduced-motion: reduce` is handled globally (`MotionConfig reducedMotion="user"`): transforms are dropped, opacity fades stay. Plain CSS transitions must add their own `@media (prefers-reduced-motion: reduce)` override.
 - For plain CSS hover/press, use `transition: <prop> var(--duration-fast) var(--ease-out)`, not Motion.
 
@@ -164,6 +164,11 @@ Build each as a small React component in `client/src/components/` with its CSS n
 - Surface background, 1px border, radius `--radius-md`, padding `--space-16` (mobile) / `--space-24` (desktop).
 - Whole job card is one link target to the job page; do not nest multiple links/buttons that compete.
 - Job card content order: **Title** (28px, 700, as defined for `.card h3`) → meta row (department · location · job type) → 2-line clamped summary → status badge + "Posted 3 days ago".
+
+### Group companies banner
+- Strip on the careers home directly below the hero: a `--surface-muted` band with a bottom border holding one white panel (1px `--border`, 20px radius). Left: eyebrow "CDO 2 Cycles group", h2 "Meet our companies", one sentence. Right: a continuously running belt of brand lockups (logo left, 12px uppercase `--muted` name right, separated by a 1px rule). This is the one approved loop (§3.5): four identical sets translate by 25% in 28s, pause on hover/focus and stop under reduced motion; only the first set is exposed to assistive tech.
+- Style it with `.careers-group*` in `pages/Index.css`. The panel stacks on small screens; from 900px the copy and belt share the panel, separated by a 1px divider. The viewport clips the belt and fades its edges with a mask, so the animation never adds horizontal page scroll.
+- Show logos at their natural proportion, never in a square tile: Motormate is a wide wordmark (`motormate-wordmark.jpg`, height 26px) and RideFund is a near-square mark (`ridefund-mark.png`, height 48px); both are trimmed copies of the original files. Logos are decorative (`alt=""`) because the name is written beside them; a missing image must not hide the name. Lockups are display-only until a verified company URL exists.
 
 ### Badge / status chip
 - 12px, 700, `--radius-pill`, tinted background + dark text from the status pair in §3.1, with an icon or text label.
@@ -213,8 +218,9 @@ Build each as a small React component in `client/src/components/` with its CSS n
 ### Public: Careers home (`/`)
 1. Header
 2. Intro band: h1 ("Build your career with CDO 2 Cycles"), one sentence, search/filter (keyword, department, location). No hero photo required.
-3. Job list: cards in 1 column (mobile), 2 columns (≥ `lg`). Filters stay above the list, not in a hidden drawer on desktop.
-4. Short "Why work here" section (3 facts max) and footer with address, hours, contact.
+3. Group companies strip: Motormate and RideFund, directly below the hero (see §4 Group companies banner).
+4. Job list: cards in 1 column (mobile), 2 columns (≥ `lg`). Filters stay above the list, not in a hidden drawer on desktop.
+5. Short "Why work here" section (3 facts max) and footer with address, hours, contact.
 
 ### Public: Job detail (`/jobs/:id`)
 - 720px text column. Title, meta, status, **sticky "Apply" button on mobile** (`components/StickyApplyBar.jsx`, below 1024px only; pass `hideWhen` selectors for sections that already show an apply action so there is never more than one primary button on screen. Used on the careers home, hidden over the hero, the roles list and the footer). Sections: About the role · Responsibilities · Requirements · Benefits · How to apply.
@@ -298,7 +304,7 @@ Build each as a small React component in `client/src/components/` with its CSS n
 - Multiple competing primary buttons on one screen
 - Placeholder-as-label inputs; clearing a form on error
 - Color-only status; red used for both brand and errors
-- Carousels, auto-playing media, modals on page load, cookie-wall style popups
+- Carousels (except the explicit group-companies belt in §4), auto-playing media, modals on page load, cookie-wall style popups
 - Gradient hero banners, glass/blur effects, heavy shadows
 - Uppercase body copy or long labels (uppercase is for headings, buttons and nav only), centered long paragraphs, text over busy photos
 - Infinite scroll for job lists (use pagination or "Load more")

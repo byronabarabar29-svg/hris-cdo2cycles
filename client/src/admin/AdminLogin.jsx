@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { api, setAccessToken } from '../api.js'
 import { notify } from '../utils/notify.js'
 import { isStaff } from '../utils/roles.js'
+import { IoArrowBack } from "react-icons/io5";
+
 
 export const AdminLogin = () => {
   const navigate = useNavigate()
@@ -47,6 +49,11 @@ export const AdminLogin = () => {
     <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-10">
 
       <section className="bg-white w-full max-w-md p-8 sm:p-10 rounded-2xl shadow-xl border border-gray-100">
+          <a href="/" className='flex items-center justify-left gap-5'>
+            <IoArrowBack size={30}/>
+            <p>Go Back</p>
+          </a>
+
 
         {/* Logo */}
         <div className="flex justify-center mb-5">

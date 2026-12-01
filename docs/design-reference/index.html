@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../../client/src/user/User.css" />
   <link rel="stylesheet" href="../../client/src/user/Exam.css" />
   <link rel="stylesheet" href="../../client/src/components/ApplicationForm.css" />
+  <link rel="stylesheet" href="../../client/src/pages/Index.css" />
   <link rel="stylesheet" href="../../client/src/admin/admin-modal.css" />
   <link rel="stylesheet" href="../../client/src/admin/pages/AdminExams.css" />
   <link rel="stylesheet" href="../../client/src/components/DatePicker.css" />
@@ -48,6 +49,7 @@
         <li><a href="#buttons">Buttons</a></li>
         <li><a href="#forms">Form fields</a></li>
         <li><a href="#cards">Cards</a></li>
+        <li><a href="#group-companies">Group companies</a></li>
         <li><a href="#credentials">Credential cards</a></li>
         <li><a href="#status-dialog">Status confirmation</a></li>
         <li><a href="#document-preview">Document preview</a></li>
@@ -229,6 +231,94 @@
           <span class="status status--info">Interview</span>
           <span class="status status--danger">Rejected</span>
           <span class="status">Closed</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- GROUP COMPANIES -->
+    <section id="group-companies" class="ref-section" data-shot>
+      <h2>Group companies</h2>
+      <p class="ref-lead">
+        Careers home strip for the other companies in the group, rendered with <code>pages/Index.css</code>.
+        The lockups run in a continuous belt; the capture script freezes it for these still images.
+        Logos are shown at their natural proportions and are decorative because each company name is
+        written beside them.
+      </p>
+      <div class="demo demo--flush" inert>
+        <div class="careers-page" style="padding-top: 0">
+          <section class="careers-group" aria-labelledby="spec-group-heading" style="border-bottom: 0">
+            <div class="careers-wrap">
+              <div class="careers-group__panel">
+                <div class="careers-group__copy">
+                  <p class="careers-eyebrow">CDO 2 Cycles group</p>
+                  <h2 id="spec-group-heading">Meet our companies</h2>
+                  <p class="careers-group__lead">Motormate and RideFund are part of the CDO 2 Cycles group.</p>
+                </div>
+                <div class="careers-group__brands">
+                  <div class="careers-group__viewport">
+                    <div class="careers-group__track">
+                      <ul class="careers-group__set">
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--wordmark">
+                            <img src="../../client/media/images/motormate-wordmark.jpg" alt="" width="1024" height="206" />
+                          </span>
+                          <span class="careers-group__name">Motormate</span>
+                        </li>
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--mark">
+                            <img src="../../client/media/images/ridefund-mark.png" alt="" width="273" height="287" />
+                          </span>
+                          <span class="careers-group__name">RideFund</span>
+                        </li>
+                      </ul>
+                      <ul class="careers-group__set" aria-hidden="true">
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--wordmark">
+                            <img src="../../client/media/images/motormate-wordmark.jpg" alt="" width="1024" height="206" />
+                          </span>
+                          <span class="careers-group__name">Motormate</span>
+                        </li>
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--mark">
+                            <img src="../../client/media/images/ridefund-mark.png" alt="" width="273" height="287" />
+                          </span>
+                          <span class="careers-group__name">RideFund</span>
+                        </li>
+                      </ul>
+                      <ul class="careers-group__set" aria-hidden="true">
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--wordmark">
+                            <img src="../../client/media/images/motormate-wordmark.jpg" alt="" width="1024" height="206" />
+                          </span>
+                          <span class="careers-group__name">Motormate</span>
+                        </li>
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--mark">
+                            <img src="../../client/media/images/ridefund-mark.png" alt="" width="273" height="287" />
+                          </span>
+                          <span class="careers-group__name">RideFund</span>
+                        </li>
+                      </ul>
+                      <ul class="careers-group__set" aria-hidden="true">
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--wordmark">
+                            <img src="../../client/media/images/motormate-wordmark.jpg" alt="" width="1024" height="206" />
+                          </span>
+                          <span class="careers-group__name">Motormate</span>
+                        </li>
+                        <li class="careers-group__company">
+                          <span class="careers-group__logo careers-group__logo--mark">
+                            <img src="../../client/media/images/ridefund-mark.png" alt="" width="273" height="287" />
+                          </span>
+                          <span class="careers-group__name">RideFund</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </section>
