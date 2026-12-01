@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import logo from '../../media/images/logo.png'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, setAccessToken } from '../api.js'
 import { notify } from '../utils/notify.js'
 import { isStaff } from '../utils/roles.js'
@@ -126,12 +126,12 @@ export const AdminLogin = () => {
 
           {/* Forgot Password */}
           <div className="flex justify-end">
-            <a
-              href="#"
-              className="text-sm text-(--brand) hover:text-(--brand-deep)font-medium"
+            <Link
+              to="/admin/forgot-password"
+              className="text-sm text-(--brand) hover:text-(--brand-deep) font-medium"
             >
-              Forgot Password?
-            </a>
+              Forgot password?
+            </Link>
           </div>
 
           {/* Submit Button */}

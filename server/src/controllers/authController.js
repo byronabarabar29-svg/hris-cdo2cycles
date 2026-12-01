@@ -5,8 +5,18 @@ import { isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
 import { ApiError } from '../middleware/error.js'
 import { cleanString, lowerEmail } from '../utils/input.js'
-import { cleanToken, hashToken, passwordProblem } from '../utils/secureToken.js'
-import { sendEmailChangedNotice } from '../utils/mailer.js'
+import {
+  cleanToken,
+  createToken,
+  hashToken,
+  PASSWORD_RESET_TTL_MS,
+  passwordProblem,
+} from '../utils/secureToken.js'
+import {
+  sendApplicantPasswordReset,
+  sendEmailChangedNotice,
+  sendPasswordReset,
+} from '../utils/mailer.js'
 import {
   parseDuration,
   signAccessToken,
@@ -235,6 +245,137 @@ export async function confirmEmail(req, res) {
   )
   clearRefreshCookie(res)
   res.json({ ok: true, email: admin.email })
+}
+
+// ---------------------------------------------------------------------------
+// Password reset (public: the token is the credential)
+
+const RESET_GENERIC_MESSAGE =
+  'If an account matches the details you entered, we sent a password reset link.'
+
+function normalizePhone(value) {
+  const digits = String(value || '').replace(/\D/g, '')
+  if (digits.length === 11 && digits.startsWith('09')) return `63${digits.slice(1)}`
+  if (digits.length === 12 && digits.startsWith('63')) return digits
+  if (digits.length === 10 && digits.startsWith('9')) return `63${digits}`
+  return ''
+}
+
+function phoneCandidates(value) {
+  const normalized = normalizePhone(value)
+  if (!normalized) return []
+  const local = `0${normalized.slice(2)}`
+  return [...new Set([normalized, `+${normalized}`, local, cleanString(value, 24)])].filter(Boolean)
+}
+
+async function findAccountsForReset(identifier) {
+  const value = cleanString(identifier, 254)
+  if (!value) return []
+
+  const email = lowerEmail(value)
+  const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  const phones = phoneCandidates(value)
+  const accounts = []
+  const seen = new Set()
+
+  const add = (account, staff) => {
+    const key = `${staff ? 'admin' : 'user'}:${account._id}`
+    if (seen.has(key)) return
+    seen.add(key)
+    accounts.push({ account, staff })
+  }
+
+  if (looksLikeEmail) {
+    const [admin, user] = await Promise.all([
+      Admin.findOne({ email, status: { $ne: 'invited' } }),
+      User.findOne({ email }),
+    ])
+    if (admin) add(admin, true)
+    if (user) add(user, false)
+    return accounts
+  }
+
+  if (phones.length) {
+    const users = await User.find({ phone: { $in: phones } }).limit(5)
+    users.forEach((user) => add(user, false))
+  }
+
+  return accounts
+}
+
+async function findResetTarget(rawToken) {
+  const token = cleanToken(rawToken)
+  if (!token) throw new ApiError(410, 'This password reset link is invalid or has expired.')
+  const tokenHash = hashToken(token)
+  const now = new Date()
+
+  const admin = await Admin.findOne({
+    'passwordReset.tokenHash': tokenHash,
+    'passwordReset.expiresAt': { $gt: now },
+    status: 'active',
+  }).select('+passwordReset')
+  if (admin) return { account: admin, staff: true }
+
+  const user = await User.findOne({
+    'passwordReset.tokenHash': tokenHash,
+    'passwordReset.expiresAt': { $gt: now },
+  }).select('+passwordReset')
+  if (user) return { account: user, staff: false }
+
+  throw new ApiError(410, 'This password reset link is invalid or has expired. Ask for a new one.')
+}
+
+export async function forgotPassword(req, res) {
+  const identifier = req.body.identifier ?? req.body.email ?? req.body.phone
+  const matches = await findAccountsForReset(identifier)
+
+  await Promise.all(
+    matches.map(async ({ account, staff }) => {
+      const { token, hash } = createToken()
+      account.passwordReset = {
+        tokenHash: hash,
+        expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+      }
+      await account.save()
+      const mailer = staff ? sendPasswordReset : sendApplicantPasswordReset
+      await mailer({ to: account.email, firstName: account.firstName, token }).catch(() => {})
+    })
+  )
+
+  res.json({ ok: true, message: RESET_GENERIC_MESSAGE })
+}
+
+export async function getPasswordReset(req, res) {
+  const { account, staff } = await findResetTarget(req.params.token)
+  res.json({
+    ok: true,
+    accountType: staff ? 'staff' : 'applicant',
+    emailHint: maskEmail(account.email),
+  })
+}
+
+export async function resetPassword(req, res) {
+  const { account } = await findResetTarget(req.body.token)
+  const { password, confirmPassword } = req.body
+  const problem = passwordProblem(password)
+  if (problem) throw new ApiError(400, problem)
+  if (password !== confirmPassword) throw new ApiError(400, 'Passwords do not match.')
+
+  account.password = password
+  account.passwordReset = undefined
+  account.passwordChangedAt = new Date()
+  account.tokenVersion = (account.tokenVersion || 0) + 1
+  await account.save()
+
+  clearRefreshCookie(res)
+  res.json({ ok: true })
+}
+
+function maskEmail(email) {
+  const [local = '', domain = ''] = String(email || '').split('@')
+  if (!domain) return ''
+  const visible = local.slice(0, 2)
+  return `${visible}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`
 }
 
 export { REFRESH_COOKIE }

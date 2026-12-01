@@ -1,0 +1,42 @@
+# Build context exclusions (keep secrets and bulky artifacts out of images)
+.git
+.github
+.claude
+.vscode
+
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/.cache
+
+# Environment files / secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!server/.env.example
+!server/.env.docker.example
+
+# Logs and OS/editor noise
+**/*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# Runtime data / personal data
+server/uploads
+server/data
+
+# Project artifacts not needed in production image
+docs/design-reference/screenshots
+scratch
+client/scratch
+
+# Docker files themselves are not needed inside image
+Dockerfile
+docker-compose*.yml
+.dockerignore

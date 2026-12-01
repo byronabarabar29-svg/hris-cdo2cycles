@@ -36,6 +36,14 @@ const router = createBrowserRouter([
           lazy : lazyPage(() => import('./pages/Login.jsx'), 'Login', guest)
         },
         {
+          path : '/forgot-password',
+          lazy : lazyPage(() => import('./pages/ForgotPassword.jsx'), 'ForgotPassword', guest)
+        },
+        {
+          path : '/reset-password',
+          lazy : lazyPage(() => import('./pages/ResetPassword.jsx'), 'ResetPassword', guest)
+        },
+        {
           path : '/apply',
           lazy : lazyPage(() => import('./pages/Apply.jsx'), 'Apply')
         }
@@ -45,6 +53,16 @@ const router = createBrowserRouter([
         path : '/admin/login',
         HydrateFallback : SessionChecking,
         lazy : lazyPage(() => import('./admin/AdminLogin.jsx'), 'AdminLogin', guest)
+      },
+      {
+        path : '/admin/forgot-password',
+        HydrateFallback : SessionChecking,
+        lazy : lazyPage(() => import('./admin/AdminForgotPassword.jsx'), 'AdminForgotPassword', guest)
+      },
+      {
+        path : '/admin/reset-password',
+        HydrateFallback : SessionChecking,
+        lazy : lazyPage(() => import('./admin/AdminResetPassword.jsx'), 'AdminResetPassword', guest)
       },
       {
         // Links from staff emails. Public: the one-time token is the credential.

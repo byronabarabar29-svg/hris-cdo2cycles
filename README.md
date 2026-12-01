@@ -25,6 +25,29 @@ connect.
 The HR Careers Portal lives at http://localhost:5173/admin/login. Only accounts in the
 `admins` collection can sign in.
 
+## Docker (production)
+
+The production image builds the Vite client and runs Express as a single service.
+Express serves the built client and the `/api/*` routes on the same origin. MongoDB
+is external (provide your own MongoDB/Atlas URI).
+
+1. Copy `server/.env.docker.example` to `server/.env` and fill in real values.
+   - `MONGODB_URI` must point at your external MongoDB/Atlas instance.
+   - `CLIENT_ORIGIN` must be the public browser origin (e.g. `https://careers.example.com`).
+   - Set strong, distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (32+ chars).
+2. Build and start:
+
+   ```sh
+   docker compose up --build -d
+   ```
+
+3. Open http://localhost:5000. API health check: http://localhost:5000/api/health.
+
+Notes:
+- Uploaded resumes/profile photos are stored in the `uploads` Docker volume mounted at `/app/server/uploads`.
+- The container runs as a non-root user. Do not bake `.env` secrets into the image.
+- If deployed behind TLS termination/reverse proxy, `CLIENT_ORIGIN` should be the HTTPS origin; Express sets `trust proxy` in production for secure cookies.
+
 ## Sample jobs
 
 With MongoDB running, seed a few motorcycle-dealership roles:
