@@ -82,16 +82,28 @@ export function sendStaffInvite({ to, firstName, role, invitedBy, token }) {
   })
 }
 
-/** For the forgot-password flow (no route calls this yet). */
 export function sendPasswordReset({ to, firstName, token }) {
   return send({
     to,
     subject: 'Reset your HR Careers Portal password',
     preheader: 'Use this link to choose a new password.',
     heading: `Hi ${firstName || 'there'},`,
-    paragraphs: ['We received a request to reset the password on your CDO 2 Cycles HR Careers Portal account.'],
+    paragraphs: ['We received a request to reset the password for your CDO 2 Cycles HR Careers Portal account.'],
     details: [{ label: 'Link valid for', value: '1 hour, one use' }],
     action: { label: 'Reset password', url: clientLink('/admin/reset-password', token) },
+    footnote: 'If you did not ask for this, ignore this email. Your password stays the same.',
+  })
+}
+
+export function sendApplicantPasswordReset({ to, firstName, token }) {
+  return send({
+    to,
+    subject: 'Reset your CDO 2 Cycles password',
+    preheader: 'Use this link to choose a new password.',
+    heading: `Hi ${firstName || 'there'},`,
+    paragraphs: ['We received a request to reset the password for your CDO 2 Cycles Careers account.'],
+    details: [{ label: 'Link valid for', value: '1 hour, one use' }],
+    action: { label: 'Reset password', url: clientLink('/reset-password', token) },
     footnote: 'If you did not ask for this, ignore this email. Your password stays the same.',
   })
 }

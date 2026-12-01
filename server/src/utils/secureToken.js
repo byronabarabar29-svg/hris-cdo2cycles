@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000
+export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000
 
 /** SHA-256 of a token. Only this hash is stored, so a database leak can't be replayed. */
 export function hashToken(token) {

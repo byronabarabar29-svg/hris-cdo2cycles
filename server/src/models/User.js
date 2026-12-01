@@ -68,11 +68,22 @@ const userSchema = new mongoose.Schema(
     // company: applicant -> employee -> former_employee (set by Sudo / RST Admin).
     role: { type: String, enum: ['applicant'], default: 'applicant' },
     status: { type: String, enum: USER_STATUSES, default: 'applicant' },
+    tokenVersion: { type: Number, default: 0 },
     dateHired: { type: Date },
     dateSeparated: { type: Date },
     profilePicture: { type: String },
     profilePictureName: { type: String, trim: true, maxlength: 254 },
     credentials: { type: credentialsSchema, default: () => ({}) },
+    passwordReset: {
+      type: new mongoose.Schema(
+        {
+          tokenHash: { type: String },
+          expiresAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -90,10 +101,13 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
   return bcrypt.compare(candidate, this.password)
 }
 
+userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true })
+
 userSchema.set('toJSON', {
   virtuals: true,
   transform(doc, ret) {
     delete ret.password
+    delete ret.passwordReset
     delete ret.__v
     ret.id = String(doc._id)
     return ret

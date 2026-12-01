@@ -53,6 +53,7 @@ const adminSchema = new mongoose.Schema(
     invite: { type: tokenSchema, select: false },
     pendingEmail: { type: String, trim: true, lowercase: true, maxlength: 254, select: false },
     emailChange: { type: tokenSchema, select: false },
+    passwordReset: { type: tokenSchema, select: false },
     tokenVersion: { type: Number, default: 0 },
     passwordChangedAt: { type: Date },
     // Notifications newer than this are "unread" for this staff member.
@@ -63,6 +64,7 @@ const adminSchema = new mongoose.Schema(
 
 adminSchema.index({ 'invite.tokenHash': 1 }, { sparse: true })
 adminSchema.index({ 'emailChange.tokenHash': 1 }, { sparse: true })
+adminSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true })
 
 adminSchema.pre('save', async function hashPassword() {
   if (!this.isModified('password') || !this.password) return
@@ -84,6 +86,7 @@ adminSchema.set('toJSON', {
     delete ret.password
     delete ret.invite
     delete ret.emailChange
+    delete ret.passwordReset
     delete ret.pendingEmail
     delete ret.tokenVersion
     delete ret.notificationsReadAt

@@ -145,6 +145,9 @@ export const api = {
   },
   me: () => http.get('/auth/me'),
   refresh: () => http.post('/auth/refresh'),
+  forgotPassword: (payload) => http.post('/auth/forgot-password', payload),
+  getPasswordReset: (token) => http.get(`/auth/reset-password/${encodeURIComponent(token)}`),
+  resetPassword: (payload) => http.post('/auth/reset-password', payload),
 
   // Applicant accounts
   listUsers: (params = '') => http.get(`/users${params}`),

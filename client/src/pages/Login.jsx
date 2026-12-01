@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import logo from '../../media/images/logo.png'
 import './Login.css'
 import { IoIosArrowRoundBack } from "react-icons/io";
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, setAccessToken } from '../api.js'
 import { notify } from '../utils/notify.js'
 import { isStaff } from '../utils/roles.js'
@@ -97,7 +97,7 @@ export const Login = () => {
             <button type='submit' className='login-submit' disabled={isSubmitting}>
               {isSubmitting ? 'Signing in…' : 'Login'}
             </button>
-            <a className='login-link' href='#'>Forgot Password?</a>
+            <Link className='login-link' to='/forgot-password'>Forgot password?</Link>
           </div>
         </form>
 

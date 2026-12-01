@@ -29,13 +29,13 @@ export const ConfirmEmail = () => {
   }
 
   return (
-    <main className="min-h-screen bg-(--surface-muted) flex items-center justify-center px-4 py-10">
-      <section className="bg-(--surface) w-full max-w-md p-6 sm:p-10 rounded-(--radius-md) border border-(--border) flex flex-col gap-4">
-        <h1 className="text-2xl font-extrabold uppercase text-(--brand)">Confirm your email</h1>
+    <main className="min-h-screen bg-surface-muted) flex items-center justify-center px-4 py-10">
+      <section className="bg-surface w-full max-w-md p-6 sm:p-10 rounded-md border border-border flex flex-col gap-4">
+        <h1 className="text-2xl font-extrabold uppercase text-brand">Confirm your email</h1>
 
         {(state === 'idle' || state === 'working') && (
           <>
-            <p className="text-sm text-(--muted)">Confirm to start using this address for your HR Careers Portal account.</p>
+            <p className="text-sm text-muted">Confirm to start using this address for your HR Careers Portal account.</p>
             <button type="button" className="admin-modal__btn" onClick={confirm} disabled={state === 'working'}>
               {state === 'working' ? 'Confirming…' : 'Confirm email'}
             </button>
@@ -43,7 +43,7 @@ export const ConfirmEmail = () => {
         )}
 
         {state === 'done' && (
-          <p className="text-sm text-(--success) bg-(--success-bg) rounded-(--radius-sm) px-4 py-3" role="status">
+          <p className="text-sm text-success bg-success-bg rounded-radius-sm px-4 py-3" role="status">
             ✓ Your email is now {message}. Please sign in again.
           </p>
         )}
@@ -51,7 +51,7 @@ export const ConfirmEmail = () => {
         {state === 'error' && <ErrorBanner message={message} />}
 
         {(state === 'done' || state === 'error') && (
-          <Link to="/admin/login" className="text-sm font-bold text-(--brand) underline">
+          <Link to="/admin/login" className="text-sm font-bold text-brand underline">
             Go to HR sign in
           </Link>
         )}

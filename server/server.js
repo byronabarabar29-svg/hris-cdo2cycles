@@ -2,6 +2,8 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 // import dotenv from 'dotenv' dotenv.config() // process.env.TEST
 
 import { env } from './src/config/env.js'
@@ -26,7 +28,15 @@ import searchRoutes from './src/routes/searchRoute.js'
 import statisticRoutes from './src/routes/statisticRoute.js'
 import userRoutes from './src/routes/userRoute.js'
 
+const here = path.dirname(fileURLToPath(import.meta.url))
+const clientDist = path.resolve(here, '../client/dist')
+
 const app = express()
+
+if (env.isProduction) {
+  // Required when running behind a reverse proxy/LB so secure cookies and req.ip work.
+  app.set('trust proxy', 1)
+}
 
 app.use(helmet())
 app.use(cors({ origin: env.clientOrigin, credentials: true }))
@@ -44,6 +54,13 @@ app.use('/api/statistics', statisticRoutes)
 app.use('/api/search', searchRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/referrals', referralRoutes)
+
+if (env.isProduction) {
+  app.use(express.static(clientDist, { index: false }))
+  app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'))
+  })
+}
 
 app.use(notFound)
 app.use(errorHandler)

@@ -74,22 +74,22 @@ export const AcceptInvite = () => {
   }
 
   return (
-    <main className="min-h-screen bg-(--surface-muted) flex items-center justify-center px-4 py-10">
-      <section className="bg-(--surface) w-full max-w-xl p-6 sm:p-10 rounded-(--radius-md) border border-(--border)">
+    <main className="min-h-screen bg-surface-muted flex items-center justify-center px-4 py-10">
+      <section className="bg-surface w-full max-w-xl p-6 sm:p-10 rounded-radius-md border border-border">
         <div className="flex justify-center mb-4">
           <img src={logo} alt="CDO 2 Cycles" className="w-20 h-20 object-contain" />
         </div>
-        <h1 className="text-2xl font-extrabold uppercase text-(--brand) text-center">Set up your account</h1>
+        <h1 className="text-2xl font-extrabold uppercase text-brand text-center">Set up your account</h1>
 
         {loadState === 'loading' && (
-          <p className="text-sm text-(--muted) text-center mt-6" role="status">Checking your invitation…</p>
+          <p className="text-sm text-muted text-center mt-6" role="status">Checking your invitation…</p>
         )}
 
         {loadState === 'error' && (
           <div className="mt-6 flex flex-col gap-4">
             <ErrorBanner message={loadError} />
-            <p className="text-sm text-(--muted)">Ask your RST Admin to send you a new invitation.</p>
-            <Link to="/admin/login" className="text-sm font-bold text-(--brand) underline">
+            <p className="text-sm text-muted">Ask your RST Admin to send you a new invitation.</p>
+            <Link to="/admin/login" className="text-sm font-bold text-brand underline">
               Go to HR sign in
             </Link>
           </div>
@@ -97,8 +97,8 @@ export const AcceptInvite = () => {
 
         {loadState === 'ready' && invite && (
           <form className="mt-6 flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
-            <p className="text-sm text-(--muted)">
-              You were invited as <strong className="text-(--ink)">{ROLE_LABELS[invite.role]}</strong>. Enter your
+            <p className="text-sm text-muted">
+              You were invited as <strong className="text-ink">{ROLE_LABELS[invite.role]}</strong>. Enter your
               real full name and choose a password.
             </p>
             <ErrorBanner message={formError} />
