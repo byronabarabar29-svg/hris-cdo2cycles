@@ -51,6 +51,9 @@ export const upload = multer({
   limits: {
     fileSize: env.maxUploadMb * 1024 * 1024,
     files: 4,
+    fields: 20,
+    parts: 40,
+    fieldSize: 10_000,
   },
 })
 
@@ -67,6 +70,9 @@ export const userDocumentUpload = multer({
   limits: {
     fileSize: env.maxUploadMb * 1024 * 1024,
     files: 3,
+    fields: 20,
+    parts: 40,
+    fieldSize: 10_000,
   },
 }).array('documents', 3)
 
@@ -76,6 +82,9 @@ export const profilePictureUpload = multer({
   limits: {
     fileSize: env.profilePhotoMaxMb * 1024 * 1024,
     files: 1,
+    fields: 20,
+    parts: 40,
+    fieldSize: 10_000,
   },
 }).single('profilePicture')
 
@@ -84,4 +93,31 @@ export function safeUploadPath(filename) {
   const base = path.basename(filename)
   if (base !== filename || !/^[a-f0-9-]+\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i.test(base)) return null
   return path.join(uploadDir, base)
+}
+
+/**
+ * Deletes every file multer wrote for this request. Controllers run after
+ * multer has already written to disk, so any failure (validation, permissions,
+ * database) must remove those files instead of leaving orphaned PII behind.
+ * Safe to call when nothing was uploaded.
+ */
+export async function removeUploadedRequestFiles(req) {
+  const files = []
+  if (Array.isArray(req.files)) files.push(...req.files)
+  else if (req.files) files.push(...Object.values(req.files).flat())
+  if (req.file) files.push(req.file)
+
+  await Promise.all(
+    files
+      .filter(Boolean)
+      .map(async (file) => {
+        const filePath = safeUploadPath(file.filename)
+        if (!filePath) return
+        try {
+          await fs.promises.unlink(filePath)
+        } catch (error) {
+          if (error.code !== 'ENOENT') console.error(`Could not delete ${filePath}:`, error.message)
+        }
+      })
+  )
 }

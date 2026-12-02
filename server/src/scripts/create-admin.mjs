@@ -14,7 +14,7 @@ try {
     created: `Sudo account created: ${result.username}`,
     ensured: `Sudo account ready: ${result.username} (password unchanged; use --reset-password to set it from .env)`,
     'password-reset': `Sudo account ready: ${result.username} (password set from ADMIN_PASSWORD; other sessions signed out)`,
-    skipped: 'Nothing done: set ADMIN_USERNAME, ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) in server/.env.',
+    skipped: 'Nothing done: set ADMIN_USERNAME, ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters with a letter and a number) in server/.env.',
   }
   console.log(messages[result.action])
 } catch (error) {

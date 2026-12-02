@@ -24,9 +24,9 @@ function filesFrom(req) {
   const extras = req.files?.additionalFiles || []
   return {
     resume: resume?.filename,
-    resumeName: resume?.originalname,
+    resumeName: cleanString(resume?.originalname, 254),
     additionalFiles: extras.map((file) => file.filename),
-    additionalFileNames: extras.map((file) => file.originalname),
+    additionalFileNames: extras.map((file) => cleanString(file.originalname, 254)),
   }
 }
 

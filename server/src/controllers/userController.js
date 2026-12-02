@@ -117,6 +117,18 @@ export async function updateUser(req, res) {
   if (!canAccess(req, id)) throw new ApiError(403, 'You can only edit your own account.')
 
   const patch = normalizePatch(req.body)
+
+  // Applicants cannot change their login identity here. Without a password
+  // re-check and verification of the new address, a stolen access token could
+  // switch the email and then take the account over through password reset.
+  if (!isStaffRole(req.auth.role)) {
+    for (const field of ['email', 'username']) {
+      if (patch[field] !== undefined) {
+        throw new ApiError(403, 'Email and username cannot be changed here. Contact HR for help.')
+      }
+    }
+  }
+
   if (patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) {
     throw new ApiError(400, 'Enter a valid email address.')
   }

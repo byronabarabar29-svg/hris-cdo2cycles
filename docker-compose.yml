@@ -4,8 +4,11 @@ services:
       context: .
       dockerfile: Dockerfile
     image: cdo2cycles-hr-portal:prod
+    # Bind to loopback only. Never publish :5000 directly: clients could send
+    # their own X-Forwarded-For and spoof req.ip, bypassing rate limits.
+    # Put Nginx/Caddy/Traefik with TLS in front and proxy to 127.0.0.1:5000.
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     env_file:
       - ./server/.env
     environment:
@@ -16,6 +19,7 @@ services:
       # CLIENT_ORIGIN=https://your-domain.example
       # JWT_ACCESS_SECRET=<32+ chars>
       # JWT_REFRESH_SECRET=<32+ chars, different>
+      # TRUST_PROXY=1   # only when a trusted reverse proxy is in front of the app
     volumes:
       - uploads:/app/server/uploads
     restart: unless-stopped

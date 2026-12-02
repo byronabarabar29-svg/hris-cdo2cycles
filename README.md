@@ -35,6 +35,8 @@ is external (provide your own MongoDB/Atlas URI).
    - `MONGODB_URI` must point at your external MongoDB/Atlas instance.
    - `CLIENT_ORIGIN` must be the public browser origin (e.g. `https://careers.example.com`).
    - Set strong, distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (32+ chars).
+   - Set a strong `ADMIN_PASSWORD` (10+ chars, at least one letter and one number).
+     The first Sudo account is only created when none exists yet.
 2. Build and start:
 
    ```sh
@@ -46,7 +48,8 @@ is external (provide your own MongoDB/Atlas URI).
 Notes:
 - Uploaded resumes/profile photos are stored in the `uploads` Docker volume mounted at `/app/server/uploads`.
 - The container runs as a non-root user. Do not bake `.env` secrets into the image.
-- If deployed behind TLS termination/reverse proxy, `CLIENT_ORIGIN` should be the HTTPS origin; Express sets `trust proxy` in production for secure cookies.
+- The app port is bound to `127.0.0.1` on purpose. Put Nginx/Caddy/Traefik with TLS in front and set `TRUST_PROXY=1` so Express only trusts that proxy's `X-Forwarded-For`. Never expose port 5000 directly: clients could spoof their IP and bypass rate limits.
+- If deployed behind TLS termination/reverse proxy, `CLIENT_ORIGIN` should be the HTTPS origin.
 
 ## Sample jobs
 

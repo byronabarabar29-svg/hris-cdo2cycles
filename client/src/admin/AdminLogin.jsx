@@ -128,7 +128,7 @@ export const AdminLogin = () => {
           <div className="flex justify-end">
             <Link
               to="/admin/forgot-password"
-              className="text-sm text-(--brand) hover:text-(--brand-deep) font-medium"
+              className="text-sm text-brand hover:text-brand-deep font-medium"
             >
               Forgot password?
             </Link>
@@ -138,7 +138,7 @@ export const AdminLogin = () => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-(--brand) hover:bg-(--brand-deep) text-white font-semibold py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full bg-brand hover:bg-brand-deep text-white font-semibold py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'Signing in…' : 'Sign In'}
           </button>

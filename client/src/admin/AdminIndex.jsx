@@ -119,28 +119,28 @@ export const AdminIndex = () => {
       value: openJobs.length,
       hint: `${recentJobs.length} posted this week`,
       icon: IoIosBriefcase,
-      iconClass: 'bg-(--info-bg) text-(--info)',
+      iconClass: 'bg-info-bg text-info',
     },
     {
       label: 'New applications',
       value: counts.new,
       hint: `${agedNew} waiting over 3 days`,
       icon: IoIosPeople,
-      iconClass: 'bg-(--warning-bg) text-(--warning)',
+      iconClass: 'bg-(--warning-bg) text-warning',
     },
     {
       label: 'Interviews',
       value: counts.interview,
       hint: 'Currently in interview stage',
       icon: IoIosCalendar,
-      iconClass: 'bg-(--info-bg) text-(--info)',
+      iconClass: 'bg-info-bg text-info',
     },
     {
       label: 'Hired',
       value: hiredCount,
       hint: 'Across all applications',
       icon: IoIosCheckmarkCircle,
-      iconClass: 'bg-(--success-bg) text-(--success)',
+      iconClass: 'bg-(--success-bg) text-success',
     },
   ]
 
@@ -182,13 +182,13 @@ export const AdminIndex = () => {
     <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">Dashboard</h1>
-          <p className="text-sm text-(--muted) mt-1">{today} · Cagayan de Oro City</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-brand">Dashboard</h1>
+          <p className="text-sm text-muted mt-1">{today} · Cagayan de Oro City</p>
         </div>
         <button
           type="button"
           onClick={() => navigate('/admin/applications')}
-          className="inline-flex items-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors"
+          className="inline-flex items-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-brand text-white text-xs font-bold uppercase tracking-wide hover:bg-brand-deep transition-colors"
         >
           View all applications <IoIosArrowForward />
         </button>
@@ -196,12 +196,12 @@ export const AdminIndex = () => {
 
       {loadState === 'error' && (
         <div role="alert" className="mb-6 flex flex-wrap items-center gap-4">
-          <p className="text-sm text-(--danger)">
+          <p className="text-sm text-danger">
             We could not load the dashboard. {loadError} Please try again.
           </p>
           <button
             type="button"
-            className="min-h-11 px-4 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)"
+            className="min-h-11 px-4 rounded-(--radius-pill) border border-brand text-xs font-bold uppercase text-brand"
             onClick={() => setReloadKey((key) => key + 1)}
           >
             Retry
@@ -216,39 +216,39 @@ export const AdminIndex = () => {
 
       <section aria-label="Summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {stats.map((s) => (
-          <div key={s.label} className="bg-white border border-(--border) rounded-(--radius-md) p-5">
+          <div key={s.label} className="bg-white border border-border rounded-md p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-3xl font-extrabold text-(--ink) leading-none">{s.value}</p>
-                <p className="text-xs font-bold uppercase text-(--muted) mt-2">{s.label}</p>
+                <p className="text-3xl font-extrabold text-ink leading-none">{s.value}</p>
+                <p className="text-xs font-bold uppercase text-muted mt-2">{s.label}</p>
               </div>
-              <span className={`inline-flex items-center justify-center w-11 h-11 rounded-(--radius-md) ${s.iconClass}`}>
+              <span className={`inline-flex items-center justify-center w-11 h-11 rounded-md ${s.iconClass}`}>
                 <s.icon size={22} aria-hidden="true" />
               </span>
             </div>
-            <p className="text-sm text-(--muted) mt-3">{s.hint}</p>
+            <p className="text-sm text-muted mt-3">{s.hint}</p>
           </div>
         ))}
       </section>
 
-      <section aria-label="Needs attention" className="bg-white border border-(--border) rounded-(--radius-md) mb-8">
-        <div className="flex items-center gap-2 px-5 py-4 border-b border-(--border)">
-          <IoIosAlert className="text-(--warning)" aria-hidden="true" />
-          <h2 ref={attentionHeadingRef} tabIndex={-1} className="text-sm font-bold uppercase text-(--ink)">
+      <section aria-label="Needs attention" className="bg-white border border-border rounded-md mb-8">
+        <div className="flex items-center gap-2 px-5 py-4 border-b border-border">
+          <IoIosAlert className="text-warning" aria-hidden="true" />
+          <h2 ref={attentionHeadingRef} tabIndex={-1} className="text-sm font-bold uppercase text-ink">
             Needs attention
           </h2>
         </div>
 
         {loadState === 'ready' && attentionItems.length === 0 ? (
-          <p className="flex items-center gap-2 px-5 py-6 text-sm text-(--muted)">
-            <IoIosCheckmarkCircle className="text-(--success)" aria-hidden="true" />
+          <p className="flex items-center gap-2 px-5 py-6 text-sm text-muted">
+            <IoIosCheckmarkCircle className="text-success" aria-hidden="true" />
             All caught up. No items need attention.
           </p>
         ) : (
           <ul>
             {attentionItems.map((item) => (
-              <li key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-(--border) last:border-b-0">
-                <p className="text-sm text-(--ink) max-w-[70ch]">
+              <li key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-border last:border-b-0">
+                <p className="text-sm text-ink max-w-[70ch]">
                   <span className="font-bold">{item.title} · </span>
                   {item.text}
                 </p>
@@ -256,14 +256,14 @@ export const AdminIndex = () => {
                   <button
                     type="button"
                     onClick={() => navigate(item.to)}
-                    className="inline-flex items-center gap-1 min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
+                    className="inline-flex items-center gap-1 min-h-11 text-xs font-bold uppercase text-brand hover:text-brand-deep"
                   >
                     {item.action} <IoIosArrowForward aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={(event) => openResolve(item, event)}
-                    className="inline-flex items-center justify-center min-h-11 px-3 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand) hover:bg-(--info-bg) transition-colors"
+                    className="inline-flex items-center justify-center min-h-11 px-3 rounded-(--radius-pill) border border-brand text-xs font-bold uppercase text-brand hover:bg-info-bg transition-colors"
                   >
                     Dismiss
                   </button>
@@ -274,37 +274,37 @@ export const AdminIndex = () => {
         )}
       </section>
 
-      <section aria-label="Recent applications" className="bg-white border border-(--border) rounded-(--radius-md)">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-(--border)">
-          <h2 className="text-sm font-bold uppercase text-(--ink)">Recent applications</h2>
+      <section aria-label="Recent applications" className="bg-white border border-border rounded-md">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+          <h2 className="text-sm font-bold uppercase text-ink">Recent applications</h2>
           <button
             type="button"
             onClick={() => navigate('/admin/applications')}
-            className="min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
+            className="min-h-11 text-xs font-bold uppercase text-brand hover:text-brand-deep"
           >
             See all
           </button>
         </div>
         {loadState === 'ready' && applications.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-(--muted)">No applications yet.</p>
+          <p className="px-5 py-6 text-sm text-muted">No applications yet.</p>
         ) : (
           <ul>
             {applications.slice(0, 4).map((application) => (
-              <li key={application._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-4 border-b border-(--border) last:border-b-0">
+              <li key={application._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-4 border-b border-border last:border-b-0">
                 <Link to={`/admin/applications/${application._id}`} className="flex items-center gap-3 no-underline min-h-11">
-                  <span aria-hidden="true" className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)">
+                  <span aria-hidden="true" className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-info-bg text-xs font-extrabold text-info">
                     {initialsOf(`${application.firstName || ''} ${application.lastName || ''}`)}
                   </span>
                   <span>
-                    <span className="block font-bold text-(--ink)">
+                    <span className="block font-bold text-ink">
                       {application.firstName} {application.lastName}
                     </span>
-                    <span className="block text-sm text-(--muted)">{application.position}</span>
+                    <span className="block text-sm text-muted">{application.position}</span>
                   </span>
                 </Link>
                 <div className="flex items-center gap-4">
                   <span className={`status ${badgeForStatus(application.status)}`}>{application.status}</span>
-                  <span className="inline-flex items-center gap-1 text-sm text-(--muted)">
+                  <span className="inline-flex items-center gap-1 text-sm text-muted">
                     <IoIosTime aria-hidden="true" /> {relativeTime(application.createdAt)}
                   </span>
                 </div>

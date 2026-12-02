@@ -13,6 +13,22 @@ function isStrongSecret(value) {
   return Boolean(value) && value.length >= 32 && !/^(replace|change|your|xxx)/i.test(value)
 }
 
+/**
+ * Express `trust proxy` value. Defaults to false: only enable it when the app
+ * really sits behind a trusted proxy, otherwise clients can spoof their IP.
+ * Accepts a hop count ("1") or a subnet/name ("loopback"). "true" is treated
+ * as one trusted hop: Express's fully permissive mode lets any client spoof
+ * req.ip, and express-rate-limit rejects it.
+ */
+function parseTrustProxy(value) {
+  if (value === undefined || value === '') return false
+  const text = String(value).trim()
+  if (text === 'true') return 1
+  if (text === 'false') return false
+  if (/^\d+$/.test(text)) return Number(text)
+  return text
+}
+
 const accessSecret = process.env.JWT_ACCESS_SECRET
 const refreshSecret = process.env.JWT_REFRESH_SECRET
 const secretsValid =
@@ -53,6 +69,10 @@ export const env = {
     password: process.env.ADMIN_PASSWORD || '',
   },
   bootstrapAdmin: process.env.BOOTSTRAP_ADMIN !== 'false',
+  // Leave unset when the app is exposed directly. Set to 1 (or your proxy
+  // subnet) only when a trusted reverse proxy is in front and overwrites
+  // X-Forwarded-For; otherwise req.ip can be spoofed to bypass rate limits.
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT) || 465,

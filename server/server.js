@@ -34,8 +34,10 @@ const clientDist = path.resolve(here, '../client/dist')
 const app = express()
 
 if (env.isProduction) {
-  // Required when running behind a reverse proxy/LB so secure cookies and req.ip work.
-  app.set('trust proxy', 1)
+  // Set to true only when a trusted reverse proxy/LB overwrites
+  // X-Forwarded-For. It defaults to false so a directly exposed app cannot be
+  // tricked into trusting a client-supplied IP (which would bypass rate limits).
+  app.set('trust proxy', env.trustProxy)
 }
 
 app.use(helmet())
