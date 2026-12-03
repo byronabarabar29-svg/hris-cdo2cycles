@@ -66,59 +66,150 @@ accounts are bootstrapped from `ADMIN_*` on server startup.
 
 | Collection | Purpose |
 | ---------- | ------- |
-| `users` | Applicant accounts (reserved for the applicant portal; not created by the current apply endpoint). |
-| `admins` | HR staff accounts. |
-| `applications` | Job applications, status, HR timeline and document filenames. |
+| `users` | Applicant accounts (profile, credentials, contact details). |
+| `admins` | HR staff accounts (Sudo, RST Admin, RST Staff), invite and email-change state. |
+| `applications` | Job applications, status, HR timeline, document filenames and review state. |
 | `jobs` | Posted roles with department, location, type, status and `postedBy`. |
+| `examattempts` | Server-graded exam attempts, answers, scores and review/retake state. |
+| `referrals` | Applicant-submitted referrals with consent and rate-limited submission history. |
+
+Notifications are not stored as a separate collection; the API derives them from
+recent application, exam, job and staff activity.
 
 Applicant data is personal data (Philippine Data Privacy Act): password hashes
 are excluded from queries and JSON, uploads are validated by type and size,
-HR routes require an admin access token, and applying requires consent.
+HR routes require an authenticated staff account, and applying requires consent.
+Exam answers are graded on the server; correct answers are only exposed through
+HR review endpoints.
 
 ## API
 
-| Method | Path | Description | Access |
-| ------ | ---- | ----------- | ------ |
-| GET | `/api/health` | Health check | public |
-| POST | `/api/auth/register` | Applicant sign-up; access token + refresh cookie | public |
-| POST | `/api/auth/login` | Sign in (applicant or HR); access token + httpOnly refresh cookie | public |
-| POST | `/api/auth/refresh` | Get a new access token from the refresh cookie | cookie |
-| POST | `/api/auth/logout` | Clear the refresh cookie | public |
-| GET | `/api/auth/me` | Current account | auth |
-| GET/PATCH | `/api/users/:id` | Applicant profile | self/admin |
-| GET | `/api/jobs?status=open\|closed` | List jobs with `applicantCount` | public |
-| POST | `/api/jobs` | Create a job | admin |
-| GET | `/api/jobs/:id` | Get a job | public |
-| PUT / PATCH | `/api/jobs/:id` | Update a job | admin |
-| DELETE | `/api/jobs/:id` | Delete a job (applications remain as history) | admin |
-| POST | `/api/applications` | Apply (multipart, optional résumé + 3 attachments) | public |
-| GET | `/api/applications/mine` | Current applicant’s applications | auth |
-| GET | `/api/applications?status=&q=&job=` | List applications + `counts` | admin |
-| GET | `/api/applications/:id` | Get one application | admin |
-| PUT / PATCH | `/api/applications/:id` | Append an HR note (status is set below) | admin |
-| POST | `/api/applications/:id/status` | Change status after confirming the staff password; records a timeline entry | admin |
-| DELETE | `/api/applications/:id` | Delete application and its files | admin |
-| GET | `/api/applications/:id/resume` | Download résumé | admin |
-| GET | `/api/applications/:id/resume/preview` | Inline résumé for HR preview | admin |
-| GET | `/api/applications/:id/files/:index` | Download attachment | admin |
-| GET | `/api/applications/:id/files/:index/preview` | Inline attachment for HR preview | admin |
-| GET | `/api/admins`, `/api/admins/:id` | List/get HR accounts | admin |
-| GET | `/api/statistics?period=1m\|3m\|6m` | Hiring KPIs, funnel and weekly totals | admin |
-
-All errors are `{ "message": "..." }`. Writes require
+All errors are `{ "message": "..." }`. Writes that require authentication use
 `Authorization: Bearer <accessToken>`; `client/src/api.js` is an axios wrapper
 that handles tokens, refresh and downloads.
-
-`POST /api/applications` accepts `firstName`, `lastName`, `username`, `email`,
-`phone`, `position`, `job` (optional job id), `note`, `consent` and up to four
-files (`resume` plus `additionalFiles`). Files must be PDF, DOC or DOCX and at
-most `MAX_UPLOAD_SIZE_MB` (default 5 MB). They are stored in `server/uploads/`
-(gitignored) and only served through the authenticated download routes.
 
 Access tokens last 15 minutes; the refresh cookie lasts 7 days. Logout clears
 the browser cookie only — there is no server-side token revocation in this
 version.
 
-The careers, apply, login, applicant dashboard, HR and statistics pages are
-wired to these endpoints. `AdminNotifications` and the practice exam still use
-local sample data.
+Access levels: **public** (no token), **cookie** (refresh cookie, no Bearer
+token), **auth** (any signed-in account), **self/owner** (the account or
+application owner, or staff), **staff** (any active HR account: Sudo, RST Admin
+or RST Staff), **manager** (Sudo or RST Admin only).
+
+### Health
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| GET | `/api/health` | Health check | public |
+
+### Auth
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| POST | `/api/auth/register` | Applicant sign-up; access token + refresh cookie | public |
+| POST | `/api/auth/login` | Sign in (applicant or HR); access token + refresh cookie | public |
+| POST | `/api/auth/refresh` | Get a new access token from the refresh cookie | cookie |
+| POST | `/api/auth/logout` | Clear the refresh cookie | public |
+| GET | `/api/auth/me` | Current account | auth |
+| GET | `/api/auth/invite/:token` | Read a staff invite token | public |
+| POST | `/api/auth/invite/accept` | Accept a staff invite | public |
+| POST | `/api/auth/email/confirm` | Confirm a staff email change | public |
+| POST | `/api/auth/forgot-password` | Request a password reset link | public |
+| GET | `/api/auth/reset-password/:token` | Check a password reset token | public |
+| POST | `/api/auth/reset-password` | Reset a password with a token | public |
+
+### Users / applicants
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| GET | `/api/users` | List applicant accounts | staff |
+| GET | `/api/users/:id` | Get an applicant profile | self/staff |
+| PATCH / PUT | `/api/users/:id` | Update an applicant profile | self/staff |
+| PATCH / PUT | `/api/users/:id/credentials` | Update applicant credentials | self/staff |
+| GET | `/api/users/:id/photo` | Get a profile photo | self/staff |
+| POST | `/api/users/:id/photo` | Upload a profile photo | self/staff |
+| PATCH | `/api/users/:id/status` | Set applicant account status | manager |
+| DELETE | `/api/users/:id` | Delete an applicant account | self/staff |
+
+### Jobs
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| GET | `/api/jobs?status=open\|closed` | List jobs with `applicantCount` | public |
+| GET | `/api/jobs/:id` | Get a job | public |
+| POST | `/api/jobs` | Create a job | manager |
+| PATCH / PUT | `/api/jobs/:id` | Update a job | manager |
+| DELETE | `/api/jobs/:id` | Delete a job (applications remain as history) | manager |
+
+### Applications
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| POST | `/api/applications` | Apply (multipart, optional résumé + attachments) | public / optional auth |
+| GET | `/api/applications/mine` | Current applicant’s applications | auth |
+| POST | `/api/applications/mine/:id/files` | Add documents to the applicant’s own application | auth |
+| PATCH | `/api/applications/mine/:id/position` | Update the applicant’s applied position | auth |
+| GET | `/api/applications?status=&q=&job=` | List applications + `counts` | staff |
+| GET | `/api/applications/:id` | Get one application | staff |
+| PATCH / PUT | `/api/applications/:id` | Append an HR note | staff |
+| POST | `/api/applications/:id/status` | Change status after confirming staff password; records a timeline entry | staff |
+| DELETE | `/api/applications/:id` | Delete application and its files | manager |
+| GET | `/api/applications/:id/resume` | Download résumé | owner/staff |
+| GET | `/api/applications/:id/resume/preview` | Inline résumé preview | owner/staff |
+| GET | `/api/applications/:id/files/:index` | Download attachment | owner/staff |
+| GET | `/api/applications/:id/files/:index/preview` | Inline attachment preview | owner/staff |
+
+`POST /api/applications` accepts `firstName`, `lastName`, `username`, `email`,
+`phone`, `position`, `job` (optional job id), `note`, `consent`, optional
+`source`, and up to four files (`resume` plus `additionalFiles`). Files must be
+PDF, DOC or DOCX and at most `MAX_UPLOAD_SIZE_MB` (default 5 MB). They are
+stored in `server/uploads/` (gitignored) and only served through the
+authenticated download/preview routes.
+
+### Exams
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| GET | `/api/exams/applications/:id` | Get the applicant exam state | applicant owner |
+| POST | `/api/exams/applications/:id/start` | Start an exam attempt | applicant owner |
+| POST | `/api/exams/applications/:id/submit` | Submit an exam attempt for server grading | applicant owner |
+| POST | `/api/exams/applications/:id/approve-credentials` | Approve credentials for exam eligibility | staff |
+| POST | `/api/exams/applications/:id/allow-exam` | Allow exam access | staff |
+| GET | `/api/exams/applications/:id/credentials-review` | Get credential review details | staff |
+| GET | `/api/exams/applications/:id/attempts` | List attempts for an application | staff |
+| GET | `/api/exams/attempts` | List exam attempts | staff |
+| GET | `/api/exams/attempts/:id/review` | Review an attempt with answer sheet | staff |
+| POST | `/api/exams/attempts/:id/grant-retake` | Grant a retake | staff |
+
+### HR, search, notifications and referrals
+
+| Method | Path | Description | Access |
+| ------ | ---- | ----------- | ------ |
+| GET | `/api/admins/me` | Current staff account | staff |
+| PATCH | `/api/admins/me` | Update current staff account | staff |
+| POST | `/api/admins/me/password` | Change current staff password | staff |
+| POST | `/api/admins/me/email` | Request a staff email change | staff |
+| GET | `/api/admins` | List HR accounts | staff |
+| GET | `/api/admins/:id` | Get an HR account | staff |
+| POST | `/api/admins/invite` | Invite a staff account | manager |
+| PATCH | `/api/admins/:id` | Update a staff account | manager |
+| POST | `/api/admins/:id/resend-invite` | Resend a staff invite | manager |
+| DELETE | `/api/admins/:id/invite` | Revoke a staff invite | manager |
+| GET | `/api/search/people?q=` | Search applicants/employees by name (staff group for managers only; 2+ characters) | staff |
+| GET | `/api/notifications` | List derived HR notifications (last 14 days) | staff |
+| GET | `/api/notifications/summary` | Notification summary/counts | staff |
+| POST | `/api/notifications/read` | Mark notifications as read | staff |
+| GET | `/api/statistics?period=1m\|3m\|6m` | Hiring KPIs, funnel and weekly totals (default `6m`) | staff |
+| POST | `/api/referrals` | Create an applicant referral | auth |
+
+## Current product notes
+
+- The careers, apply, login, applicant dashboard, HR, exam review and statistics
+  pages are wired to the API.
+- HR notifications are derived from recent activity and surfaced through the
+  notification bell and notifications page.
+- Exam question sets are server-owned and attempts are graded by the API; the
+  current question bank still contains placeholder content in
+  `server/data/exams.json` and should be replaced with role-specific questions
+  before using exam results for hiring decisions.
