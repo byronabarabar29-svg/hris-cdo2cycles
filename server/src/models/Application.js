@@ -61,6 +61,10 @@ const examStateSchema = new mongoose.Schema(
       enum: ['locked', 'ready', 'in_progress', 'submitted', 'passed', 'failed'],
       default: 'locked',
     },
+    // Pinned at "allow exam" time. New database exams use `exam` + `examVersion`;
+    // the string pair stays for applications created before the exam builder.
+    exam: { type: mongoose.Schema.Types.ObjectId, ref: 'Exam' },
+    examVersion: { type: Number, min: 1 },
     setKey: { type: String, trim: true },
     setVersion: { type: String, trim: true },
     attempts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ExamAttempt' }],

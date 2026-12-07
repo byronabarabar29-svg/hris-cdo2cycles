@@ -204,6 +204,18 @@ export const api = {
   grantExamRetake: (attemptId, note) =>
     http.post(`/exams/attempts/${attemptId}/grant-retake`, { note }),
 
+  // Exam builder (HR). Publishing is manager-only on the server.
+  listExamRoles: () => http.get('/exams/admin/roles'),
+  listAdminExams: () => http.get('/exams/admin/exams'),
+  getAdminExam: (id) => http.get(`/exams/admin/exams/${id}`),
+  createExam: (payload) => http.post('/exams/admin/exams', payload),
+  updateAdminExam: (id, patch) => http.patch(`/exams/admin/exams/${id}`, patch),
+  publishExam: (id) => http.post(`/exams/admin/exams/${id}/publish`),
+  newExamVersion: (id) => http.post(`/exams/admin/exams/${id}/new-version`),
+  deleteExam: (id) => http.delete(`/exams/admin/exams/${id}`),
+  generateExamQuestions: (id, payload) =>
+    http.post(`/exams/admin/exams/${id}/generate`, payload, { timeout: 70000 }),
+
   // Referrals
   createReferral: (referral) => http.post('/referrals', referral),
 

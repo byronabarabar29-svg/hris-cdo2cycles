@@ -81,6 +81,15 @@ export const env = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || process.env.SMTP_USER || '',
   },
+  // Optional exam question generation. Leave AI_API_KEY empty to keep the AI
+  // tab in the exam builder disabled. Any OpenAI-compatible endpoint works
+  // (OpenAI, OpenRouter, Groq, a local gateway) by changing AI_BASE_URL.
+  ai: {
+    apiKey: process.env.AI_API_KEY || '',
+    provider: process.env.AI_PROVIDER || 'openai',
+    baseUrl: (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+    model: process.env.AI_MODEL || 'gpt-4o-mini',
+  },
   maxUploadMb: Number(process.env.MAX_UPLOAD_SIZE_MB) || 5,
   profilePhotoMaxMb: Number(process.env.PROFILE_PHOTO_MAX_MB) || 2,
 }

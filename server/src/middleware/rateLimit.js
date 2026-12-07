@@ -58,3 +58,10 @@ export const pollLimiter = limiter({
   limit: 60,
   message: 'Too many requests. Please wait a moment.',
 })
+
+/** AI question generation is slow and costs money; keep it deliberate. */
+export const aiLimiter = limiter({
+  windowMs: 60 * 1000,
+  limit: 5,
+  message: 'Too many AI generation requests. Wait a minute and try again.',
+})

@@ -13,7 +13,7 @@ const filePath = path.resolve(
   '../../data/exams.json'
 )
 
-const normalizeKey = (value = '') =>
+export const normalizeKey = (value = '') =>
   String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 function load() {
@@ -110,16 +110,19 @@ export const publicQuestions = (set) =>
 export const answerKey = (set) => set.questions.map((question) => question.answer)
 
 /** Grade on the server. `answers` is one selected index per question, -1 when unanswered. */
-export function grade(set, answers) {
+export function grade(set, answers, passingPercent = config.passingPercent) {
   const key = answerKey(set)
   const score = key.reduce(
     (total, correct, index) => total + (answers[index] === correct ? 1 : 0),
     0
   )
   const total = key.length
+  const percent = Number.isFinite(Number(passingPercent))
+    ? Number(passingPercent)
+    : config.passingPercent
   return {
     score,
     total,
-    passed: score >= Math.ceil((total * config.passingPercent) / 100),
+    passed: score >= Math.ceil((total * percent) / 100),
   }
 }

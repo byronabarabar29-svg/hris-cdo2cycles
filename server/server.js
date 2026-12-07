@@ -10,6 +10,7 @@ import { env } from './src/config/env.js'
 import { connectDB, disconnectDB, ensureDatabase } from './src/config/db.js'
 import { Admin } from './src/models/Admin.js'
 import { Application } from './src/models/Application.js'
+import { Exam } from './src/models/Exam.js'
 import { ExamAttempt } from './src/models/ExamAttempt.js'
 import { Job } from './src/models/Job.js'
 import { Referral } from './src/models/Referral.js'
@@ -18,6 +19,7 @@ import { errorHandler, notFound } from './src/middleware/error.js'
 import { ensureSudo, migrateAccounts } from './src/config/bootstrap.js'
 import { verifyMailer } from './src/utils/mailer.js'
 import adminRoutes from './src/routes/adminRoute.js'
+import adminExamRoutes from './src/routes/adminExamRoute.js'
 import applicationRoutes from './src/routes/applicationRoute.js'
 import authRoutes from './src/routes/authRoute.js'
 import examRoutes from './src/routes/examRoute.js'
@@ -51,6 +53,7 @@ app.use('/api/users', userRoutes)
 app.use('/api/admins', adminRoutes)
 app.use('/api/jobs', jobRoutes)
 app.use('/api/applications', applicationRoutes)
+app.use('/api/exams/admin', adminExamRoutes)
 app.use('/api/exams', examRoutes)
 app.use('/api/statistics', statisticRoutes)
 app.use('/api/search', searchRoutes)
@@ -71,7 +74,7 @@ let server
 
 try {
   await connectDB()
-  const { created } = await ensureDatabase([User, Admin, Job, Application, ExamAttempt, Referral])
+  const { created } = await ensureDatabase([User, Admin, Job, Application, Exam, ExamAttempt, Referral])
   if (created.length) {
     console.log(`Created collections: ${created.join(', ')}`)
   }

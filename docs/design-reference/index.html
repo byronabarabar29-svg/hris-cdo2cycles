@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="../../client/src/pages/Index.css" />
   <link rel="stylesheet" href="../../client/src/admin/admin-modal.css" />
   <link rel="stylesheet" href="../../client/src/admin/pages/AdminExams.css" />
+  <link rel="stylesheet" href="../../client/src/admin/exams-components/ExamEditor.css" />
   <link rel="stylesheet" href="../../client/src/components/DatePicker.css" />
   <link rel="stylesheet" href="../../client/src/components/shell/AppShell.css" />
   <link rel="stylesheet" href="../../client/src/admin/components/GlobalSearch.css" />
@@ -55,6 +56,7 @@
         <li><a href="#document-preview">Document preview</a></li>
         <li><a href="#exam">Exam states</a></li>
         <li><a href="#exam-review">Exam review</a></li>
+        <li><a href="#exam-builder">Exam builder</a></li>
         <li><a href="#answer-sheet">Answer sheet</a></li>
         <li><a href="#referral">Referral form</a></li>
         <li><a href="#roles">Browse roles</a></li>
@@ -641,6 +643,87 @@
             <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close review</button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- EXAM BUILDER -->
+    <section id="exam-builder" class="ref-section" data-shot>
+      <h2>Exam builder</h2>
+      <p class="ref-lead">HR exam authoring from <code>ExamEditor.jsx</code> and <code>ExamEditor.css</code>: manual and AI question sources, a question card with four options, the read-only review with the correct answer highlighted, and the inactive AI notice. Publishing needs exactly 50 questions and a manager role.</p>
+      <div class="demo container" inert>
+        <div class="exam-editor" style="padding:0">
+          <div class="exam-editor__meta" aria-label="Exam details">
+            <span>Version 2</span>
+            <span class="status status--warning">Draft</span>
+            <span>12 of 50 questions</span>
+          </div>
+          <div class="exam-editor__tabs" aria-label="Question source" style="margin-top:var(--space-16)">
+            <button type="button" class="exam-editor__tab is-active" aria-pressed="true">Manual questions</button>
+            <button type="button" class="exam-editor__tab" aria-pressed="false">Generate with AI (inactive)</button>
+          </div>
+          <ol class="exam-question-list">
+            <li class="exam-question">
+              <div class="exam-question__head">
+                <h3 class="exam-question__legend">Question 1</h3>
+                <button type="button" class="exam-question__remove">Remove</button>
+              </div>
+              <div class="admin-modal__field">
+                <label for="spec-question-prompt">Question prompt (required)</label>
+                <textarea id="spec-question-prompt" rows="2">A customer reports a squealing front brake. What should you check first?</textarea>
+              </div>
+              <fieldset class="exam-question__options">
+                <legend>Options (required). Choose the correct answer.</legend>
+                <div class="exam-option">
+                  <input type="radio" name="spec-answer" aria-label="Mark option A as the correct answer" />
+                  <span class="exam-option__letter" aria-hidden="true">A</span>
+                  <input class="exam-option__text" type="text" value="Brake pad wear" aria-label="Option A" />
+                </div>
+                <div class="exam-option is-correct">
+                  <input type="radio" name="spec-answer" checked aria-label="Mark option B as the correct answer" />
+                  <span class="exam-option__letter" aria-hidden="true">B</span>
+                  <input class="exam-option__text" type="text" value="Brake pad thickness and rotor wear" aria-label="Option B" />
+                  <span class="exam-option__badge">Correct</span>
+                </div>
+                <div class="exam-option">
+                  <input type="radio" name="spec-answer" aria-label="Mark option C as the correct answer" />
+                  <span class="exam-option__letter" aria-hidden="true">C</span>
+                  <input class="exam-option__text" type="text" value="Engine oil level" aria-label="Option C" />
+                </div>
+                <div class="exam-option">
+                  <input type="radio" name="spec-answer" aria-label="Mark option D as the correct answer" />
+                  <span class="exam-option__letter" aria-hidden="true">D</span>
+                  <input class="exam-option__text" type="text" value="Tire pressure" aria-label="Option D" />
+                </div>
+              </fieldset>
+            </li>
+          </ol>
+          <p class="admin-modal__note" style="margin-top:var(--space-16)">
+            AI generation is inactive. Add <code>AI_API_KEY</code> to the server environment to enable it. Manual entry works without it.
+          </p>
+          <div class="exam-editor__actions" style="margin-top:var(--space-16)">
+            <p class="exam-editor__action-note">38 more questions needed before publishing.</p>
+            <div class="exam-editor__action-buttons">
+              <button type="button" class="exam-editor__btn exam-editor__btn--ghost">Save draft</button>
+              <button type="button" class="exam-editor__btn exam-editor__btn--primary">Review and publish</button>
+            </div>
+          </div>
+        </div>
+
+        <ol class="exam-review-list" style="margin-top:var(--space-24)">
+          <li class="exam-review-question">
+            <div class="exam-review-question__head">
+              <p class="exam-review-question__number">Question 1</p>
+              <span class="status status--success">Correct answer: B</span>
+            </div>
+            <p class="exam-review-question__prompt">A customer reports a squealing front brake. What should you check first?</p>
+            <ul class="exam-review-options">
+              <li><span class="exam-review-option__letter" aria-hidden="true">A</span><span class="exam-review-option__text">Brake pad wear</span></li>
+              <li class="is-correct"><span class="exam-review-option__letter" aria-hidden="true">B</span><span class="exam-review-option__text">Brake pad thickness and rotor wear</span><span class="exam-review-option__badge">Correct</span></li>
+              <li><span class="exam-review-option__letter" aria-hidden="true">C</span><span class="exam-review-option__text">Engine oil level</span></li>
+              <li><span class="exam-review-option__letter" aria-hidden="true">D</span><span class="exam-review-option__text">Tire pressure</span></li>
+            </ul>
+          </li>
+        </ol>
       </div>
     </section>
 

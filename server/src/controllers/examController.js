@@ -8,11 +8,11 @@ import {
   examSettings,
   defaultSetKey,
   findSetKey,
-  getSet,
   grade,
   publicQuestions,
   answerKey,
 } from '../config/exams.js'
+import { findPublishedExam, setForApplication, setForAttempt } from '../services/examSets.js'
 import {
   clientPage,
   sendCredentialsApprovedEmail,
@@ -124,12 +124,22 @@ export async function allowExam(req, res) {
   }
 
   const settings = examSettings()
+  const published = await findPublishedExam(application.position)
   const byName = await actorName(req)
   const at = new Date()
 
   exam.status = 'ready'
-  exam.setKey = findSetKey(application.position) || defaultSetKey()
-  exam.setVersion = String(settings.version)
+  if (published) {
+    exam.exam = published._id
+    exam.examVersion = published.version
+    exam.setKey = published.roleKey
+    exam.setVersion = String(published.version)
+  } else {
+    exam.exam = undefined
+    exam.examVersion = undefined
+    exam.setKey = findSetKey(application.position) || defaultSetKey()
+    exam.setVersion = String(settings.version)
+  }
   application.timeline.push({
     status: application.status,
     note: 'Exam access allowed.',
@@ -167,7 +177,7 @@ export async function getCredentialsReview(req, res) {
   const userExists = await User.exists({ _id: application.user })
   if (!userExists) throw new ApiError(404, 'Applicant account not found.')
 
-  const setKey = findSetKey(application.position) || defaultSetKey()
+  const set = await setForApplication(application)
   const exam = application.review?.exam || {}
   res.json({
     status: application.review?.credentials?.status || 'pending',
@@ -176,8 +186,10 @@ export async function getCredentialsReview(req, res) {
     examStatus: exam.status || 'locked',
     examAllowed: ['ready', 'in_progress'].includes(exam.status) || Boolean(exam.attempts?.length),
     attemptsUsed: exam.attempts?.length || 0,
-    examSetKey: setKey,
-    usingDefaultSet: setKey === defaultSetKey(),
+    examSetKey: set?.setKey || exam.setKey || findSetKey(application.position) || defaultSetKey(),
+    examSetTitle: set?.title || '',
+    examSetVersion: set?.version || exam.setVersion || '',
+    usingDefaultSet: !exam.exam && (set?.setKey || exam.setKey) === defaultSetKey(),
   })
 }
 
@@ -256,19 +268,21 @@ export async function getApplicantExam(req, res) {
   const active = attempts.find((item) => !item.submittedAt)
   const latest = attempts.find((item) => item.submittedAt)
   const settings = examSettings()
-  const set = exam.setKey ? getSet(exam.setKey, exam.setVersion) : null
+  const set = await setForApplication(application)
+  const passingPercent = set?.passingPercent || settings.passingPercent
+  const durationMinutes = set?.durationMinutes || settings.durationMinutes
 
   res.json({
     credentialsApproved: application.review?.credentials?.status === 'approved',
     examStatus: exam.status || 'locked',
-    setKey: exam.setKey || '',
+    setKey: exam.setKey || set?.setKey || '',
     setTitle: set?.title || '',
-    usingPlaceholder: Boolean(exam.setKey) && exam.setKey === defaultSetKey(),
+    usingPlaceholder: !exam.exam && (exam.setKey || set?.setKey) === defaultSetKey(),
     questionCount: set?.questions.length || null,
     secondChanceGranted: Boolean(exam.secondChance?.granted),
     attemptsUsed: attempts.length,
-    passingPercent: settings.passingPercent,
-    durationMinutes: settings.durationMinutes,
+    passingPercent,
+    durationMinutes,
     activeAttempt: active
       ? {
           id: String(active._id),
@@ -310,20 +324,22 @@ export async function startExam(req, res) {
       throw new ApiError(403, 'Your exam was submitted. HR will review it before any retake is offered.')
     }
 
-    const setKey = exam.setKey
-    const set = getSet(setKey, exam.setVersion)
+    const set = await setForApplication(application)
     if (!set) throw new ApiError(500, 'The question set for this exam is no longer available.')
     const now = new Date()
     const settings = examSettings()
+    const durationMinutes = set.durationMinutes || settings.durationMinutes
 
     attempt = await ExamAttempt.create({
       application: application._id,
       user: application.user,
       attempt: (exam.attempts?.length || 0) + 1,
-      setKey,
-      setVersion: String(exam.setVersion || settings.version),
+      exam: exam.exam || undefined,
+      examVersion: exam.examVersion || undefined,
+      setKey: set.setKey,
+      setVersion: set.version,
       startedAt: now,
-      expiresAt: new Date(now.getTime() + settings.durationMinutes * 60 * 1000),
+      expiresAt: new Date(now.getTime() + durationMinutes * 60 * 1000),
       answers: Array(set.questions.length).fill(-1),
       total: set.questions.length,
     })
@@ -332,7 +348,7 @@ export async function startExam(req, res) {
     await application.save()
   }
 
-  const set = getSet(attempt.setKey, attempt.setVersion)
+  const set = await setForAttempt(attempt)
   if (!set) throw new ApiError(500, 'The question set for this exam is no longer available.')
 
   res.json({
@@ -340,8 +356,8 @@ export async function startExam(req, res) {
     attempt: attempt.attempt,
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
-    passingPercent: examSettings().passingPercent,
-    durationMinutes: examSettings().durationMinutes,
+    passingPercent: set.passingPercent || examSettings().passingPercent,
+    durationMinutes: set.durationMinutes || examSettings().durationMinutes,
     questions: publicQuestions(set),
     answers: attempt.answers || [],
   })
@@ -359,7 +375,7 @@ export async function submitExam(req, res) {
   }).sort({ attempt: -1 })
   if (!attempt) throw new ApiError(400, 'There is no exam in progress to submit.')
 
-  const set = getSet(attempt.setKey, attempt.setVersion)
+  const set = await setForAttempt(attempt)
   if (!set) throw new ApiError(500, 'The question set for this exam is no longer available.')
 
   const answers = req.body?.answers
@@ -372,7 +388,7 @@ export async function submitExam(req, res) {
   if (!valid) throw new ApiError(400, 'One or more answers are not valid. Try again.')
 
   const now = new Date()
-  const result = grade(set, answers)
+  const result = grade(set, answers, set.passingPercent)
   attempt.answers = answers
   attempt.score = result.score
   attempt.total = result.total
@@ -407,7 +423,7 @@ export async function reviewAttempt(req, res) {
   const application = await Application.findById(attempt.application).select('firstName lastName position status review')
   if (!application) throw new ApiError(404, 'Application not found.')
 
-  const set = getSet(attempt.setKey, attempt.setVersion)
+  const set = await setForAttempt(attempt)
   if (!set) throw new ApiError(500, 'The question set for this attempt is no longer available.')
 
   const reviewer = attempt.reviewedBy
@@ -431,8 +447,8 @@ export async function reviewAttempt(req, res) {
     late: Boolean(attempt.late),
     score: attempt.score,
     total: attempt.total,
-    passingPercent: settings.passingPercent,
-    durationMinutes: settings.durationMinutes,
+    passingPercent: set.passingPercent || settings.passingPercent,
+    durationMinutes: set.durationMinutes || settings.durationMinutes,
     passed: Boolean(attempt.passed),
     reviewedAt: attempt.reviewedAt || null,
     reviewedByName: reviewer ? `${reviewer.firstName} ${reviewer.lastName}`.trim() : '',

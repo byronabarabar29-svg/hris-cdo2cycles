@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   LuArrowUpRight,
   LuBookOpen,
@@ -7,12 +7,18 @@ import {
   LuCircleCheck,
   LuClipboardCheck,
   LuClock,
+  LuPlus,
   LuRefreshCw,
   LuSearch,
   LuX,
 } from 'react-icons/lu'
+import { FaTrash } from "react-icons/fa";
 import { api } from '../../api.js'
 import { SkeletonList } from '../../components/SkeletonList.jsx'
+import { useSession } from '../../layout/SessionGuard.jsx'
+import { isManager } from '../../utils/roles.js'
+import { notify } from '../../utils/notify.js'
+import { ExamCreateModal } from '../exams-components/ExamCreateModal.jsx'
 import '../admin-modal.css'
 import './AdminExams.css'
 
@@ -61,6 +67,12 @@ const outcomeClass = (outcome) =>
     'Retake granted': 'status--warning',
   })[outcome] || ''
 
+const examStatusLabel = (status) =>
+  ({ draft: 'Draft', published: 'Published', archived: 'Archived' })[status] || status
+
+const statusClassOf = (status) =>
+  ({ draft: 'status--warning', published: 'status--success', archived: '' })[status] || ''
+
 const initialsOf = (name) =>
   String(name)
     .split(' ')
@@ -88,11 +100,17 @@ const reviewButtonClass =
 const primaryButtonClass =
   'inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) bg-(--brand) text-(--on-brand) text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) disabled:opacity-50 disabled:cursor-not-allowed'
 
+const dangerButtonClass =
+  'inline-flex min-h-11 items-center justify-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--danger) text-xs font-bold uppercase tracking-wide text-(--danger) hover:bg-(--danger-bg) disabled:opacity-50 disabled:cursor-not-allowed'
+
 /** HR-wide attempt list. Review opens one dialog with an overview and an
     answer-sheet view; `?attempt=<id>` lets profile/notification links land
     straight in that dialog. */
 export const AdminExams = () => {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { user } = useSession()
+  const canManageExams = isManager(user)
   const attemptParam = searchParams.get('attempt')
   const dialogRef = useRef(null)
   const triggerRef = useRef(null)
@@ -106,6 +124,13 @@ export const AdminExams = () => {
   const [query, setQuery] = useState('')
   const [resultFilter, setResultFilter] = useState('All')
 
+  const [examSets, setExamSets] = useState([])
+  const [examSetsState, setExamSetsState] = useState('loading')
+  const [examSetsError, setExamSetsError] = useState('')
+  const [examFilter, setExamFilter] = useState('all')
+  const [examBusy, setExamBusy] = useState('')
+  const [createOpen, setCreateOpen] = useState(false)
+
   const [detail, setDetail] = useState(null)
   const [detailState, setDetailState] = useState('idle')
   const [detailError, setDetailError] = useState('')
@@ -113,6 +138,29 @@ export const AdminExams = () => {
   const [detailBusy, setDetailBusy] = useState(false)
   const [detailReloadKey, setDetailReloadKey] = useState(0)
   const [view, setView] = useState('overview')
+
+  useEffect(() => {
+    let active = true
+    setExamSetsState('loading')
+    setExamSetsError('')
+
+    api
+      .listAdminExams()
+      .then((data) => {
+        if (!active) return
+        setExamSets(data.items || [])
+        setExamSetsState('ready')
+      })
+      .catch((requestError) => {
+        if (!active) return
+        setExamSetsError(requestError.message)
+        setExamSetsState('error')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [reloadKey])
 
   useEffect(() => {
     let active = true
@@ -197,6 +245,11 @@ export const AdminExams = () => {
     })
   }, [items, query, resultFilter])
 
+  const filteredExams = useMemo(
+    () => examSets.filter((exam) => examFilter === 'all' || exam.status === examFilter),
+    [examSets, examFilter]
+  )
+
   const summary = [
     { label: 'Attempts', value: counts.total, hint: 'Started or submitted' },
     { label: 'In progress', value: counts.inProgress, hint: 'Timer running or paused' },
@@ -260,6 +313,56 @@ export const AdminExams = () => {
     setResultFilter('All')
   }
 
+  const reloadExams = () => setReloadKey((key) => key + 1)
+
+  const startNewVersion = async (exam) => {
+    const { isConfirmed } = await Swal.fire({
+      icon: 'question',
+      title: 'Create a new draft version',
+      text: `Copy ${exam.title} v${exam.version} into a new editable draft? Applicants keep the current version until the new one is published.`,
+      showCancelButton: true,
+      confirmButtonText: 'Create draft',
+      cancelButtonText: 'Cancel',
+      reverseButtons: true,
+    })
+    if (!isConfirmed) return
+
+    setExamBusy(exam.id)
+    try {
+      const created = await api.newExamVersion(exam.id)
+      notify('success', 'Draft version created', `Editing ${created.title} v${created.version}.`)
+      navigate(`/admin/exams/${created.id}/edit`)
+    } catch (requestError) {
+      notify('error', 'Could not create a new version', requestError.message)
+      setExamBusy('')
+    }
+  }
+
+  const removeExam = async (exam) => {
+    const { isConfirmed } = await Swal.fire({
+      icon: 'warning',
+      title: 'Delete exam',
+      text: `Delete ${exam.title} v${exam.version}? This cannot be undone.`,
+      showCancelButton: true,
+      confirmButtonText: 'Delete exam',
+      cancelButtonText: 'Cancel',
+      reverseButtons: true,
+      focusCancel: true,
+    })
+    if (!isConfirmed) return
+
+    setExamBusy(exam.id)
+    try {
+      await api.deleteExam(exam.id)
+      notify('success', 'Exam deleted', `${exam.title} v${exam.version} was removed.`)
+      reloadExams()
+    } catch (requestError) {
+      notify('error', 'Could not delete exam', requestError.message)
+    } finally {
+      setExamBusy('')
+    }
+  }
+
   const grantRetake = async () => {
     if (!detail?.canGrantRetake) return
     setDetailBusy(true)
@@ -289,18 +392,176 @@ export const AdminExams = () => {
         <div className="exam-page__heading">
           <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">Exams</h1>
           <p className="exam-page__subtitle">
-            Review every attempt, score and answer sheet. Correct answers stay on the server until you
-            open a review.
+            Build the exam for each role, review every attempt, score and answer sheet. Correct answers
+            stay on the server until a staff member opens a review.
           </p>
         </div>
-        {settings && (
-          <div className="exam-page__settings" aria-label="Exam settings">
-            <span>Version {settings.version}</span>
-            <span>{settings.passingPercent}% to pass</span>
-            <span>{settings.durationMinutes}-minute time limit</span>
+        <div className="flex flex-wrap items-start gap-(--space-8)">
+          {settings && (
+            <div className="exam-page__settings" aria-label="Exam settings">
+              <span>Version {settings.version}</span>
+              <span>{settings.passingPercent}% to pass</span>
+              <span>{settings.durationMinutes}-minute time limit</span>
+            </div>
+          )}
+          <button type="button" className={primaryButtonClass} onClick={() => setCreateOpen(true)}>
+            <LuPlus aria-hidden="true" /> Create exam
+          </button>
+        </div>
+      </div>
+
+      <section aria-labelledby="exam-sets-heading" className="exam-page__sets">
+        <div className="exam-page__toolbar">
+          <div className="exam-page__toolbar-head">
+            <h2 id="exam-sets-heading">Role exams</h2>
+            <p className="exam-page__count">
+              {examSetsState === 'ready'
+                ? `${filteredExams.length} of ${examSets.length} exam${examSets.length === 1 ? '' : 's'}`
+                : ''}
+            </p>
+          </div>
+          {examSetsState === 'ready' && examSets.length > 0 && (
+            <div className="exam-page__filters">
+              <select
+                aria-label="Filter role exams by status"
+                value={examFilter}
+                onChange={(event) => setExamFilter(event.target.value)}
+              >
+                <option value="all">All statuses</option>
+                <option value="draft">Drafts</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {examSetsState === 'loading' && <SkeletonList framed rows={2} label="Loading role exams…" />}
+
+        {examSetsState === 'error' && (
+          <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
+            <p className="text-sm text-(--danger)">We could not load role exams. {examSetsError}</p>
+            <button
+              type="button"
+              className={`mt-(--space-14) ${reviewButtonClass}`}
+              onClick={reloadExams}
+            >
+              <LuRefreshCw aria-hidden="true" /> Retry
+            </button>
           </div>
         )}
-      </div>
+
+        {examSetsState === 'ready' && examSets.length === 0 && (
+          <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
+            <p className="text-sm text-(--ink)">
+              No role exams yet. Use Create exam to pick a role and add its questions.
+            </p>
+          </div>
+        )}
+
+        {examSetsState === 'ready' && examSets.length > 0 && filteredExams.length === 0 && (
+          <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
+            <p className="text-sm text-(--ink)">No exams match this filter.</p>
+            <button
+              type="button"
+              className={`mt-(--space-14) ${reviewButtonClass}`}
+              onClick={() => setExamFilter('all')}
+            >
+              Show all statuses
+            </button>
+          </div>
+        )}
+
+        {examSetsState === 'ready' && filteredExams.length > 0 && (
+          <div className="exam-admin-table-wrap">
+            <table className="exam-admin-table exam-admin-table--exams">
+              <thead>
+                <tr>
+                  <th scope="col">Role</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Questions</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="exam-admin-table__action">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredExams.map((exam) => {
+                  const isDraft = exam.status === 'draft'
+                  const canDelete = isDraft || canManageExams
+                  const deleteBlocked = !isDraft && exam.inUse
+                  return (
+                    <tr key={exam.id}>
+                      <td data-label="Role" className="exam-admin-table__applicant">
+                        <span className="block font-bold text-(--ink)">{exam.roleLabel}</span>
+                        <span className="block text-sm text-(--muted)">{exam.roleKey}</span>
+                      </td>
+                      <td data-label="Title">{exam.title}</td>
+                      <td data-label="Version">v{exam.version}</td>
+                      <td data-label="Questions">{exam.questionCount} of 50</td>
+                      <td data-label="Status">
+                        <span className={`status ${statusClassOf(exam.status)}`}>
+                          {examStatusLabel(exam.status)}
+                        </span>
+                      </td>
+                      <td className="exam-admin-table__action">
+                        <div className="exam-admin-table__actions">
+                          <Link
+                            to={isDraft ? `/admin/exams/${exam.id}/edit` : `/admin/exams/${exam.id}/review`}
+                            className={reviewButtonClass}
+                          >
+                            {isDraft ? 'Edit draft' : 'View'}
+                          </Link>
+                          {!isDraft && (
+                            <button
+                              type="button"
+                              className={reviewButtonClass}
+                              onClick={() => startNewVersion(exam)}
+                              disabled={examBusy === exam.id}
+                              aria-label={`Create a new draft version of ${exam.title} v${exam.version}`}
+                            >
+                              {examBusy === exam.id ? 'Creating…' : 'New version'}
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className={dangerButtonClass}
+                              onClick={() => removeExam(exam)}
+                              disabled={examBusy === exam.id || deleteBlocked}
+                              title={
+                                deleteBlocked
+                                  ? 'Linked to applicant records; keep it so past attempts and exam access stay reviewable.'
+                                  : undefined
+                              }
+                              aria-label={`Delete ${exam.title} v${exam.version}`}
+                            >
+                              <FaTrash  aria-hidden="true" /> {examBusy === exam.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ExamCreateModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(exam) => {
+          setCreateOpen(false)
+          navigate(`/admin/exams/${exam.id}/edit`)
+        }}
+        onOpenDraft={(examId) => {
+          setCreateOpen(false)
+          navigate(`/admin/exams/${examId}/edit`)
+        }}
+      />
 
       <section aria-label="Exam summary" className="exam-page__stats">
         {summary.map((item) => (

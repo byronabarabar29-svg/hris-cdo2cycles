@@ -33,6 +33,14 @@
   gap: var(--space-8);
 }
 
+.exam-page__sets {
+  margin-bottom: var(--space-32);
+}
+
+.exam-page__sets .exam-admin-table-wrap {
+  margin-top: 0;
+}
+
 .exam-page__settings span {
   padding: var(--space-8) var(--space-14);
   border: 1px solid var(--border);
@@ -288,6 +296,13 @@
 
 .exam-admin-table .exam-admin-table__action::before {
   content: none;
+}
+
+.exam-admin-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
 }
 
 .exam-admin-table tbody tr.is-selected {
@@ -629,6 +644,19 @@
   .exam-admin-table thead th:nth-child(4) { width: 20%; }
   .exam-admin-table thead th:nth-child(5) { width: 21%; }
   .exam-admin-table thead th:nth-child(6) { width: 11%; }
+
+  /* Role exams carry up to three actions per row, so give them their own
+     column widths instead of reusing the attempt table proportions. */
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(1) { width: 22%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(2) { width: 24%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(3) { width: 8%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(4) { width: 10%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(5) { width: 12%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(6) { width: 24%; }
+
+  .exam-admin-table.exam-admin-table--exams .exam-admin-table__actions {
+    justify-content: flex-start;
+  }
 
   .exam-admin-table tbody tr {
     padding: 0;

@@ -7,6 +7,10 @@ const examAttemptSchema = new mongoose.Schema(
     application: { type: mongoose.Schema.Types.ObjectId, ref: 'Application', required: true, index: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     attempt: { type: Number, required: true, min: 1, max: 2 },
+    // Published database exam pinned when the attempt starts. The legacy
+    // setKey/setVersion pair still resolves old attempts from exams.json.
+    exam: { type: mongoose.Schema.Types.ObjectId, ref: 'Exam', index: true },
+    examVersion: { type: Number, min: 1 },
     setKey: { type: String, required: true, trim: true },
     setVersion: { type: String, required: true, trim: true },
     startedAt: { type: Date, default: Date.now },
