@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import Swal from 'sweetalert2'
 import {
   LuArrowUpRight,
   LuBookOpen,
@@ -512,17 +513,26 @@ export const AdminExams = () => {
                           >
                             {isDraft ? 'Edit draft' : 'View'}
                           </Link>
-                          {!isDraft && (
-                            <button
-                              type="button"
-                              className={reviewButtonClass}
-                              onClick={() => startNewVersion(exam)}
-                              disabled={examBusy === exam.id}
-                              aria-label={`Create a new draft version of ${exam.title} v${exam.version}`}
-                            >
-                              {examBusy === exam.id ? 'Creating…' : 'New version'}
-                            </button>
-                          )}
+                          {!isDraft &&
+                            (exam.roleDraftId ? (
+                              <Link
+                                to={`/admin/exams/${exam.roleDraftId}/edit`}
+                                className={reviewButtonClass}
+                                title="A draft for this role is already open."
+                              >
+                                Open draft
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                className={reviewButtonClass}
+                                onClick={() => startNewVersion(exam)}
+                                disabled={examBusy === exam.id}
+                                aria-label={`Create a new draft version of ${exam.title} v${exam.version}`}
+                              >
+                                {examBusy === exam.id ? 'Creating…' : 'New version'}
+                              </button>
+                            ))}
                           {canDelete && (
                             <button
                               type="button"
