@@ -12,3 +12,5 @@ scratch/*
 !scratch/.gitkeep
 client/scratch/*
 !client/scratch/.gitkeep
+
+client/server/uploads
