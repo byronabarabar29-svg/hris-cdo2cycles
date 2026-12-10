@@ -1,7 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import mongoose from 'mongoose'
-import { Application, APPLICATION_SOURCES, APPLICATION_STATUSES } from '../models/Application.js'
+import {
+  Application,
+  APPLICATION_PIPELINE,
+  APPLICATION_SOURCES,
+  APPLICATION_STATUSES,
+} from '../models/Application.js'
 import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
@@ -32,6 +37,28 @@ function filesFrom(req) {
 
 function canAccessApplication(req, application) {
   return isStaffRole(req.auth.role) || String(application.user || '') === String(req.auth.id)
+}
+
+/** The signed-in staff member, for timeline entries. */
+async function actingStaff(req) {
+  const admin = await Admin.findById(req.auth.id).select('firstName lastName')
+  if (!admin) throw new ApiError(401, 'Your account could not be found. Please sign in again.')
+  return {
+    id: admin._id,
+    name: [admin.firstName, admin.lastName].filter(Boolean).join(' '),
+  }
+}
+
+/** Writes a stage change and its timeline entry in one place. */
+function moveToStage(application, status, staff, note) {
+  application.status = status
+  application.timeline.push({
+    status,
+    note: cleanString(note, 2000),
+    at: new Date(),
+    by: staff.id,
+    byName: staff.name,
+  })
 }
 
 async function removeUploadedFiles(files) {
@@ -171,16 +198,26 @@ export async function listApplications(req, res) {
     ]
   }
 
-  const [items, total, newCount, interviewCount] = await Promise.all([
+  const [items, total, statusRows] = await Promise.all([
     Application.find(filter).sort({ createdAt: -1 }),
     Application.countDocuments(),
-    Application.countDocuments({ status: 'New' }),
-    Application.countDocuments({ status: 'Interview' }),
+    Application.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ])
+
+  // One count per stage for the dashboard pipeline; statuses are a fixed enum.
+  const byStatus = Object.fromEntries(APPLICATION_STATUSES.map((status) => [status, 0]))
+  for (const row of statusRows) {
+    if (row?._id && Object.hasOwn(byStatus, row._id)) byStatus[row._id] = row.count
+  }
 
   res.json({
     items: items.map((item) => item.toJSON()),
-    counts: { total, new: newCount, interview: interviewCount },
+    counts: {
+      total,
+      new: byStatus.New,
+      interview: byStatus.Interview,
+      byStatus,
+    },
   })
 }
 
@@ -212,34 +249,53 @@ export async function updateApplication(req, res) {
   res.json(application.toJSON())
 }
 
-/** Status changes are a stronger action than editing a note: the signed-in
-    staff member must confirm their password before the status is written. */
-export async function updateApplicationStatus(req, res) {
-  const { status, note, password } = req.body
-  if (!APPLICATION_STATUSES.includes(status)) {
-    throw new ApiError(400, 'Choose a valid application status.')
-  }
-  if (typeof password !== 'string' || !password) {
-    throw new ApiError(400, 'Enter your password to change the status.')
+/** Opening an application for the first time moves it out of "New". */
+export async function markApplicationInReview(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+
+  if (application.status === 'New') {
+    const staff = await actingStaff(req)
+    moveToStage(application, 'In review', staff, 'HR opened this application.')
+    await application.save()
   }
 
-  const admin = await Admin.findById(req.auth.id).select('+password')
-  if (!admin || !(await admin.comparePassword(password))) {
-    throw new ApiError(400, 'Your password is incorrect.')
+  res.json(application.toJSON())
+}
+
+/** The "Proceed" action: advance exactly one stage along the hiring pipeline. */
+export async function advanceApplicationStage(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+
+  const index = APPLICATION_PIPELINE.indexOf(application.status)
+  if (index === -1) {
+    throw new ApiError(409, 'This application is closed. It cannot move forward.')
+  }
+  const nextStatus = APPLICATION_PIPELINE[index + 1]
+  if (!nextStatus) {
+    throw new ApiError(409, 'This application is already at the final stage.')
+  }
+
+  const staff = await actingStaff(req)
+  moveToStage(application, nextStatus, staff, req.body?.note)
+  await application.save()
+
+  res.json(application.toJSON())
+}
+
+/** Explicit stage changes (used to reject an application). No password prompt. */
+export async function updateApplicationStatus(req, res) {
+  const { status, note } = req.body
+  if (!APPLICATION_STATUSES.includes(status)) {
+    throw new ApiError(400, 'Choose a valid application status.')
   }
 
   const application = await Application.findById(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
 
-  const byName = [admin.firstName, admin.lastName].filter(Boolean).join(' ')
-  application.status = status
-  application.timeline.push({
-    status,
-    note: cleanString(note, 2000),
-    at: new Date(),
-    by: admin._id,
-    byName,
-  })
+  const staff = await actingStaff(req)
+  moveToStage(application, status, staff, note)
   await application.save()
 
   res.json(application.toJSON())

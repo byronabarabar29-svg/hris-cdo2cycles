@@ -16,11 +16,9 @@ import {
   IoIosEye,
   IoIosLock,
 } from 'react-icons/io'
-import { ApplicationTimeline, badgeForStatus } from './ApplicationTimeline'
+import { ApplicationTimeline, badgeForStatus, nextApplicationStage } from './ApplicationTimeline'
 import { ApplicantCredentials } from './ApplicantCredentials'
 import '../admin-modal.css'
-
-const APPLICATION_STATUSES = ['New', 'In review', 'Interview', 'Offer', 'Hired', 'Rejected']
 
 const extensionOf = (name) => String(name || '').split('.').pop().toLowerCase()
 
@@ -94,13 +92,14 @@ const Profile = () => {
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewMessage, setReviewMessage] = useState('')
 
-  const [statusValue, setStatusValue] = useState('')
   const [statusNote, setStatusNote] = useState('')
-  const [statusPassword, setStatusPassword] = useState('')
   const [statusBusy, setStatusBusy] = useState(false)
   const [statusError, setStatusError] = useState('')
-  const statusDialogRef = useRef(null)
-  const statusTriggerRef = useRef(null)
+  const [rejectNote, setRejectNote] = useState('')
+  const [rejectBusy, setRejectBusy] = useState(false)
+  const [rejectError, setRejectError] = useState('')
+  const rejectDialogRef = useRef(null)
+  const rejectTriggerRef = useRef(null)
 
   const [activeDocumentKey, setActiveDocumentKey] = useState('')
   const [documentUrl, setDocumentUrl] = useState('')
@@ -195,7 +194,11 @@ const Profile = () => {
     let active = true
     const loadApplication = async () => {
       try {
-        const data = await api.getApplication(id)
+        let data = await api.getApplication(id)
+        // Opening an application is what starts the review stage.
+        if (data.status === 'New') {
+          data = await api.markApplicationInReview(id).catch(() => data)
+        }
         if (!active) return
         setApplication(data)
         setLoadState('ready')
@@ -302,44 +305,60 @@ const Profile = () => {
     navigate(`/admin/exams?attempt=${attemptId}`)
   }
 
-  const openStatusDialog = (event) => {
-    statusTriggerRef.current = event?.currentTarget || null
-    setStatusValue(application.status)
-    setStatusNote('')
-    setStatusPassword('')
-    setStatusError('')
-    if (!statusDialogRef.current?.open) statusDialogRef.current?.showModal()
-  }
+  const nextStage = application ? nextApplicationStage(application.status) : null
+  const applicationClosed = ['Hired', 'Rejected'].includes(application?.status)
 
-  const closeStatusDialog = () => statusDialogRef.current?.close()
-
-  const handleStatusDialogClose = () => {
-    setStatusPassword('')
-    setStatusError('')
-    const trigger = statusTriggerRef.current
-    if (trigger && document.contains(trigger)) trigger.focus()
-    statusTriggerRef.current = null
-  }
-
-  const submitStatus = async (event) => {
-    event.preventDefault()
+  const proceedApplication = async () => {
     setStatusBusy(true)
     setStatusError('')
     try {
-      const data = await api.updateApplicationStatus(id, {
-        status: statusValue,
-        note: statusNote,
-        password: statusPassword,
-      })
+      const data = await api.proceedApplication(id, { note: statusNote })
       setApplication(data)
-      setMessage(`Status updated to ${data.status}.`)
-      notify('success', 'Status updated', `This application is now ${data.status}.`)
-      statusDialogRef.current?.close()
+      setStatusNote('')
+      setMessage(`Moved to ${data.status}.`)
+      notify('success', 'Application moved', `${nameOf(data)} is now at the ${data.status} stage.`)
     } catch (requestError) {
       setStatusError(requestError.message)
+      notify('error', 'Could not move application', requestError.message)
     } finally {
       setStatusBusy(false)
-      setStatusPassword('')
+    }
+  }
+
+  const openRejectDialog = (event) => {
+    rejectTriggerRef.current = event?.currentTarget || null
+    setRejectNote('')
+    setRejectError('')
+    if (!rejectDialogRef.current?.open) rejectDialogRef.current?.showModal()
+  }
+
+  const closeRejectDialog = () => rejectDialogRef.current?.close()
+
+  const handleRejectDialogClose = () => {
+    setRejectNote('')
+    setRejectError('')
+    const trigger = rejectTriggerRef.current
+    if (trigger && document.contains(trigger)) trigger.focus()
+    rejectTriggerRef.current = null
+  }
+
+  const submitReject = async (event) => {
+    event.preventDefault()
+    setRejectBusy(true)
+    setRejectError('')
+    try {
+      const data = await api.updateApplicationStatus(id, {
+        status: 'Rejected',
+        note: rejectNote,
+      })
+      setApplication(data)
+      setMessage('Application rejected.')
+      notify('success', 'Application rejected', `${nameOf(data)} was moved out of the pipeline.`)
+      rejectDialogRef.current?.close()
+    } catch (requestError) {
+      setRejectError(requestError.message)
+    } finally {
+      setRejectBusy(false)
     }
   }
 
@@ -499,6 +518,111 @@ const Profile = () => {
                 ))}
               </ul>
             )}
+
+            <div className="mt-(--space-24) border-t border-(--border) pt-(--space-16)">
+              <h3 id="application-actions-heading" className="text-sm font-bold uppercase text-(--ink)">
+                Manage application
+              </h3>
+
+              {message && (
+                <p role="status" className="mt-(--space-8) text-sm text-(--muted)">{message}</p>
+              )}
+
+              <section aria-labelledby="status-update-heading" className="mt-(--space-16)">
+                <h4 id="status-update-heading" className="text-xs font-bold uppercase text-(--muted)">
+                  Update stage
+                </h4>
+                <p className="mt-(--space-8) text-sm text-(--muted)">
+                  Current status: <strong className="text-(--ink)">{application.status}</strong>. Use
+                  Proceed to move this applicant one stage forward; every change is recorded in the
+                  timeline with your name.
+                </p>
+
+                {nextStage ? (
+                  <>
+                    <label className="mt-(--space-14) block max-w-md">
+                      <span className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
+                        Timeline note (optional)
+                      </span>
+                      <input
+                        type="text"
+                        value={statusNote}
+                        maxLength={2000}
+                        onChange={(event) => setStatusNote(event.target.value)}
+                        disabled={statusBusy || rejectBusy}
+                        placeholder="What happened at this stage"
+                        className={fieldClass}
+                      />
+                    </label>
+                    <div className="mt-(--space-14) flex flex-wrap items-center gap-(--space-14)">
+                      <button
+                        type="button"
+                        className={primaryButtonClass}
+                        onClick={proceedApplication}
+                        disabled={statusBusy || rejectBusy}
+                      >
+                        <IoIosArrowForward aria-hidden="true" />
+                        {statusBusy ? 'Moving…' : `Proceed to ${nextStage}`}
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) border border-(--danger) text-(--danger) text-xs font-bold uppercase tracking-wide hover:bg-(--danger-bg) disabled:opacity-50 disabled:cursor-not-allowed"
+                        onClick={openRejectDialog}
+                        disabled={statusBusy || rejectBusy}
+                      >
+                        Reject application
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-(--space-14) text-sm text-(--muted)">
+                    {applicationClosed
+                      ? application.status === 'Hired'
+                        ? 'This applicant has reached the final stage (Hired).'
+                        : 'This application was rejected and is no longer in the pipeline.'
+                      : 'This application has reached the final stage.'}
+                  </p>
+                )}
+                {statusError && (
+                  <p role="alert" className="mt-(--space-8) text-sm text-(--danger)">{statusError}</p>
+                )}
+              </section>
+
+              <section
+                aria-labelledby="documents-heading"
+                className="mt-(--space-16) border-t border-(--border) pt-(--space-16)"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-(--space-8)">
+                  <h4 id="documents-heading" className="text-xs font-bold uppercase text-(--muted)">
+                    Documents
+                  </h4>
+                  {documents.length > 0 && (
+                    <button type="button" className={ghostButtonClass} onClick={openDocuments}>
+                      <IoIosEye aria-hidden="true" /> Preview all documents ({documents.length})
+                    </button>
+                  )}
+                </div>
+                {documents.length === 0 ? (
+                  <p className="mt-(--space-8) text-sm text-(--muted)">No documents were uploaded.</p>
+                ) : (
+                  <ul className="mt-(--space-8) space-y-(--space-8)">
+                    {documents.map((document) => (
+                      <li key={document.key}>
+                        <button
+                          type="button"
+                          onClick={() => download(document.download)}
+                          className="flex w-full items-center gap-(--space-14) rounded-(--radius-sm) border border-(--border) p-(--space-14) text-left text-sm text-(--brand) hover:bg-(--info-bg)"
+                        >
+                          <IoIosDocument size={20} aria-hidden="true" />
+                          <span className="truncate">{document.name}</span>
+                          <IoIosDownload size={18} className="ml-auto shrink-0" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
           </section>
 
           <section
@@ -665,102 +789,6 @@ const Profile = () => {
               </li>
             </ol>
           </section>
-
-          <section
-            aria-labelledby="application-actions-heading"
-            className="bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
-          >
-            <h2 id="application-actions-heading" className="text-lg font-bold uppercase text-(--ink)">
-              Manage application
-            </h2>
-
-            {message && (
-              <p role="status" className="mt-(--space-16) text-sm text-(--muted)">{message}</p>
-            )}
-
-            <div className="mt-(--space-16) space-y-(--space-24)">
-              <section aria-labelledby="status-update-heading">
-                <h3 id="status-update-heading" className="text-sm font-bold uppercase text-(--ink)">
-                  Application status
-                </h3>
-                <p className="mt-(--space-8) text-sm text-(--muted)">
-                  Current status: <strong className="text-(--ink)">{application.status}</strong>. Changing it
-                  needs your password and is recorded in the timeline with your name.
-                </p>
-                <div className="mt-(--space-14) grid grid-cols-1 sm:grid-cols-2 gap-(--space-14)">
-                  <label className="block">
-                    <span className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
-                      New status
-                    </span>
-                    <select
-                      value={statusValue || application.status}
-                      onChange={(event) => setStatusValue(event.target.value)}
-                      disabled={statusBusy}
-                      className={fieldClass}
-                    >
-                      {APPLICATION_STATUSES.map((status) => (
-                        <option key={status} value={status}>{status}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="block text-xs font-bold uppercase text-(--muted) mb-(--space-8)">
-                      Timeline note (optional)
-                    </span>
-                    <input
-                      type="text"
-                      value={statusNote}
-                      maxLength={2000}
-                      onChange={(event) => setStatusNote(event.target.value)}
-                      disabled={statusBusy}
-                      placeholder="Why the status changed"
-                      className={fieldClass}
-                    />
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  className={`mt-(--space-14) w-full sm:w-auto ${ghostButtonClass}`}
-                  onClick={openStatusDialog}
-                  disabled={statusBusy || (!statusNote && (statusValue || application.status) === application.status)}
-                >
-                  <IoIosLock aria-hidden="true" /> Update status
-                </button>
-              </section>
-
-              <section aria-labelledby="documents-heading" className="border-t border-(--border) pt-(--space-16)">
-                <div className="flex flex-wrap items-center justify-between gap-(--space-8)">
-                  <h3 id="documents-heading" className="text-sm font-bold uppercase text-(--ink)">
-                    Documents
-                  </h3>
-                  {documents.length > 0 && (
-                    <button type="button" className={ghostButtonClass} onClick={openDocuments}>
-                      <IoIosEye aria-hidden="true" /> Preview all documents ({documents.length})
-                    </button>
-                  )}
-                </div>
-                {documents.length === 0 ? (
-                  <p className="mt-(--space-8) text-sm text-(--muted)">No documents were uploaded.</p>
-                ) : (
-                  <ul className="mt-(--space-8) space-y-(--space-8)">
-                    {documents.map((document) => (
-                      <li key={document.key}>
-                        <button
-                          type="button"
-                          onClick={() => download(document.download)}
-                          className="flex w-full items-center gap-(--space-14) rounded-(--radius-sm) border border-(--border) p-(--space-14) text-left text-sm text-(--brand) hover:bg-(--info-bg)"
-                        >
-                          <IoIosDocument size={20} aria-hidden="true" />
-                          <span className="truncate">{document.name}</span>
-                          <IoIosDownload size={18} className="ml-auto shrink-0" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </div>
-          </section>
         </div>
 
         <ApplicantCredentials
@@ -851,53 +879,53 @@ const Profile = () => {
       </section>
 
       <dialog
-        ref={statusDialogRef}
+        ref={rejectDialogRef}
         className="admin-modal"
-        aria-labelledby="status-dialog-title"
-        onClose={handleStatusDialogClose}
+        aria-labelledby="reject-dialog-title"
+        onClose={handleRejectDialogClose}
       >
         <div className="admin-modal__head">
           <div>
-            <h2 id="status-dialog-title">Confirm status change</h2>
+            <h2 id="reject-dialog-title">Reject application</h2>
             <p className="admin-modal__intro">
-              {nameOf(application)}: <strong>{application.status}</strong> →{' '}
-              <strong>{statusValue || application.status}</strong>. Enter your password to save this change.
+              {nameOf(application)} applied for {application.position}. This moves the application
+              out of the hiring pipeline.
             </p>
           </div>
           <button
             type="button"
             className="admin-modal__close"
-            onClick={closeStatusDialog}
-            aria-label="Cancel status change"
+            onClick={closeRejectDialog}
+            aria-label="Cancel rejection"
           >
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <form className="admin-modal__form" onSubmit={submitStatus}>
-          <div className="admin-modal__field">
-            <label htmlFor="status-password">Your password</label>
-            <input
-              id="status-password"
-              type="password"
-              autoComplete="current-password"
-              value={statusPassword}
-              onChange={(event) => setStatusPassword(event.target.value)}
-              disabled={statusBusy}
-              required
+        <form className="admin-modal__form" onSubmit={submitReject}>
+          <div className="admin-modal__field admin-modal__field--full">
+            <label htmlFor="reject-note">Reason (optional)</label>
+            <textarea
+              id="reject-note"
+              rows={3}
+              maxLength={2000}
+              value={rejectNote}
+              onChange={(event) => setRejectNote(event.target.value)}
+              disabled={rejectBusy}
+              placeholder="Why the application was rejected"
             />
-            <p className="hint">Required only to confirm changes made by HR staff.</p>
+            <p className="hint">This is saved in the timeline with your name.</p>
           </div>
-          {statusError && <p role="alert" className="text-sm text-(--danger)">{statusError}</p>}
+          {rejectError && <p role="alert" className="text-sm text-(--danger)">{rejectError}</p>}
           <div className="admin-modal__actions">
             <button
               type="button"
               className="admin-modal__btn admin-modal__btn--ghost"
-              onClick={closeStatusDialog}
+              onClick={closeRejectDialog}
             >
               Cancel
             </button>
-            <button type="submit" className="admin-modal__btn" disabled={statusBusy || !statusPassword}>
-              {statusBusy ? 'Saving…' : 'Save status'}
+            <button type="submit" className="admin-modal__btn" disabled={rejectBusy}>
+              {rejectBusy ? 'Rejecting…' : 'Reject application'}
             </button>
           </div>
         </form>

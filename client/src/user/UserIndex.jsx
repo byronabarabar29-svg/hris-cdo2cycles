@@ -11,6 +11,7 @@ import {
   IoIosDocument,
   IoIosDownload,
   IoIosPerson,
+  IoIosSearch,
   IoIosTime,
   IoIosTrash,
 } from 'react-icons/io'
@@ -18,7 +19,15 @@ import { badgeForStatus } from '../admin/applications-components/ApplicationTime
 import { ProfilePhotoPicker } from './ProfilePhotoPicker.jsx'
 import './User.css'
 
-const STAGES = ['New', 'In review', 'Interview', 'Offer', 'Hired']
+const STAGES = [
+  'New',
+  'In review',
+  'Interview',
+  'Background checking',
+  'Requirements',
+  'Offer',
+  'Hired',
+]
 const MAX_FILE_MB = 5 // matches the server's default MAX_UPLOAD_SIZE_MB
 
 const EMPTY_REFERRAL = {
@@ -81,6 +90,8 @@ const relativeTime = (value) => {
 
 const iconForStatus = (status) => {
   if (status === 'Interview') return IoIosCalendar
+  if (status === 'Background checking') return IoIosSearch
+  if (status === 'Requirements') return IoIosDocument
   if (status === 'Rejected') return IoIosAlert
   if (status === 'Hired' || status === 'Offer') return IoIosCheckmarkCircle
   return IoIosPerson
@@ -96,6 +107,12 @@ const nextStepFor = (status) => {
   if (status === 'New') return 'HR will review your application and update its status here.'
   if (status === 'In review') return 'HR will contact you for an interview once the review is complete.'
   if (status === 'Interview') return 'Keep your phone lines open for a call from our HR team.'
+  if (status === 'Background checking') {
+    return 'HR is checking your background and references. We will update you once this is complete.'
+  }
+  if (status === 'Requirements') {
+    return 'Prepare your pre-employment requirements. HR will email the list and the deadline.'
+  }
   if (status === 'Offer') return 'HR will email the offer details and next steps.'
   if (status === 'Hired') return 'Welcome to the team! HR will email your onboarding details.'
   if (status === 'Rejected') return 'You may apply for other open roles on the careers page.'

@@ -176,6 +176,8 @@ export const api = {
   getApplication: (id) => http.get(`/applications/${id}`),
   updateApplication: (id, patch) => http.patch(`/applications/${id}`, patch),
   updateApplicationStatus: (id, patch) => http.post(`/applications/${id}/status`, patch),
+  markApplicationInReview: (id) => http.post(`/applications/${id}/review`),
+  proceedApplication: (id, payload = {}) => http.post(`/applications/${id}/proceed`, payload),
   deleteApplication: (id) => http.delete(`/applications/${id}`),
   downloadResume: (id) => download(`/applications/${id}/resume`, 'resume'),
   downloadAttachment: (id, index) =>

@@ -1,12 +1,14 @@
 import { Router } from 'express'
 import {
   addMyDocuments,
+  advanceApplicationStage,
   createApplication,
   deleteApplication,
   downloadAttachment,
   downloadResume,
   getApplication,
   listApplications,
+  markApplicationInReview,
   myApplications,
   previewAttachment,
   previewResume,
@@ -38,6 +40,8 @@ router.get('/:id', ...adminOnly, asyncHandler(getApplication))
 router.patch('/:id', ...adminOnly, asyncHandler(updateApplication))
 router.put('/:id', ...adminOnly, asyncHandler(updateApplication))
 router.post('/:id/status', ...adminOnly, sensitiveLimiter, asyncHandler(updateApplicationStatus))
+router.post('/:id/review', ...adminOnly, asyncHandler(markApplicationInReview))
+router.post('/:id/proceed', ...adminOnly, asyncHandler(advanceApplicationStage))
 router.delete('/:id', ...managersOnly, asyncHandler(deleteApplication))
 
 export default router

@@ -8,7 +8,7 @@ import {
   IoIosTime,
   IoIosDocument,
 } from 'react-icons/io'
-import { Outlet, useNavigate, useParams } from 'react-router-dom'
+import { Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../api.js'
 import { SkeletonList } from '../../components/SkeletonList.jsx'
 import { ResponsivePanel } from '../../components/ResponsivePanel.jsx'
@@ -16,9 +16,20 @@ import { notify } from '../../utils/notify.js'
 import {
   ApplicationTimeline,
   badgeForStatus,
+  nextApplicationStage,
 } from '../applications-components/ApplicationTimeline'
 
-const statuses = ['All', 'New', 'In review', 'Interview', 'Offer', 'Hired', 'Rejected']
+const statuses = [
+  'All',
+  'New',
+  'In review',
+  'Interview',
+  'Background checking',
+  'Requirements',
+  'Offer',
+  'Hired',
+  'Rejected',
+]
 
 const initialsOf = (name) =>
   String(name)
@@ -44,6 +55,7 @@ const nameOf = (application) =>
 export const AdminApplications = () => {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [items, setItems] = useState([])
   const [counts, setCounts] = useState({ total: 0, new: 0, interview: 0 })
   const [jobs, setJobs] = useState([])
@@ -52,19 +64,47 @@ export const AdminApplications = () => {
   const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All')
-  const [jobFilter, setJobFilter] = useState('All jobs')
+  // Dashboard cards deep-link here with ?status= and ?job= so one click opens
+  // the matching list instead of every application.
+  const initialStatus = searchParams.get('status')
+  const [statusFilter, setStatusFilter] = useState(
+    statuses.includes(initialStatus) ? initialStatus : 'All'
+  )
+  const [jobFilter, setJobFilter] = useState(searchParams.get('job') || 'All jobs')
   const [selectedId, setSelectedId] = useState(null)
   // Below 1024px the details open as a sheet; this tracks whether it is shown.
   const [panelOpen, setPanelOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [proceedBusy, setProceedBusy] = useState(false)
 
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300)
     return () => window.clearTimeout(timer)
   }, [search])
+
+  const syncFilterParam = (key, value, emptyValue) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (!value || value === emptyValue) next.delete(key)
+        else next.set(key, value)
+        return next
+      },
+      { replace: true }
+    )
+  }
+
+  const changeStatusFilter = (value) => {
+    setStatusFilter(value)
+    syncFilterParam('status', value, 'All')
+  }
+
+  const changeJobFilter = (value) => {
+    setJobFilter(value)
+    syncFilterParam('job', value, 'All jobs')
+  }
 
   useEffect(() => {
     let active = true
@@ -109,6 +149,54 @@ export const AdminApplications = () => {
   }, [jobs, items])
 
   const selected = items.find((application) => application._id === selectedId) ?? null
+
+  const countsWithStatus = (current, from, to) => {
+    if (!current.byStatus || from === to) return current
+    return {
+      ...current,
+      new: to === 'New' ? current.new + 1 : from === 'New' ? Math.max(0, current.new - 1) : current.new,
+      byStatus: {
+        ...current.byStatus,
+        [from]: Math.max(0, (current.byStatus[from] ?? 0) - 1),
+        [to]: (current.byStatus[to] ?? 0) + 1,
+      },
+    }
+  }
+
+  // Opening an application is the start of HR review, so it leaves "New".
+  const selectApplication = async (application) => {
+    setSelectedId(application._id)
+    setPanelOpen(true)
+    setMessage('')
+    if (application.status !== 'New') return
+    try {
+      const data = await api.markApplicationInReview(application._id)
+      setItems((current) =>
+        current.map((item) => (item._id === data._id ? data : item))
+      )
+      setCounts((current) => countsWithStatus(current, 'New', data.status))
+    } catch (requestError) {
+      setMessage(requestError.message)
+    }
+  }
+
+  const proceedSelected = async () => {
+    if (!selected) return
+    setProceedBusy(true)
+    setMessage('')
+    try {
+      const data = await api.proceedApplication(selected._id)
+      setItems((current) => current.map((item) => (item._id === data._id ? data : item)))
+      setCounts((current) => countsWithStatus(current, selected.status, data.status))
+      setMessage(`Moved to ${data.status}.`)
+      notify('success', 'Application moved', `${nameOf(data)} is now at the ${data.status} stage.`)
+    } catch (requestError) {
+      setMessage(requestError.message)
+      notify('error', 'Could not move application', requestError.message)
+    } finally {
+      setProceedBusy(false)
+    }
+  }
 
   const deleteApplication = async (application) => {
     if (!application) return
@@ -171,7 +259,7 @@ export const AdminApplications = () => {
         <select
           aria-label="Filter by status"
           value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
+          onChange={(event) => changeStatusFilter(event.target.value)}
           className="min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
         >
           {statuses.map((status) => (
@@ -181,10 +269,14 @@ export const AdminApplications = () => {
         <select
           aria-label="Filter by job"
           value={jobFilter}
-          onChange={(event) => setJobFilter(event.target.value)}
+          onChange={(event) => changeJobFilter(event.target.value)}
           className="min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
         >
           <option value="All jobs">All jobs</option>
+          {jobFilter !== 'All jobs' &&
+            !jobOptions.some(([jobId]) => jobId === jobFilter) && (
+              <option value={jobFilter}>Selected job</option>
+            )}
           {jobOptions.map(([jobId, title]) => (
             <option key={jobId} value={jobId}>{title}</option>
           ))}
@@ -226,11 +318,7 @@ export const AdminApplications = () => {
                 <li key={application._id}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedId(application._id)
-                      setPanelOpen(true)
-                      setMessage('')
-                    }}
+                    onClick={() => selectApplication(application)}
                     aria-current={application._id === selected?._id ? 'true' : undefined}
                     className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors ${
                       application._id === selected?._id
@@ -323,6 +411,22 @@ export const AdminApplications = () => {
             <div className="mt-5 pt-5 border-t border-(--border)">
               <p className="text-xs font-bold uppercase text-(--muted) mb-3">Progress</p>
               <ApplicationTimeline status={selected.status} />
+              {message && (
+                <div role="status" className="mt-3 text-xs text-(--muted)">{message}</div>
+              )}
+              {nextApplicationStage(selected.status) && (
+                <button
+                  type="button"
+                  onClick={proceedSelected}
+                  disabled={proceedBusy || busy}
+                  className="mt-3 w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <IoIosArrowForward aria-hidden="true" />
+                  {proceedBusy
+                    ? 'Moving…'
+                    : `Proceed to ${nextApplicationStage(selected.status)}`}
+                </button>
+              )}
             </div>
 
             {(selected.resume || selected.additionalFiles?.length > 0) && (
@@ -350,9 +454,6 @@ export const AdminApplications = () => {
             )}
 
             <div className="mt-5 pt-5 border-t border-(--border) space-y-4">
-              {message && (
-                <div role="status" className="text-xs text-(--muted)">{message}</div>
-              )}
               <button
                 type="button"
                 onClick={downloadResume}

@@ -52,7 +52,7 @@
         <li><a href="#cards">Cards</a></li>
         <li><a href="#group-companies">Group companies</a></li>
         <li><a href="#credentials">Credential cards</a></li>
-        <li><a href="#status-dialog">Status confirmation</a></li>
+        <li><a href="#reject-dialog">Reject dialog</a></li>
         <li><a href="#document-preview">Document preview</a></li>
         <li><a href="#exam">Exam states</a></li>
         <li><a href="#exam-review">Exam review</a></li>
@@ -381,28 +381,28 @@
       </div>
     </section>
 
-    <!-- STATUS CONFIRMATION DIALOG -->
-    <section id="status-dialog" class="ref-section" data-shot>
-      <h2>Status confirmation dialog</h2>
-      <p class="ref-lead">HR chooses a status on the application profile, then confirms with their own password in a native <code>&lt;dialog&gt;</code>. The change is only written after the server verifies the password; the timeline records the new status and the staff member's name.</p>
+    <!-- REJECT APPLICATION DIALOG -->
+    <section id="reject-dialog" class="ref-section" data-shot>
+      <h2>Reject application dialog</h2>
+      <p class="ref-lead">Rejecting a candidate is destructive, so it opens a native <code>&lt;dialog&gt;</code> that names the applicant. The reason is optional; the change is recorded in the timeline with the staff member's name. Moving an application forward uses a plain "Proceed to …" button instead, with no password prompt.</p>
       <div class="demo" inert>
-        <div class="admin-modal" role="dialog" aria-label="Status confirmation specimen" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
+        <div class="admin-modal" role="dialog" aria-label="Reject application specimen" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
           <div class="admin-modal__head">
             <div>
-              <h2 id="status-spec-title">Confirm status change</h2>
-              <p class="admin-modal__intro">Juan Dela Cruz: <strong>In review</strong> → <strong>Interview</strong>. Enter your password to save this change.</p>
+              <h2 id="status-spec-title">Reject application</h2>
+              <p class="admin-modal__intro">Juan Dela Cruz applied for Service Mechanic. This moves the application out of the hiring pipeline.</p>
             </div>
-            <button type="button" class="admin-modal__close" aria-label="Cancel status change">×</button>
+            <button type="button" class="admin-modal__close" aria-label="Cancel rejection">×</button>
           </div>
           <form class="admin-modal__form">
-            <div class="admin-modal__field">
-              <label for="status-spec-password">Your password</label>
-              <input id="status-spec-password" type="password" value="example" readonly />
-              <p class="hint">Required only to confirm changes made by HR staff.</p>
+            <div class="admin-modal__field admin-modal__field--full">
+              <label for="reject-spec-note">Reason (optional)</label>
+              <textarea id="reject-spec-note" rows="3" readonly>Missing required driver's license.</textarea>
+              <p class="hint">This is saved in the timeline with your name.</p>
             </div>
             <div class="admin-modal__actions">
               <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Cancel</button>
-              <button type="button" class="admin-modal__btn">Save status</button>
+              <button type="button" class="admin-modal__btn">Reject application</button>
             </div>
           </form>
         </div>

@@ -1,13 +1,18 @@
 import mongoose from 'mongoose'
 
-export const APPLICATION_STATUSES = [
+// Hiring stages in the order an applicant moves through them. "Rejected" is a
+// closed application, not a stage, so it is kept out of the pipeline.
+export const APPLICATION_PIPELINE = [
   'New',
   'In review',
   'Interview',
+  'Background checking',
+  'Requirements',
   'Offer',
   'Hired',
-  'Rejected',
 ]
+
+export const APPLICATION_STATUSES = [...APPLICATION_PIPELINE, 'Rejected']
 
 export const APPLICATION_SOURCES = [
   'CDO 2 Cycles website',

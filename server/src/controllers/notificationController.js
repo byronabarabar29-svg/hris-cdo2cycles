@@ -11,6 +11,8 @@ const MAX_ITEMS = 30
 // Stages worth a bell; "New" is covered by the "applied" item and "In review" is routine.
 const STAGES = {
   Interview: { kind: 'Interview', verb: 'moved to Interview' },
+  'Background checking': { kind: 'Background checking', verb: 'moved to Background checking' },
+  Requirements: { kind: 'Requirements', verb: 'moved to Requirements' },
   Offer: { kind: 'Offer', verb: 'received an offer' },
   Hired: { kind: 'Hired', verb: 'was marked Hired' },
   Rejected: { kind: 'Rejected', verb: 'was marked Rejected' },
