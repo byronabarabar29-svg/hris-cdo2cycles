@@ -224,6 +224,9 @@ export const api = {
   // HR statistics
   getStatistics: (params = '') => http.get(`/statistics${params}`),
 
+  // HR activity log (who changed an application status)
+  listLogs: (params = '') => http.get(`/logs${params}`),
+
   // HR staff team (Sudo > RST Admin > RST Staff)
   listAdmins: (params = '') => http.get(`/admins${params}`),
 

@@ -72,7 +72,7 @@ export const UserApply = () => {
 
   const meta = job
     ? [job.department, typeLabel(job.type), job.location].filter(Boolean).join(' · ')
-    : 'Choose a role you have not applied for yet. It takes about 2 minutes.'
+    : 'Choose the role or roles you have not applied for yet. It takes about 2 minutes.'
 
   return (
     <div className="user-page">

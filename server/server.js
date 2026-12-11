@@ -24,6 +24,7 @@ import applicationRoutes from './src/routes/applicationRoute.js'
 import authRoutes from './src/routes/authRoute.js'
 import examRoutes from './src/routes/examRoute.js'
 import jobRoutes from './src/routes/jobRoute.js'
+import logRoutes from './src/routes/logRoute.js'
 import notificationRoutes from './src/routes/notificationRoute.js'
 import referralRoutes from './src/routes/referralRoute.js'
 import searchRoutes from './src/routes/searchRoute.js'
@@ -53,6 +54,7 @@ app.use('/api/users', userRoutes)
 app.use('/api/admins', adminRoutes)
 app.use('/api/jobs', jobRoutes)
 app.use('/api/applications', applicationRoutes)
+app.use('/api/logs', logRoutes)
 app.use('/api/exams/admin', adminExamRoutes)
 app.use('/api/exams', examRoutes)
 app.use('/api/statistics', statisticRoutes)

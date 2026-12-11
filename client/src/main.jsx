@@ -128,6 +128,10 @@ const router = createBrowserRouter([
                 lazy : lazyPage(() => import('./admin/pages/AdminStatistics.jsx'), 'AdminStatistics')
               },
               {
+                path : 'logs',
+                lazy : lazyPage(() => import('./admin/pages/AdminLogs.jsx'), 'AdminLogs')
+              },
+              {
                 path : 'notifications',
                 lazy : lazyPage(() => import('./admin/pages/AdminNotifications.jsx'), 'AdminNotifications')
               },

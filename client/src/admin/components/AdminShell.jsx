@@ -5,6 +5,7 @@ import {
   LuBriefcase,
   LuChartColumn,
   LuClipboardCheck,
+  LuHistory,
   LuLayoutDashboard,
   LuLogOut,
   LuShieldCheck,
@@ -38,6 +39,7 @@ const navGroups = (user) => [
     label: 'Insights',
     items: [
       { to: '/admin/statistics', label: 'Statistics', icon: LuChartColumn },
+      { to: '/admin/logs', label: 'Activity log', icon: LuHistory },
       { to: '/admin/notifications', label: 'Notifications', icon: LuBell },
     ],
   },

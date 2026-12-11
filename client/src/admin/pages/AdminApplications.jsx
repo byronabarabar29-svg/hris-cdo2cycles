@@ -52,6 +52,13 @@ const formatDate = (value) =>
 const nameOf = (application) =>
   application.name || `${application.firstName || ''} ${application.lastName || ''}`.trim()
 
+const applicantKeyOf = (application) => {
+  if (application.user) return `user:${application.user}`
+  const email = String(application.email || '').trim().toLowerCase()
+  if (email) return `email:${email}`
+  return `app:${application._id}`
+}
+
 export const AdminApplications = () => {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -148,7 +155,74 @@ export const AdminApplications = () => {
     return [...options.entries()]
   }, [jobs, items])
 
-  const selected = items.find((application) => application._id === selectedId) ?? null
+  // Group applications by the same applicant so multiple roles don't repeat the
+  // same person in the list. Actions still apply to one role at a time.
+  const groups = useMemo(() => {
+    const byKey = new Map()
+    for (const application of items) {
+      const key = applicantKeyOf(application)
+      const current = byKey.get(key)
+      if (!current) {
+        byKey.set(key, {
+          key,
+          name: nameOf(application),
+          email: application.email,
+          applications: [application],
+          latest: application,
+        })
+      } else {
+        current.applications.push(application)
+        if (new Date(application.createdAt) > new Date(current.latest.createdAt)) {
+          current.latest = application
+        }
+      }
+    }
+
+    return [...byKey.values()].map((group) => {
+      const applications = [...group.applications].sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+      )
+      const statuses = [...new Set(applications.map((item) => item.status))]
+      return {
+        ...group,
+        applications,
+        latest: applications[0],
+        statuses,
+        positionSummary:
+          applications.length === 1
+            ? applications[0].position || '—'
+            : applications.map((item) => item.position || 'Role').join(', '),
+      }
+    })
+  }, [items])
+
+  const selectedGroup = groups.find((group) => group.key === selectedId) ?? null
+  const [activeApplicationId, setActiveApplicationId] = useState(null)
+
+  // Close the panel when the last role of the selected applicant is deleted.
+  useEffect(() => {
+    if (selectedId && !groups.some((group) => group.key === selectedId)) {
+      setSelectedId(null)
+      setPanelOpen(false)
+    }
+  }, [groups, selectedId])
+
+  useEffect(() => {
+    if (!selectedGroup) {
+      setActiveApplicationId(null)
+      return
+    }
+    setActiveApplicationId((current) =>
+      selectedGroup.applications.some((item) => item._id === current)
+        ? current
+        : selectedGroup.applications[0]?._id ?? null
+    )
+  }, [selectedGroup])
+
+  const selected =
+    selectedGroup?.applications.find((application) => application._id === activeApplicationId) ??
+    selectedGroup?.latest ??
+    null
 
   const countsWithStatus = (current, from, to) => {
     if (!current.byStatus || from === to) return current
@@ -163,12 +237,9 @@ export const AdminApplications = () => {
     }
   }
 
-  // Opening an application is the start of HR review, so it leaves "New".
-  const selectApplication = async (application) => {
-    setSelectedId(application._id)
-    setPanelOpen(true)
-    setMessage('')
-    if (application.status !== 'New') return
+  // Opening a role is the start of HR review, so it leaves "New".
+  const markInReview = async (application) => {
+    if (!application || application.status !== 'New') return
     try {
       const data = await api.markApplicationInReview(application._id)
       setItems((current) =>
@@ -178,6 +249,21 @@ export const AdminApplications = () => {
     } catch (requestError) {
       setMessage(requestError.message)
     }
+  }
+
+  const selectGroup = (group) => {
+    setSelectedId(group.key)
+    setPanelOpen(true)
+    setMessage('')
+    const firstNew = group.applications.find((application) => application.status === 'New')
+    setActiveApplicationId(firstNew?._id || group.applications[0]?._id || null)
+    markInReview(firstNew)
+  }
+
+  const selectRole = (application) => {
+    setActiveApplicationId(application._id)
+    setMessage('')
+    markInReview(application)
   }
 
   const proceedSelected = async () => {
@@ -205,7 +291,18 @@ export const AdminApplications = () => {
     try {
       await api.deleteApplication(application._id)
       setItems((current) => current.filter((item) => item._id !== application._id))
-      if (selectedId === application._id) setSelectedId(null)
+      setCounts((current) => {
+        const status = application.status
+        return {
+          ...current,
+          total: Math.max(0, current.total - 1),
+          new: status === 'New' ? Math.max(0, current.new - 1) : current.new,
+          interview: status === 'Interview' ? Math.max(0, current.interview - 1) : current.interview,
+          byStatus: current.byStatus
+            ? { ...current.byStatus, [status]: Math.max(0, (current.byStatus[status] || 0) - 1) }
+            : current.byStatus,
+        }
+      })
       setMessage('Application deleted.')
       notify('success', 'Application deleted', `${nameOf(application)} was removed from the list.`)
     } catch (requestError) {
@@ -313,45 +410,62 @@ export const AdminApplications = () => {
               No applications match these filters.
             </p>
           ) : (
-            <ul>
-              {items.map((application) => (
-                <li key={application._id}>
-                  <button
-                    type="button"
-                    onClick={() => selectApplication(application)}
-                    aria-current={application._id === selected?._id ? 'true' : undefined}
-                    className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors ${
-                      application._id === selected?._id
-                        ? 'bg-(--info-bg) border-l-4 border-l-(--brand) pl-4'
-                        : 'hover:bg-(--surface-muted)'
-                    }`}
-                  >
-                    <div className="mb-2 md:mb-0 flex items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
-                      >
-                        {initialsOf(nameOf(application))}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-bold text-(--ink)">{nameOf(application)}</span>
-                        <span className="block text-xs text-(--muted) truncate">{application.email}</span>
-                      </span>
-                    </div>
-                    <p className="text-sm text-(--muted) md:truncate">{application.position}</p>
-                    <div className="mt-2 md:mt-0 md:text-center">
-                      <span className={`status ${badgeForStatus(application.status)}`}>
-                        {application.status}
-                      </span>
-                    </div>
-                    <p className="text-sm text-(--muted) mt-1 md:mt-0 md:text-right md:whitespace-nowrap">
-                      {formatDate(application.createdAt)}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+              <ul>
+                {groups.map((group) => (
+                  <li key={group.key}>
+                    <button
+                      type="button"
+                      onClick={() => selectGroup(group)}
+                      aria-current={group.key === selectedId ? 'true' : undefined}
+                      className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors ${
+                        group.key === selectedId
+                          ? 'bg-(--info-bg) border-l-4 border-l-(--brand) pl-4'
+                          : 'hover:bg-(--surface-muted)'
+                      }`}
+                    >
+                      <div className="mb-2 md:mb-0 flex items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
+                        >
+                          {initialsOf(group.name)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-bold text-(--ink)">{group.name}</span>
+                          <span className="block text-xs text-(--muted) truncate">{group.email}</span>
+                        </span>
+                      </div>
+                      <p className="text-sm text-(--muted) md:truncate">
+                        {group.positionSummary}
+                        {group.applications.length > 1 && (
+                          <span className="block text-xs text-(--muted)">
+                            {group.applications.length} roles applied
+                          </span>
+                        )}
+                      </p>
+                      <div className="mt-2 md:mt-0 md:text-center">
+                        {group.statuses.length === 1 ? (
+                          <span className={`status ${badgeForStatus(group.statuses[0])}`}>
+                            {group.statuses[0]}
+                          </span>
+                        ) : (
+                          <div className="inline-flex flex-wrap gap-1 md:justify-center">
+                            {group.statuses.map((status) => (
+                              <span key={status} className={`status ${badgeForStatus(status)}`}>
+                                {status}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-sm text-(--muted) mt-1 md:mt-0 md:text-right md:whitespace-nowrap">
+                        {formatDate(group.latest.createdAt)}
+                      </p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
         </div>
 
         <ResponsivePanel
@@ -360,7 +474,7 @@ export const AdminApplications = () => {
             title="Application details"
             className="bg-white border border-(--border) rounded-(--radius-md) p-5 lg:sticky lg:top-(--space-24)"
           >
-          {selected ? (
+          {selected && selectedGroup ? (
           <>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -372,11 +486,39 @@ export const AdminApplications = () => {
                 </span>
                 <div>
                   <h2 className="text-lg font-bold text-(--ink)">{nameOf(selected)}</h2>
-                  <p className="text-sm text-(--muted) mt-0.5">Applied for {selected.position}</p>
+                  <p className="text-sm text-(--muted) mt-0.5">
+                    {selectedGroup.applications.length > 1
+                      ? `Applied for ${selectedGroup.applications.length} roles`
+                      : `Applied for ${selected.position}`}
+                  </p>
                 </div>
               </div>
               <span className={`status ${badgeForStatus(selected.status)}`}>{selected.status}</span>
             </div>
+
+            {selectedGroup.applications.length > 1 && (
+              <div className="mt-5">
+                <p className="text-xs font-bold uppercase text-(--muted) mb-2">Roles applied for</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Roles applied for">
+                  {selectedGroup.applications.map((application) => (
+                    <button
+                      key={application._id}
+                      type="button"
+                      onClick={() => selectRole(application)}
+                      aria-pressed={application._id === selected._id}
+                      className={`inline-flex min-h-11 items-center gap-2 px-3 rounded-(--radius-pill) border text-xs font-bold transition-colors ${
+                        application._id === selected._id
+                          ? 'bg-(--info-bg) border-(--brand) text-(--brand)'
+                          : 'bg-white border-(--border) text-(--ink) hover:bg-(--surface-muted)'
+                      }`}
+                    >
+                      <span>{application.position || 'Role'}</span>
+                      <span className={`status ${badgeForStatus(application.status)}`}>{application.status}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <dl className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between gap-4">

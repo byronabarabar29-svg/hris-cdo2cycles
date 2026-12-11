@@ -66,6 +66,7 @@
         <li><a href="#shell">App shell</a></li>
         <li><a href="#hrheader">Header, search, bell</a></li>
         <li><a href="#patterns">Page patterns</a></li>
+        <li><a href="#dashboard">Dashboard summary</a></li>
         <li><a href="#header">Header</a></li>
         <li><a href="#responsive">Responsive</a></li>
         <li><a href="#gaps">Known gaps</a></li>
@@ -921,7 +922,7 @@
     <!-- USER APPLY FORM -->
     <section id="user-apply" class="ref-section" data-shot>
       <h2>User apply form</h2>
-      <p class="ref-lead">Signed-in applicants apply for another role inside the user layout. The form reuses <code>ApplicationForm.css</code>; account-creation fields are hidden and the account details are filled in.</p>
+      <p class="ref-lead">Applicants first answer “Are you applying for one role?”. “Yes” shows one role select; “No” shows a checklist of the open roles they have not applied for, capped at three applications. The form reuses <code>ApplicationForm.css</code>; account-creation fields are hidden and the account details are filled in.</p>
       <div class="demo container" inert>
         <section class="user-panel" aria-labelledby="user-apply-spec-title">
           <div class="user-panel__head">
@@ -935,8 +936,21 @@
           <p class="user-note"><strong>You can apply to 1 more role.</strong> Each role can be applied for once.</p>
         </section>
         <section class="user-panel" aria-labelledby="user-apply-form-spec-title">
-          <h3 id="user-apply-form-spec-title">Application form</h3>
+          <h3 id="user-apply-form-spec-title">One role</h3>
           <form class="application-form">
+            <fieldset class="application-form__group">
+              <legend class="application-form__legend">Are you applying for one role?</legend>
+              <div class="application-form__choice">
+                <label class="application-form__radio">
+                  <input type="radio" name="ua-mode" checked />
+                  <span>Yes, just one role</span>
+                </label>
+                <label class="application-form__radio">
+                  <input type="radio" name="ua-mode" />
+                  <span>No, I want to apply for more than one</span>
+                </label>
+              </div>
+            </fieldset>
             <div class="application-form__row">
               <div class="field">
                 <label for="ua-first">First name <span class="note">(required)</span></label>
@@ -953,7 +967,7 @@
                 <input id="ua-email" type="email" value="juan@example.com" />
               </div>
               <div class="field">
-                <label for="ua-position">Position <span class="note">(required)</span></label>
+                <label for="ua-position">Role you are applying for <span class="note">(required)</span></label>
                 <select id="ua-position"><option>Service mechanic</option></select>
               </div>
             </div>
@@ -961,6 +975,61 @@
               <input id="ua-consent" type="checkbox" checked />
               <span>I agree that CDO 2 Cycles may keep my application and files for up to 12 months to consider me for this role.</span>
             </label>
+            <div class="application-form__actions">
+              <button type="button" class="application-form__primary">Send application</button>
+            </div>
+          </form>
+        </section>
+        <section class="user-panel" aria-labelledby="user-apply-many-spec-title">
+          <h3 id="user-apply-many-spec-title">More than one role</h3>
+          <form class="application-form">
+            <fieldset class="application-form__group">
+              <legend class="application-form__legend">Are you applying for one role?</legend>
+              <div class="application-form__choice">
+                <label class="application-form__radio">
+                  <input type="radio" name="ua-mode-many" />
+                  <span>Yes, just one role</span>
+                </label>
+                <label class="application-form__radio">
+                  <input type="radio" name="ua-mode-many" checked />
+                  <span>No, I want to apply for more than one</span>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset class="application-form__group" aria-describedby="ua-roles-hint">
+              <legend class="application-form__legend">Check the roles that apply</legend>
+              <p class="hint" id="ua-roles-hint">Choose up to 2 roles. Each checked role gets its own application.</p>
+              <ul class="application-form__role-list">
+                <li>
+                  <label class="application-form__role is-checked">
+                    <input type="checkbox" checked />
+                    <span>
+                      <strong>Service mechanic</strong>
+                      <span class="application-form__role-meta">Service &middot; Cagayan de Oro City</span>
+                    </span>
+                  </label>
+                </li>
+                <li>
+                  <label class="application-form__role is-checked">
+                    <input type="checkbox" checked />
+                    <span>
+                      <strong>Parts clerk</strong>
+                      <span class="application-form__role-meta">Parts &middot; Cagayan de Oro City</span>
+                    </span>
+                  </label>
+                </li>
+                <li>
+                  <label class="application-form__role">
+                    <input type="checkbox" />
+                    <span>
+                      <strong>Sales consultant</strong>
+                      <span class="application-form__role-meta">Sales &middot; Cagayan de Oro City</span>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+              <p class="hint" role="status">2 selected</p>
+            </fieldset>
             <div class="application-form__actions">
               <button type="button" class="application-form__primary">Send application</button>
             </div>
@@ -1064,6 +1133,72 @@
         <div>
           <p class="ref-shell__caption">Sticky apply bar (below 1024px)</p>
           <div class="sticky-apply"><a href="#" class="sticky-apply__button">Apply now</a></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD SUMMARY -->
+    <section id="dashboard" class="ref-section" data-shot>
+      <h2>Dashboard summary</h2>
+      <p class="ref-lead">The HR dashboard answers “what needs me today?” before it counts anything. A KPI card, a hiring-pipeline row and a needs-attention line: each block is one link, so the number and its label are a single target. Colour only supports the words, and every count is also written out.</p>
+      <div class="demo" inert style="gap:var(--space-16)">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-16)">
+          <a href="#dashboard" style="display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-16);padding:var(--space-24);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--ink);text-decoration:none">
+            <span style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-16)">
+              <span style="min-width:0">
+                <span style="display:block;font-size:var(--font-size-button);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">New applications</span>
+                <span style="display:block;margin-top:var(--space-8);font-size:1.875rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums">3</span>
+              </span>
+              <span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:var(--radius-md);background:var(--warning-bg);color:var(--warning)">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </span>
+            </span>
+            <span style="display:flex;align-items:center;gap:var(--space-8);font-size:var(--font-size-meta);color:var(--muted)">1 waiting over 3 days <span aria-hidden="true" style="margin-left:auto;color:var(--brand)">&rarr;</span></span>
+          </a>
+          <a href="#dashboard" style="display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-16);padding:var(--space-24);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--ink);text-decoration:none">
+            <span style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-16)">
+              <span style="min-width:0">
+                <span style="display:block;font-size:var(--font-size-button);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">Hired</span>
+                <span style="display:block;margin-top:var(--space-8);font-size:1.875rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums">0</span>
+              </span>
+              <span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:var(--radius-md);background:var(--success-bg);color:var(--success)">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+              </span>
+            </span>
+            <span style="display:flex;align-items:center;gap:var(--space-8);font-size:var(--font-size-meta);color:var(--muted)">No hires this month <span aria-hidden="true" style="margin-left:auto;color:var(--brand)">&rarr;</span></span>
+          </a>
+        </div>
+        <div style="overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-16);padding:var(--space-16) var(--space-24);border-bottom:1px solid var(--border)">
+            <span style="font-size:var(--font-size-meta);font-weight:700;text-transform:uppercase">Hiring pipeline</span>
+            <span style="font-size:var(--font-size-meta);color:var(--muted)">6 applications &middot; 2 this week</span>
+          </div>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--space-16);padding:var(--space-14) var(--space-24);border-bottom:1px solid var(--border)">
+            <span style="min-width:0">
+              <span style="display:block;font-size:var(--font-size-meta);font-weight:700">In review</span>
+              <span style="display:block;height:6px;margin-top:6px;border-radius:var(--radius-pill);background:var(--surface-muted)"><span style="display:block;height:100%;width:17%;border-radius:var(--radius-pill);background:var(--brand-soft)"></span></span>
+            </span>
+            <span style="font-size:var(--font-size-meta);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap">1 &middot; 17%</span>
+            <span aria-hidden="true" style="color:var(--muted)">&rarr;</span>
+          </div>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--space-16);padding:var(--space-14) var(--space-24)">
+            <span style="min-width:0">
+              <span style="display:block;font-size:var(--font-size-meta);font-weight:700">Background checking</span>
+              <span style="display:block;height:6px;margin-top:6px;border-radius:var(--radius-pill);background:var(--surface-muted)"><span style="display:block;height:100%;width:33%;border-radius:var(--radius-pill);background:var(--brand-soft)"></span></span>
+            </span>
+            <span style="font-size:var(--font-size-meta);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap">2 &middot; 33%</span>
+            <span aria-hidden="true" style="color:var(--muted)">&rarr;</span>
+          </div>
+        </div>
+        <div style="overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-16);padding:var(--space-16) var(--space-24);border-bottom:1px solid var(--border)">
+            <span style="font-size:var(--font-size-meta);font-weight:700;text-transform:uppercase">Needs attention</span>
+            <span style="border-radius:var(--radius-pill);padding:2px var(--space-8);background:var(--warning-bg);color:var(--warning);font-size:var(--font-size-caption);font-weight:700">1 item</span>
+          </div>
+          <p style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-12);margin:0;padding:var(--space-16) var(--space-24);font-size:var(--font-size-meta);color:var(--ink)">
+            <span style="max-width:70ch"><strong>Jobs need applicants &middot; </strong>Service Mechanic has been open with no applicants.</span>
+            <span style="display:inline-flex;align-items:center;gap:2px;font-size:var(--font-size-button);font-weight:700;text-transform:uppercase;color:var(--brand)">View open jobs <span aria-hidden="true">&rarr;</span></span>
+          </p>
         </div>
       </div>
     </section>

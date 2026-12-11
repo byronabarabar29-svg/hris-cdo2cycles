@@ -47,7 +47,7 @@ export const Apply = () => {
 
   const meta = job
     ? [job.department, typeLabel(job.type), job.location].filter(Boolean).join(' · ')
-    : 'Choose the role you want to apply for. It takes about 2 minutes.'
+    : 'Choose the role or roles you want to apply for. It takes about 2 minutes.'
 
   return (
     <div className='careers-page apply-page'>

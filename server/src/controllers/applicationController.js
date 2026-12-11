@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import mongoose from 'mongoose'
 import {
   Application,
@@ -11,7 +12,7 @@ import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
-import { safeUploadPath } from '../middleware/upload.js'
+import { safeUploadPath, uploadDir } from '../middleware/upload.js'
 import {
   cleanString,
   escapeRegex,
@@ -32,6 +33,44 @@ function filesFrom(req) {
     resumeName: cleanString(resume?.originalname, 254),
     additionalFiles: extras.map((file) => file.filename),
     additionalFileNames: extras.map((file) => cleanString(file.originalname, 254)),
+  }
+}
+
+/** Copy one uploaded file so each application owns its own copies. */
+async function copyUpload(filename) {
+  const source = safeUploadPath(filename)
+  if (!source) return null
+  const target = path.join(uploadDir, `${randomUUID()}${path.extname(source)}`)
+  await fs.promises.copyFile(source, target)
+  return path.basename(target)
+}
+
+/** Duplicate a submission's files for an additional application. */
+async function copyFiles(files) {
+  const copies = []
+  const additionalFiles = []
+  let resume
+  try {
+    if (files.resume) {
+      resume = (await copyUpload(files.resume)) || undefined
+      if (resume) copies.push({ filename: resume })
+    }
+    for (const filename of files.additionalFiles) {
+      const copy = await copyUpload(filename)
+      if (!copy) continue
+      additionalFiles.push(copy)
+      copies.push({ filename: copy })
+    }
+    return {
+      resume,
+      resumeName: files.resumeName,
+      additionalFiles,
+      additionalFileNames: files.additionalFileNames,
+    }
+  } catch (error) {
+    // A half-copied submission must not leave orphaned applicant files on disk.
+    await removeUploadedFiles(copies)
+    throw error
   }
 }
 
@@ -77,7 +116,7 @@ async function removeUploadedFiles(files) {
 
 export async function createApplication(req, res) {
   const body = req.body
-  const required = ['firstName', 'lastName', 'email', 'position']
+  const required = ['firstName', 'lastName', 'email']
   for (const field of required) {
     if (!cleanString(body[field], 254)) {
       throw new ApiError(400, `Please provide ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}.`)
@@ -94,6 +133,50 @@ export async function createApplication(req, res) {
   const source = cleanString(body.source, 80)
   if (source && !APPLICATION_SOURCES.includes(source)) {
     throw new ApiError(400, 'Choose a valid option for where you learned about this job opening.')
+  }
+
+  // Step 1 of the form asks whether the applicant wants one role or several.
+  // Several roles arrive as repeated `jobs` ids and become one application per
+  // role, so each role stays filterable and countable for HR.
+  const multipleRoles = body.applyMode === 'many' || body.jobs !== undefined
+  const roles = []
+  if (multipleRoles) {
+    const jobIds = (Array.isArray(body.jobs) ? body.jobs : [body.jobs])
+      .map((value) => cleanString(value, 40))
+      .filter(Boolean)
+    if (jobIds.length === 0) throw new ApiError(400, 'Check at least one role.')
+    if (jobIds.length > MAX_APPLICATIONS_PER_USER) {
+      throw new ApiError(400, `Check up to ${MAX_APPLICATIONS_PER_USER} roles.`)
+    }
+    const uniqueIds = [...new Set(jobIds)]
+    if (uniqueIds.length !== jobIds.length) throw new ApiError(400, 'Choose each role once.')
+    if (!uniqueIds.every((id) => mongoose.isValidObjectId(id))) {
+      throw new ApiError(400, 'Choose a valid role.')
+    }
+
+    const selectedJobs = await Job.find({ _id: { $in: uniqueIds }, status: 'open' })
+      .select('_id title')
+      .lean()
+    if (selectedJobs.length !== uniqueIds.length) {
+      throw new ApiError(409, 'One of the selected roles is no longer open. Refresh the page and choose again.')
+    }
+    const byId = new Map(selectedJobs.map((item) => [String(item._id), item]))
+    for (const id of uniqueIds) {
+      const found = byId.get(String(id))
+      roles.push({ position: cleanString(found.title, 120), job: found._id })
+    }
+    const titles = roles.map((role) => roleKey(role.position))
+    if (new Set(titles).size !== titles.length) {
+      throw new ApiError(400, 'Choose each role once.')
+    }
+  } else {
+    const position = cleanString(body.position, 120)
+    if (!position) throw new ApiError(400, 'Please choose the role you are applying for.')
+    let job = null
+    if (body.job && mongoose.isValidObjectId(body.job)) {
+      job = await Job.findById(body.job).select('_id')
+    }
+    roles.push({ position, job: job?._id })
   }
 
   // A signed-in applicant keeps their existing account; never create a second
@@ -117,7 +200,7 @@ export async function createApplication(req, res) {
       username: cleanString(body.username, 40).toLowerCase(),
       email: lowerEmail(body.email),
       phone: cleanString(body.phone, 24),
-      position: cleanString(body.position, 120),
+      position: roles[0].position,
       password: String(body.password),
       consentGivenAt: new Date(),
     }).catch((error) => {
@@ -126,11 +209,6 @@ export async function createApplication(req, res) {
       }
       throw error
     })
-  }
-
-  let job = null
-  if (body.job && mongoose.isValidObjectId(body.job)) {
-    job = await Job.findById(body.job).select('_id')
   }
 
   // Same rule the Browse roles page shows: one application per role, three roles
@@ -147,36 +225,77 @@ export async function createApplication(req, res) {
       )
     }
 
-    const requestedRole = roleKey(body.position)
-    const alreadyApplied = existing.some((item) => {
-      const sameJob = job && item.job && String(item.job) === String(job._id)
-      const sameTitle = roleKey(item.position) === requestedRole
-      return sameJob || sameTitle
-    })
-    if (alreadyApplied) {
-      throw new ApiError(409, 'You already applied for this role. Choose another role.')
+    const remaining = MAX_APPLICATIONS_PER_USER - existing.length
+    if (roles.length > remaining) {
+      throw new ApiError(
+        409,
+        `You can apply to ${remaining} more ${remaining === 1 ? 'role' : 'roles'}. You checked ${roles.length}.`
+      )
+    }
+
+    const clashes = roles.filter((role) =>
+      existing.some((item) => {
+        const sameJob = role.job && item.job && String(item.job) === String(role.job)
+        const sameTitle = roleKey(item.position) === roleKey(role.position)
+        return sameJob || sameTitle
+      })
+    )
+    if (clashes.length) {
+      const names = [...new Set(clashes.map((role) => role.position))].join(', ')
+      throw new ApiError(409, `You already applied for ${names}. Choose another role.`)
     }
   }
 
   const applicant = linkedUser || user
-  const application = await Application.create({
+  const shared = {
     user: applicant?._id,
     firstName: cleanString(applicant?.firstName || body.firstName, 80),
     lastName: cleanString(applicant?.lastName || body.lastName, 80),
     username: applicant?.username || cleanString(body.username, 40).toLowerCase(),
     email: lowerEmail(applicant?.email || body.email),
     phone: cleanString(applicant?.phone || body.phone, 24),
-    position: cleanString(body.position, 120),
-    job: job?._id,
     note: cleanString(body.note, 2000),
     source: source || undefined,
-    ...filesFrom(req),
     consentGivenAt: new Date(),
     timeline: [{ status: 'New', note: 'Application received.' }],
-  })
+  }
 
-  const result = application.toJSON()
+  // Each new application gets its own copy of the uploaded files, otherwise
+  // deleting one application would remove files still used by the others.
+  const baseFiles = filesFrom(req)
+  const created = []
+  const clonedFiles = []
+  try {
+    for (let index = 0; index < roles.length; index += 1) {
+      let files = baseFiles
+      if (index > 0) {
+        files = await copyFiles(baseFiles)
+        if (files.resume) clonedFiles.push(files.resume)
+        clonedFiles.push(...files.additionalFiles)
+      }
+      created.push(
+        await Application.create({
+          ...shared,
+          position: roles[index].position,
+          job: roles[index].job,
+          ...files,
+        })
+      )
+    }
+  } catch (error) {
+    if (created.length) {
+      await Application.deleteMany({ _id: { $in: created.map((item) => item._id) } })
+    }
+    await removeUploadedFiles(clonedFiles.map((filename) => ({ filename })))
+    throw error
+  }
+
+  const result = created[0].toJSON()
   if (applicant) result.accountId = String(applicant._id)
+  if (created.length > 1) {
+    result.positions = created.map((item) => item.position)
+    result.applications = created.map((item) => item.toJSON())
+  }
   res.status(201).json(result)
 }
 

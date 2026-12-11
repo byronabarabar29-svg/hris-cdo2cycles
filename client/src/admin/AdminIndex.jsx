@@ -439,49 +439,55 @@ export const AdminIndex = () => {
                     : 'No applications yet'}
                 </p>
               </div>
-              {trend}
+              {totalApplications > 0 && trend}
             </div>
-            <ul>
-              {PIPELINE_STAGES.map((stage) => {
-                const stageCount = byStatus[stage] || 0
-                const pct = totalApplications
-                  ? Math.round((stageCount / totalApplications) * 100)
-                  : 0
-                return (
-                  <li key={stage} className="border-b border-border last:border-b-0">
-                    <Link
-                      to={applicationsByStatus(stage)}
-                      className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-(--space-16) px-(--space-24) py-(--space-14) no-underline transition-colors hover:bg-surface-muted"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-bold text-ink">{stage}</span>
-                        <span className="mt-1.5 block h-1.5 rounded-(--radius-pill) bg-surface-muted">
-                          <span
-                            className="block h-full rounded-(--radius-pill) bg-brand-soft"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </span>
-                      </span>
-                      <span className="whitespace-nowrap text-sm text-muted tabular-nums">
-                        {stageCount} · {pct}%
-                      </span>
-                      <IoIosArrowForward aria-hidden="true" className="text-muted" />
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-            <div className="flex flex-wrap items-center justify-between gap-(--space-12) px-(--space-24) py-(--space-14) border-t border-border">
-              <p className="text-sm text-muted">
-                {rejectedCount ? `${rejectedCount} rejected` : 'No rejected applications'}
+            {totalApplications === 0 ? (
+              <p className="px-(--space-24) py-(--space-24) text-sm text-muted">
+                No applications yet. Stages fill in as applications arrive.
               </p>
-              <Link
-                to="/admin/applications"
-                className="inline-flex items-center gap-1 min-h-11 text-xs font-bold uppercase text-brand hover:text-brand-deep"
-              >
-                View all applications <IoIosArrowForward aria-hidden="true" />
-              </Link>
-            </div>
+            ) : (
+              <>
+                <ul>
+                  {PIPELINE_STAGES.map((stage) => {
+                    const stageCount = byStatus[stage] || 0
+                    const pct = Math.round((stageCount / totalApplications) * 100)
+                    return (
+                      <li key={stage} className="border-b border-border last:border-b-0">
+                        <Link
+                          to={applicationsByStatus(stage)}
+                          className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-(--space-16) px-(--space-24) py-(--space-14) no-underline transition-colors hover:bg-surface-muted"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-bold text-ink">{stage}</span>
+                            <span className="mt-1.5 block h-1.5 rounded-(--radius-pill) bg-surface-muted">
+                              <span
+                                className="block h-full rounded-(--radius-pill) bg-brand-soft"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </span>
+                          </span>
+                          <span className="whitespace-nowrap text-sm text-muted tabular-nums">
+                            {stageCount} · {pct}%
+                          </span>
+                          <IoIosArrowForward aria-hidden="true" className="text-muted" />
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <div className="flex flex-wrap items-center justify-between gap-(--space-12) px-(--space-24) py-(--space-14) border-t border-border">
+                  <p className="text-sm text-muted">
+                    {rejectedCount ? `${rejectedCount} rejected` : 'No rejected applications'}
+                  </p>
+                  <Link
+                    to="/admin/applications"
+                    className="inline-flex items-center gap-1 min-h-11 text-xs font-bold uppercase text-brand hover:text-brand-deep"
+                  >
+                    View all applications <IoIosArrowForward aria-hidden="true" />
+                  </Link>
+                </div>
+              </>
+            )}
           </section>
 
           <div className="grid grid-cols-1 items-start gap-(--space-24) lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">

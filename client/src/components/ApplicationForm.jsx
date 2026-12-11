@@ -6,6 +6,9 @@ import { notify } from "../utils/notify.js";
 import "./ApplicationForm.css";
 
 const MAX_FILE_MB = 5;
+const MAX_ROLES = 3;
+
+const normalizeRole = (value = "") => String(value).trim().toLowerCase();
 
 const SOURCE_OPTIONS = [
   "CDO 2 Cycles website",
@@ -20,6 +23,9 @@ const SOURCE_OPTIONS = [
 export const ApplicationForm = ({ job, error }) => {
   const [jobs, setJobs] = useState([]);
   const [position, setPosition] = useState(job?.title ?? "");
+  const [oneRole, setOneRole] = useState(true);
+  const [selectedRoles, setSelectedRoles] = useState([]);
+  const [myApplications, setMyApplications] = useState([]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [status, setStatus] = useState({ type: "idle", message: "" });
@@ -30,9 +36,51 @@ export const ApplicationForm = ({ job, error }) => {
   const positionOptions =
     job && !jobs.some((item) => item._id === job._id) ? [job, ...jobs] : jobs;
 
+  const appliedJobIds = new Set(
+    myApplications.map((item) => item.job).filter(Boolean).map(String),
+  );
+  const appliedTitles = new Set(
+    myApplications.map((item) => normalizeRole(item.position)).filter(Boolean),
+  );
+  const seenTitles = new Set();
+  const availableForPick = positionOptions.filter((item) => {
+    const key = normalizeRole(item.title);
+    if (!key || seenTitles.has(key)) return false;
+    if (appliedJobIds.has(String(item._id))) return false;
+    if (appliedTitles.has(key)) return false;
+    seenTitles.add(key);
+    return true;
+  });
+  const remainingRoles = Math.max(0, MAX_ROLES - myApplications.length);
+  const maxSelectable = Math.min(MAX_ROLES, remainingRoles, availableForPick.length);
+
   useEffect(() => {
     if (job?.title) setPosition(job.title);
   }, [job?.title]);
+
+  useEffect(() => {
+    if (!isSignedIn) {
+      setMyApplications([]);
+      return undefined;
+    }
+    let active = true;
+    api
+      .myApplications()
+      .then((data) => {
+        if (active) setMyApplications(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        // The server still enforces the quota; the form keeps working.
+      });
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn]);
+
+  // Keep checked roles within what is still allowed once the applied list loads.
+  useEffect(() => {
+    setSelectedRoles((current) => current.slice(0, Math.max(0, maxSelectable)));
+  }, [maxSelectable]);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +98,15 @@ export const ApplicationForm = ({ job, error }) => {
     };
   }, []);
 
+  const toggleRole = (event) => {
+    const { value, checked } = event.target;
+    setSelectedRoles((current) => {
+      if (!checked) return current.filter((id) => id !== value);
+      if (current.length >= maxSelectable) return current;
+      return [...current, value];
+    });
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (password !== confirmPassword) {
@@ -62,6 +119,25 @@ export const ApplicationForm = ({ job, error }) => {
       return;
     }
 
+    if (!oneRole) {
+      if (selectedRoles.length === 0) {
+        setStatus({ type: "error", message: "Check at least one role." });
+        notify(
+          "error",
+          "Choose a role",
+          "Check at least one role you want to apply for.",
+        );
+        return;
+      }
+      if (selectedRoles.length > maxSelectable) {
+        setStatus({
+          type: "error",
+          message: `You can choose up to ${maxSelectable} more ${maxSelectable === 1 ? "role" : "roles"}.`,
+        });
+        return;
+      }
+    }
+
     const formData = new FormData(event.currentTarget);
     formData.delete("confirmPassword");
     // Signed-in applicants already have an account; the server links the new
@@ -70,15 +146,30 @@ export const ApplicationForm = ({ job, error }) => {
       formData.delete("username");
       formData.delete("password");
     }
+
+    if (oneRole) {
+      formData.delete("jobs");
+      // The hidden job id only belongs to the role picked from that job page.
+      if (job && formData.get("position") !== job.title) formData.delete("job");
+    } else {
+      formData.delete("position");
+      formData.delete("job");
+      formData.delete("jobs");
+      selectedRoles.forEach((id) => formData.append("jobs", id));
+    }
+
     setStatus({ type: "submitting", message: "" });
     try {
       const data = await api.createApplication(formData);
       setSubmitted(data);
       setStatus({ type: "idle", message: "" });
+      const count = data?.positions?.length || 1;
       notify(
         "success",
-        "Application sent",
-        "We received your application and will email you within 5 working days.",
+        count > 1 ? "Applications sent" : "Application sent",
+        count > 1
+          ? `We received your ${count} applications and will email you within 5 working days.`
+          : "We received your application and will email you within 5 working days.",
       );
     } catch (requestError) {
       setStatus({ type: "error", message: requestError.message });
@@ -96,24 +187,45 @@ export const ApplicationForm = ({ job, error }) => {
 
   if (submitted) {
     const accountLinkId = submitted.accountId || account?.id;
+    const submittedRoles =
+      submitted.positions ||
+      (submitted.applications
+        ? submitted.applications.map((item) => item.position)
+        : [submitted.position]);
+    const multiple = submittedRoles.length > 1;
     return (
       <section
         className="application-form__success"
         role="status"
         aria-live="polite"
       >
-        <span className="status status--success">Application sent</span>
+        <span className="status status--success">
+          {multiple ? "Applications sent" : "Application sent"}
+        </span>
         <h3>Thanks, {submitted.firstName || "there"}.</h3>
-        <p>
-          We received your application for <strong>{submitted.position}</strong>
-          . We will review it and email you at{" "}
-          <strong>{submitted.email}</strong> within 5 working days.
-        </p>
+        {multiple ? (
+          <p>
+            We received your applications for{" "}
+            <strong>{submittedRoles.join(", ")}</strong>. We will review them
+            and email you at <strong>{submitted.email}</strong> within 5
+            working days.
+          </p>
+        ) : (
+          <p>
+            We received your application for{" "}
+            <strong>{submitted.position}</strong>. We will review it and email
+            you at <strong>{submitted.email}</strong> within 5 working days.
+          </p>
+        )}
         {accountLinkId && (
           <p>
             {isSignedIn
-              ? "This application has been added to your account so you can track it in your dashboard."
-              : "Your account is ready. Use the username and password you just created to sign in and track your application."}
+              ? multiple
+                ? "These applications have been added to your account so you can track them in your dashboard."
+                : "This application has been added to your account so you can track it in your dashboard."
+              : multiple
+                ? "Your account is ready. Use the username and password you just created to sign in and track your applications."
+                : "Your account is ready. Use the username and password you just created to sign in and track your application."}
           </p>
         )}
         <div className="application-form__actions">
@@ -128,7 +240,7 @@ export const ApplicationForm = ({ job, error }) => {
               className="application-form__primary"
               to={`/user/${accountLinkId}/index`}
             >
-              Track application
+              {multiple ? "Track applications" : "Track application"}
             </Link>
           )}
         </div>
@@ -138,7 +250,9 @@ export const ApplicationForm = ({ job, error }) => {
 
   return (
     <form className="application-form" onSubmit={handleSubmit}>
-      {job?._id && <input type="hidden" name="job" value={job._id} />}
+      {oneRole && job?._id && (
+        <input type="hidden" name="job" value={job._id} />
+      )}
       {(status.type === "error" || error) && (
         <p className="application-form__banner" role="alert">
           {status.message ||
@@ -150,6 +264,109 @@ export const ApplicationForm = ({ job, error }) => {
           You’re signed in{account.firstName ? ` as ${account.firstName}` : ""}.
           This application will be added to your account automatically.
         </p>
+      )}
+
+      <fieldset className="application-form__group">
+        <legend className="application-form__legend">
+          Are you applying for one role?
+        </legend>
+        <div className="application-form__choice">
+          <label className="application-form__radio">
+            <input
+              type="radio"
+              name="applyMode"
+              value="one"
+              checked={oneRole}
+              onChange={() => setOneRole(true)}
+            />
+            <span>Yes, just one role</span>
+          </label>
+          <label className="application-form__radio">
+            <input
+              type="radio"
+              name="applyMode"
+              value="many"
+              checked={!oneRole}
+              onChange={() => setOneRole(false)}
+            />
+            <span>No, I want to apply for more than one</span>
+          </label>
+        </div>
+      </fieldset>
+
+      {oneRole ? (
+        <div className="field">
+          <label htmlFor="apply-position">
+            Role you are applying for <span className="note">(required)</span>
+          </label>
+          <select
+            id="apply-position"
+            name="position"
+            value={position}
+            onChange={(event) => setPosition(event.target.value)}
+            required
+          >
+            <option value="">Choose a role</option>
+            {positionOptions.map((item) => (
+              <option key={item._id} value={item.title}>
+                {item.title}
+              </option>
+            ))}
+            <option value="General application">General application</option>
+          </select>
+        </div>
+      ) : (
+        <fieldset
+          className="application-form__group"
+          aria-describedby="apply-roles-hint"
+        >
+          <legend className="application-form__legend">
+            Check the roles that apply
+          </legend>
+          <p className="hint" id="apply-roles-hint">
+            {remainingRoles === 0
+              ? `You have reached the limit of ${MAX_ROLES} roles. Contact HR if you need to change an application.`
+              : availableForPick.length === 0
+                ? "No other open roles are available right now."
+                : `Choose up to ${maxSelectable} ${maxSelectable === 1 ? "role" : "roles"}. Each checked role gets its own application.`}
+          </p>
+          {availableForPick.length > 0 && (
+            <ul className="application-form__role-list">
+              {availableForPick.map((item) => {
+                const checked = selectedRoles.includes(String(item._id));
+                return (
+                  <li key={item._id}>
+                    <label
+                      className={`application-form__role${checked ? " is-checked" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        name="jobs"
+                        value={item._id}
+                        checked={checked}
+                        disabled={!checked && selectedRoles.length >= maxSelectable}
+                        onChange={toggleRole}
+                      />
+                      <span>
+                        <strong>{item.title}</strong>
+                        <span className="application-form__role-meta">
+                          {[item.department, item.location]
+                            .filter(Boolean)
+                            .join(" · ") || "CDO 2 Cycles"}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {selectedRoles.length > 0 && (
+            <p className="hint" role="status">
+              {selectedRoles.length} selected
+            </p>
+          )}
+        </fieldset>
       )}
 
       <div className="application-form__row">
@@ -282,40 +499,19 @@ export const ApplicationForm = ({ job, error }) => {
         </div>
 
         <div className="field">
-          <label htmlFor="apply-position">
-            Position <span className="note">(required)</span>
+          <label htmlFor="apply-source">
+            Where did you learn about this job opening?{" "}
+            <span className="note">(optional)</span>
           </label>
-          <select
-            id="apply-position"
-            name="position"
-            value={position}
-            onChange={(event) => setPosition(event.target.value)}
-            required
-          >
-            <option value="">Choose a role</option>
-            {positionOptions.map((item) => (
-              <option key={item._id} value={item.title}>
-                {item.title}
+          <select id="apply-source" name="source" defaultValue="">
+            <option value="">Choose an option</option>
+            {SOURCE_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
               </option>
             ))}
-            <option value="General application">General application</option>
           </select>
         </div>
-      </div>
-
-      <div className="field">
-        <label htmlFor="apply-source">
-          Where did you learn about this job opening?{" "}
-          <span className="note">(optional)</span>
-        </label>
-        <select id="apply-source" name="source" defaultValue="">
-          <option value="">Choose an option</option>
-          {SOURCE_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div className="field">

@@ -10,6 +10,84 @@
   gap: var(--space-16);
 }
 
+.application-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.application-form__legend {
+  margin-bottom: var(--space-8);
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--font-size-meta);
+  font-weight: 700;
+}
+
+.application-form__choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.application-form__radio,
+.application-form__role {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  min-height: 44px;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.application-form__radio {
+  flex: 1 1 220px;
+}
+
+.application-form__radio input[type='radio'],
+.application-form__role input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.application-form__role-list {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.application-form__role.is-checked {
+  border-color: var(--brand);
+  background: var(--info-bg);
+}
+
+.application-form__role:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.application-form__role-meta {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
 .application-form .field {
   min-width: 0;
 }
