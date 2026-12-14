@@ -1,15 +1,8 @@
-import fs from 'node:fs'
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 import multer from 'multer'
 import { env } from '../config/env.js'
 import { ApiError } from './error.js'
-
-const here = path.dirname(fileURLToPath(import.meta.url))
-export const uploadDir = path.resolve(here, '../../uploads')
-
-fs.mkdirSync(uploadDir, { recursive: true })
+import { deleteObject } from '../storage/r2.js'
 
 const documentTypes = {
   '.pdf': 'application/pdf',
@@ -24,13 +17,7 @@ const imageTypes = {
   '.webp': 'image/webp',
 }
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase()
-    cb(null, `${randomUUID()}${extension}`)
-  },
-})
+const storage = multer.memoryStorage()
 
 function makeFilter(types, message) {
   return (req, file, cb) => {
@@ -62,8 +49,6 @@ export const applicationUpload = upload.fields([
   { name: 'additionalFiles', maxCount: 3 },
 ])
 
-// Extra files an applicant adds after applying. They are appended to the
-// latest application so HR sees them in the existing review screen.
 export const userDocumentUpload = multer({
   storage,
   fileFilter: documentFilter,
@@ -88,36 +73,15 @@ export const profilePictureUpload = multer({
   },
 }).single('profilePicture')
 
-export function safeUploadPath(filename) {
-  if (!filename || typeof filename !== 'string') return null
-  const base = path.basename(filename)
-  if (base !== filename || !/^[a-f0-9-]+\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i.test(base)) return null
-  return path.join(uploadDir, base)
+export function isValidObjectKey(key) {
+  if (!key || typeof key !== 'string') return false
+  if (key.includes('..') || key.includes('/') || key.includes('\\')) return false
+  return /^[a-f0-9-]+\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i.test(key)
 }
 
-/**
- * Deletes every file multer wrote for this request. Controllers run after
- * multer has already written to disk, so any failure (validation, permissions,
- * database) must remove those files instead of leaving orphaned PII behind.
- * Safe to call when nothing was uploaded.
- */
 export async function removeUploadedRequestFiles(req) {
-  const files = []
-  if (Array.isArray(req.files)) files.push(...req.files)
-  else if (req.files) files.push(...Object.values(req.files).flat())
-  if (req.file) files.push(req.file)
-
-  await Promise.all(
-    files
-      .filter(Boolean)
-      .map(async (file) => {
-        const filePath = safeUploadPath(file.filename)
-        if (!filePath) return
-        try {
-          await fs.promises.unlink(filePath)
-        } catch (error) {
-          if (error.code !== 'ENOENT') console.error(`Could not delete ${filePath}:`, error.message)
-        }
-      })
-  )
+  const keys = []
+  if (Array.isArray(req.uploadedKeys)) keys.push(...req.uploadedKeys)
+  if (req.uploadedKey) keys.push(req.uploadedKey)
+  await Promise.all(keys.filter(Boolean).map((key) => deleteObject(key)))
 }

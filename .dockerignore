@@ -28,7 +28,6 @@ yarn-error.log*
 Thumbs.db
 
 # Runtime data / personal data
-server/uploads
 server/data
 
 # Project artifacts not needed in production image

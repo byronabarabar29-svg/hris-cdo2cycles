@@ -1,8 +1,9 @@
-import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
-import { safeUploadPath } from '../middleware/upload.js'
+import { isValidObjectKey } from '../middleware/upload.js'
+import { putObject, getObjectStream, deleteObject } from '../storage/r2.js'
 import { cleanString, lowerEmail, pick } from '../utils/input.js'
 import { USER_STATUSES, isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
@@ -88,14 +89,8 @@ function normalizeCredentials(source = {}) {
   return result
 }
 
-async function removeFile(filename) {
-  const filePath = safeUploadPath(filename)
-  if (!filePath) return
-  try {
-    await fs.promises.unlink(filePath)
-  } catch (error) {
-    if (error.code !== 'ENOENT') console.error(`Could not delete ${filePath}:`, error.message)
-  }
+async function removePhotoByKey(key) {
+  await deleteObject(key)
 }
 
 export async function listUsers(req, res) {
@@ -188,21 +183,26 @@ export async function uploadProfilePicture(req, res) {
   if (!req.file) throw new ApiError(400, 'Choose a JPG, PNG or WEBP image to upload.')
 
   const user = await User.findById(id)
-  if (!user) {
-    await removeFile(req.file.filename)
-    throw new ApiError(404, 'Account not found.')
-  }
+  if (!user) throw new ApiError(404, 'Account not found.')
 
-  const previous = user.profilePicture
-  user.profilePicture = req.file.filename
-  user.profilePictureName = cleanString(req.file.originalname, 254)
+  const ext = path.extname(req.file.originalname || '').toLowerCase()
+  const key = `profiles/${randomUUID()}${ext}`
+  const previousKey = user.profilePictureKey
+
   try {
+    await putObject({ key, body: req.file.buffer, contentType: req.file.mimetype })
+    req.uploadedKey = key
+    user.profilePictureKey = key
+    user.profilePictureName = cleanString(req.file.originalname, 254)
+    user.profilePictureMime = req.file.mimetype
     await user.save()
+    req.uploadedKey = undefined
   } catch (error) {
-    await removeFile(req.file.filename)
+    await deleteObject(key)
     throw error
   }
-  if (previous && previous !== req.file.filename) await removeFile(previous)
+
+  if (previousKey && previousKey !== key) await removePhotoByKey(previousKey)
 
   res.json(user.toJSON())
 }
@@ -211,14 +211,23 @@ export async function getProfilePicture(req, res) {
   const { id } = req.params
   if (!canAccess(req, id)) throw new ApiError(403, 'You can only view your own photo.')
 
-  const user = await User.findById(id).select('profilePicture')
-  const filename = user?.profilePicture
-  const filePath = safeUploadPath(filename)
-  if (!filePath || !fs.existsSync(filePath)) throw new ApiError(404, 'No profile photo was uploaded.')
+  const user = await User.findById(id).select('profilePictureKey profilePictureName')
+  const key = user?.profilePictureKey
+  if (!isValidObjectKey(key)) throw new ApiError(404, 'No profile photo was uploaded.')
 
-  res.set('Cache-Control', 'private, no-store')
-  res.type(path.extname(filename))
-  res.sendFile(filePath)
+  try {
+    const stream = await getObjectStream(key)
+    res.set('Cache-Control', 'private, no-store')
+    res.type(path.extname(key).toLowerCase())
+    if (stream && typeof stream.pipe === 'function') {
+      stream.pipe(res)
+    } else {
+      const buf = Buffer.from(await stream.transformToByteArray())
+      res.send(buf)
+    }
+  } catch (error) {
+    throw new ApiError(404, 'No profile photo was uploaded.')
+  }
 }
 
 export async function deleteUser(req, res) {
@@ -227,7 +236,7 @@ export async function deleteUser(req, res) {
 
   const user = await User.findByIdAndDelete(id)
   if (!user) throw new ApiError(404, 'Account not found.')
-  if (user.profilePicture) await removeFile(user.profilePicture)
+  if (user.profilePictureKey) await removePhotoByKey(user.profilePictureKey)
 
   res.status(204).end()
 }

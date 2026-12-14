@@ -27,8 +27,7 @@ COPY server/server.js ./server/
 COPY server/src ./server/src
 COPY --from=client-build /app/client/dist ./client/dist
 
-# Uploaded resumes/photos are runtime data; mount a volume here.
-RUN mkdir -p /app/server/uploads && chown -R app:app /app
+# Uploaded files are stored in Cloudflare R2 (no local uploads volume needed).
 
 USER app
 WORKDIR /app/server

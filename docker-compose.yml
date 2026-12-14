@@ -20,8 +20,6 @@ services:
       # JWT_ACCESS_SECRET=<32+ chars>
       # JWT_REFRESH_SECRET=<32+ chars, different>
       # TRUST_PROXY=1   # only when a trusted reverse proxy is in front of the app
-    volumes:
-      - uploads:/app/server/uploads
     restart: unless-stopped
     healthcheck:
       test:
@@ -36,5 +34,4 @@ services:
       retries: 5
       start_period: 20s
 
-volumes:
-  uploads:
+

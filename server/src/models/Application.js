@@ -101,10 +101,12 @@ const applicationSchema = new mongoose.Schema(
     job: { type: mongoose.Schema.Types.ObjectId, ref: 'Job', index: true },
     note: { type: String, trim: true, maxlength: 2000 },
     source: { type: String, enum: APPLICATION_SOURCES, trim: true },
-    resume: { type: String },
+    resumeKey: { type: String },
     resumeName: { type: String, trim: true, maxlength: 254 },
+    resumeMime: { type: String, trim: true, maxlength: 120 },
     additionalFiles: [{ type: String }],
     additionalFileNames: [{ type: String, trim: true, maxlength: 254 }],
+    additionalFileMimes: [{ type: String, trim: true, maxlength: 120 }],
     status: {
       type: String,
       enum: APPLICATION_STATUSES,
