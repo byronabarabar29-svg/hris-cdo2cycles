@@ -1,9 +1,15 @@
+<<<<<<< Updated upstream
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
 import { isValidObjectKey } from '../middleware/upload.js'
 import { putObject, getObjectStream, deleteObject } from '../storage/r2.js'
+=======
+import { User } from '../models/User.js'
+import { ApiError } from '../middleware/error.js'
+import { deleteStoredFile, sendStoredFile, storeRequestFile } from '../services/fileStore.js'
+>>>>>>> Stashed changes
 import { cleanString, lowerEmail, pick } from '../utils/input.js'
 import { USER_STATUSES, isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
@@ -89,8 +95,13 @@ function normalizeCredentials(source = {}) {
   return result
 }
 
+<<<<<<< Updated upstream
 async function removePhotoByKey(key) {
   await deleteObject(key)
+=======
+async function removeFile(filename) {
+  await deleteStoredFile(filename)
+>>>>>>> Stashed changes
 }
 
 export async function listUsers(req, res) {
@@ -182,13 +193,23 @@ export async function uploadProfilePicture(req, res) {
   if (!canAccess(req, id)) throw new ApiError(403, 'You can only change your own photo.')
   if (!req.file) throw new ApiError(400, 'Choose a JPG, PNG or WEBP image to upload.')
 
+  const storedId = await storeRequestFile(req, req.file)
+  if (!storedId) throw new ApiError(400, 'Choose a JPG, PNG or WEBP image to upload.')
+
   const user = await User.findById(id)
   if (!user) throw new ApiError(404, 'Account not found.')
+<<<<<<< Updated upstream
 
   const ext = path.extname(req.file.originalname || '').toLowerCase()
   const key = `profiles/${randomUUID()}${ext}`
   const previousKey = user.profilePictureKey
 
+=======
+
+  const previous = user.profilePicture
+  user.profilePicture = storedId
+  user.profilePictureName = cleanString(req.file.originalname, 254)
+>>>>>>> Stashed changes
   try {
     await putObject({ key, body: req.file.buffer, contentType: req.file.mimetype })
     req.uploadedKey = key
@@ -198,11 +219,18 @@ export async function uploadProfilePicture(req, res) {
     await user.save()
     req.uploadedKey = undefined
   } catch (error) {
+<<<<<<< Updated upstream
     await deleteObject(key)
     throw error
   }
 
   if (previousKey && previousKey !== key) await removePhotoByKey(previousKey)
+=======
+    await removeFile(storedId)
+    throw error
+  }
+  if (previous && previous !== storedId) await removeFile(previous)
+>>>>>>> Stashed changes
 
   res.json(user.toJSON())
 }
@@ -211,6 +239,7 @@ export async function getProfilePicture(req, res) {
   const { id } = req.params
   if (!canAccess(req, id)) throw new ApiError(403, 'You can only view your own photo.')
 
+<<<<<<< Updated upstream
   const user = await User.findById(id).select('profilePictureKey profilePictureName')
   const key = user?.profilePictureKey
   if (!isValidObjectKey(key)) throw new ApiError(404, 'No profile photo was uploaded.')
@@ -228,6 +257,11 @@ export async function getProfilePicture(req, res) {
   } catch (error) {
     throw new ApiError(404, 'No profile photo was uploaded.')
   }
+=======
+  const user = await User.findById(id).select('profilePicture')
+  const sent = await sendStoredFile(res, user?.profilePicture, { inline: true })
+  if (!sent) throw new ApiError(404, 'No profile photo was uploaded.')
+>>>>>>> Stashed changes
 }
 
 export async function deleteUser(req, res) {

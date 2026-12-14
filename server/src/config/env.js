@@ -92,12 +92,19 @@ export const env = {
   },
   maxUploadMb: Number(process.env.MAX_UPLOAD_SIZE_MB) || 5,
   profilePhotoMaxMb: Number(process.env.PROFILE_PHOTO_MAX_MB) || 2,
+<<<<<<< Updated upstream
   r2: {
     accountId: process.env.R2_ACCOUNT_ID || '',
     accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
     bucketName: process.env.R2_BUCKET_NAME || '',
     endpoint: (process.env.R2_ENDPOINT || (process.env.R2_ACCOUNT_ID ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : '')).replace(/\/+$/, ''),
+=======
+  // Applicant files (resumes, documents, profile photos) are stored in
+  // MongoDB GridFS. Change the bucket name only if it clashes with other data.
+  gridfs: {
+    bucket: process.env.GRIDFS_BUCKET || 'uploads',
+>>>>>>> Stashed changes
   },
 }
 

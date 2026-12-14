@@ -2,7 +2,8 @@ node_modules/
 .env
 dist/
 
-# Applicant uploads (résumés and attachments are personal data)
+# Legacy applicant uploads (résumés and attachments are personal data). New
+# uploads are stored in MongoDB GridFS; this folder is only read for old files.
 server/uploads/
 *.log
 .DS_Store

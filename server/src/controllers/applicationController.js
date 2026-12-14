@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { randomUUID } from 'node:crypto'
 import mongoose from 'mongoose'
 import {
   Application,
@@ -11,8 +10,17 @@ import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
+<<<<<<< Updated upstream
 import { isValidObjectKey } from '../middleware/upload.js'
 import { putObject, copyObject, getObjectStream, deleteObject } from '../storage/r2.js'
+=======
+import {
+  copyStoredFile,
+  deleteStoredFile,
+  sendStoredFile,
+  storeRequestFile,
+} from '../services/fileStore.js'
+>>>>>>> Stashed changes
 import {
   cleanString,
   escapeRegex,
@@ -25,6 +33,7 @@ import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmail
 const MAX_APPLICATIONS_PER_USER = 3
 const roleKey = (value = '') => cleanString(value, 120).toLowerCase()
 
+<<<<<<< Updated upstream
 async function filesFromReq(req, prefix = '') {
   const resume = req.files?.resume?.[0]
   const extras = req.files?.additionalFiles || []
@@ -61,6 +70,31 @@ async function filesFromReq(req, prefix = '') {
 
 /** Duplicate a submission's files for an additional application (copy in R2). */
 async function copyFiles(files, prefix = '') {
+=======
+async function filesFrom(req) {
+  const resume = req.files?.resume?.[0]
+  const extras = req.files?.additionalFiles || []
+  const stored = {
+    resume: resume ? await storeRequestFile(req, resume) : undefined,
+    resumeName: cleanString(resume?.originalname, 254),
+    additionalFiles: [],
+    additionalFileNames: extras.map((file) => cleanString(file.originalname, 254)),
+  }
+  for (const file of extras) {
+    const id = await storeRequestFile(req, file)
+    if (id) stored.additionalFiles.push(id)
+  }
+  return stored
+}
+
+/** Copy one uploaded file so each application owns its own copies. */
+async function copyUpload(fileId) {
+  return copyStoredFile(fileId)
+}
+
+/** Duplicate a submission's files for an additional application. */
+async function copyFiles(files) {
+>>>>>>> Stashed changes
   const copies = []
   const result = {
     resumeKey: undefined,
@@ -121,11 +155,18 @@ function moveToStage(application, status, staff, note) {
   })
 }
 
+<<<<<<< Updated upstream
 async function removeApplicationFiles(application) {
   const keys = []
   if (application.resumeKey) keys.push(application.resumeKey)
   if (Array.isArray(application.additionalFiles)) keys.push(...application.additionalFiles)
   await Promise.all(keys.filter(Boolean).map((key) => deleteObject(key)))
+=======
+async function removeUploadedFiles(files) {
+  await Promise.all(
+    files.filter(Boolean).map((file) => deleteStoredFile(file.filename))
+  )
+>>>>>>> Stashed changes
 }
 
 export async function createApplication(req, res) {
@@ -276,7 +317,11 @@ export async function createApplication(req, res) {
 
   // Each new application gets its own copy of the uploaded files, otherwise
   // deleting one application would remove files still used by the others.
+<<<<<<< Updated upstream
   const baseFiles = await filesFromReq(req, 'applications/')
+=======
+  const baseFiles = await filesFrom(req)
+>>>>>>> Stashed changes
   const created = []
   const clonedKeys = []
   try {
@@ -446,6 +491,7 @@ export async function deleteApplication(req, res) {
   res.status(204).end()
 }
 
+<<<<<<< Updated upstream
 async function sendFile(req, res, key, originalName, label) {
   if (!isValidObjectKey(key)) throw new ApiError(404, `No ${label} was uploaded for this application.`)
   try {
@@ -462,6 +508,12 @@ async function sendFile(req, res, key, originalName, label) {
   } catch (error) {
     throw new ApiError(404, `No ${label} was uploaded for this application.`)
   }
+=======
+async function sendFile(res, fileId, originalName, label) {
+  const safeName = path.basename(cleanString(originalName || label, 254)).replace(/["\r\n]/g, '')
+  const sent = await sendStoredFile(res, fileId, { downloadName: safeName || label })
+  if (!sent) throw new ApiError(404, `No ${label} was uploaded for this application.`)
+>>>>>>> Stashed changes
 }
 
 export async function downloadResume(req, res) {
@@ -470,7 +522,11 @@ export async function downloadResume(req, res) {
   if (!canAccessApplication(req, application)) {
     throw new ApiError(403, 'You can only download files from your own application.')
   }
+<<<<<<< Updated upstream
   await sendFile(req, res, application.resumeKey, application.resumeName, 'resume')
+=======
+  await sendFile(res, application.resume, application.resumeName, 'resume')
+>>>>>>> Stashed changes
 }
 
 export async function downloadAttachment(req, res) {
@@ -484,6 +540,7 @@ export async function downloadAttachment(req, res) {
   if (!Number.isInteger(index) || index < 0 || !key) {
     throw new ApiError(404, 'That attachment was not found.')
   }
+<<<<<<< Updated upstream
   await sendFile(req, res, key, application.additionalFileNames?.[index], `attachment-${index}`)
 }
 
@@ -503,6 +560,16 @@ async function sendPreview(req, res, key, label) {
   } catch (error) {
     throw new ApiError(404, `No ${label} was uploaded for this application.`)
   }
+=======
+  await sendFile(res, filename, application.additionalFileNames?.[index], `attachment-${index}`)
+}
+
+/** Inline variant of sendFile for the HR document preview dialog. The type is
+    derived from the stored file, never from a client-supplied value. */
+async function sendPreview(res, fileId, label) {
+  const sent = await sendStoredFile(res, fileId, { inline: true })
+  if (!sent) throw new ApiError(404, `No ${label} was uploaded for this application.`)
+>>>>>>> Stashed changes
 }
 
 export async function previewResume(req, res) {
@@ -511,7 +578,11 @@ export async function previewResume(req, res) {
   if (!canAccessApplication(req, application)) {
     throw new ApiError(403, 'You can only preview files from your own application.')
   }
+<<<<<<< Updated upstream
   await sendPreview(req, res, application.resumeKey, 'resume')
+=======
+  await sendPreview(res, application.resume, 'resume')
+>>>>>>> Stashed changes
 }
 
 export async function previewAttachment(req, res) {
@@ -525,7 +596,11 @@ export async function previewAttachment(req, res) {
   if (!Number.isInteger(index) || index < 0 || !key) {
     throw new ApiError(404, 'That attachment was not found.')
   }
+<<<<<<< Updated upstream
   await sendPreview(req, res, key, `attachment-${index}`)
+=======
+  await sendPreview(res, filename, `attachment-${index}`)
+>>>>>>> Stashed changes
 }
 
 export async function addMyDocuments(req, res) {
@@ -538,9 +613,24 @@ export async function addMyDocuments(req, res) {
   const files = Array.isArray(req.files) ? req.files : req.files?.documents || []
   const total = (application.additionalFiles?.length || 0) + files.length
   if (!files.length) throw new ApiError(400, 'Choose at least one file to upload.')
+<<<<<<< Updated upstream
   if (total > 6) throw new ApiError(400, 'You can attach up to 6 extra files. Remove an old file first.')
 
   const uploadedKeys = []
+=======
+  if (total > 6) {
+    throw new ApiError(400, 'You can attach up to 6 extra files. Remove an old file first.')
+  }
+
+  const storedIds = []
+  for (const file of files) {
+    const id = await storeRequestFile(req, file)
+    if (id) storedIds.push(id)
+  }
+
+  application.additionalFiles.push(...storedIds)
+  application.additionalFileNames.push(...files.map((file) => cleanString(file.originalname, 254)))
+>>>>>>> Stashed changes
   try {
     for (const file of files) {
       const ext = path.extname(file.originalname || '').toLowerCase()
@@ -553,7 +643,11 @@ export async function addMyDocuments(req, res) {
     }
     await application.save()
   } catch (error) {
+<<<<<<< Updated upstream
     await Promise.all(uploadedKeys.map((key) => deleteObject(key)))
+=======
+    await removeUploadedFiles(storedIds.map((filename) => ({ filename })))
+>>>>>>> Stashed changes
     throw error
   }
   res.json(application.toJSON())

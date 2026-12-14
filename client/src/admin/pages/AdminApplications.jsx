@@ -578,16 +578,20 @@ export const AdminApplications = () => {
                   <div className="flex items-center gap-3 rounded-(--radius-sm) border border-(--border) p-3">
                     <IoIosDocument size={22} className="text-(--brand) shrink-0" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-(--ink) truncate">{selected.resume}</p>
+                      <p className="text-sm font-medium text-(--ink) truncate">
+                        {selected.resumeName || 'Résumé'}
+                      </p>
                       <p className="text-xs text-(--muted)">Résumé</p>
                     </div>
                   </div>
                 )}
-                {(selected.additionalFiles || []).map((filename, index) => (
-                  <div key={filename} className="flex items-center gap-3 rounded-(--radius-sm) border border-(--border) p-3 mt-2">
+                {(selected.additionalFiles || []).map((fileId, index) => (
+                  <div key={fileId} className="flex items-center gap-3 rounded-(--radius-sm) border border-(--border) p-3 mt-2">
                     <IoIosDocument size={22} className="text-(--brand) shrink-0" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-(--ink) truncate">{filename}</p>
+                      <p className="text-sm font-medium text-(--ink) truncate">
+                        {selected.additionalFileNames?.[index] || `Attachment ${index + 1}`}
+                      </p>
                       <p className="text-xs text-(--muted)">Attachment {index + 1}</p>
                     </div>
                   </div>

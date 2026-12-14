@@ -88,7 +88,7 @@ const reviewSchema = new mongoose.Schema(
 )
 
 // Snapshot of the application at submission time; personal data is kept
-// minimal and file contents are never stored in the database.
+// minimal and file bytes live in MongoDB GridFS, referenced here by file id.
 const applicationSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },

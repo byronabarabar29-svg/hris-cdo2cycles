@@ -46,7 +46,11 @@ is external (provide your own MongoDB/Atlas URI).
 3. Open http://localhost:5000. API health check: http://localhost:5000/api/health.
 
 Notes:
+<<<<<<< Updated upstream
 - Uploaded resumes/profile photos are stored in **Cloudflare R2** (S3-compatible object storage). Configure `R2_*` variables in `server/.env` and use a **private** bucket. Files are served to users only through authenticated API routes (no public bucket URLs).
+=======
+- Uploaded resumes/documents/profile photos are stored in MongoDB GridFS (bucket `uploads`), so the container needs no upload volume.
+>>>>>>> Stashed changes
 - The container runs as a non-root user. Do not bake `.env` secrets into the image.
 - The app port is bound to `127.0.0.1` on purpose. Put Nginx/Caddy/Traefik with TLS in front and set `TRUST_PROXY=1` so Express only trusts that proxy's `X-Forwarded-For`. Never expose port 5000 directly: clients could spoof their IP and bypass rate limits.
 - If deployed behind TLS termination/reverse proxy, `CLIENT_ORIGIN` should be the HTTPS origin.
@@ -68,7 +72,7 @@ accounts are bootstrapped from `ADMIN_*` on server startup.
 | ---------- | ------- |
 | `users` | Applicant accounts (profile, credentials, contact details). |
 | `admins` | HR staff accounts (Sudo, RST Admin, RST Staff), invite and email-change state. |
-| `applications` | Job applications, status, HR timeline, document filenames and review state. |
+| `applications` | Job applications, status, HR timeline, GridFS file ids and review state. |
 | `jobs` | Posted roles with department, location, type, status and `postedBy`. |
 | `examattempts` | Server-graded exam attempts, answers, scores and review/retake state. |
 | `referrals` | Applicant-submitted referrals with consent and rate-limited submission history. |
@@ -77,8 +81,9 @@ Notifications are not stored as a separate collection; the API derives them from
 recent application, exam, job and staff activity.
 
 Applicant data is personal data (Philippine Data Privacy Act): password hashes
-are excluded from queries and JSON, uploads are validated by type and size,
-HR routes require an authenticated staff account, and applying requires consent.
+are excluded from queries and JSON, uploads are validated by type and size and
+stored in MongoDB GridFS, HR routes require an authenticated staff account, and
+applying requires consent.
 Exam answers are graded on the server; correct answers are only exposed through
 HR review endpoints.
 
@@ -164,7 +169,11 @@ or RST Staff), **manager** (Sudo or RST Admin only).
 `phone`, `position`, `job` (optional job id), `note`, `consent`, optional
 `source`, and up to four files (`resume` plus `additionalFiles`). Files must be
 PDF, DOC or DOCX and at most `MAX_UPLOAD_SIZE_MB` (default 5 MB). They are
+<<<<<<< Updated upstream
 stored in Cloudflare R2 (private bucket) and only served through the
+=======
+stored in MongoDB GridFS (bucket `uploads`) and only served through the
+>>>>>>> Stashed changes
 authenticated download/preview routes.
 
 ### Exams
