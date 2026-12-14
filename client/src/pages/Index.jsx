@@ -12,6 +12,13 @@ const summaryOf = (description = '') => {
   return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text
 }
 
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }).format(
+        new Date(value)
+      )
+    : ''
+
 // The API stores lowercase type/status values; the cards show readable labels.
 const toRole = (job) => ({
   id: job._id,
@@ -19,6 +26,7 @@ const toRole = (job) => ({
   department: job.department || 'General',
   type: job.type ? job.type.charAt(0).toUpperCase() + job.type.slice(1) : 'Full-time',
   location: job.location || 'Cagayan de Oro City',
+  postedAt: job.createdAt,
   status: {
     label: job.status === 'open' ? 'Hiring now' : 'Closed',
     tone: job.status === 'open' ? 'success' : '',
@@ -144,7 +152,7 @@ export const Index = () => {
   const visibleRoles =
     selectedCity === 'all'
       ? roles
-      : roles.filter((role) => role.location === selectedCity)
+      : roles.filter((role) => role.location === selectedCity,)
 
   const stats = [
     { label: 'Open roles', value: `${visibleRoles.length}` },
@@ -155,6 +163,7 @@ export const Index = () => {
   const handleLocationChange = (event) => {
     setSelectedCity(event.target.value)
   }
+  
 
   return (
     <div className='careers-page'>
@@ -305,6 +314,7 @@ export const Index = () => {
                   <ul className='careers-role__tags'>
                     <li>{role.type}</li>
                     <li>{role.location}</li>
+                    {role.postedAt && <li>Posted {formatDate(role.postedAt)}</li>}
                   </ul>
                   <p className='careers-role__summary'>{role.summary}</p>
                   <Link

@@ -15,6 +15,13 @@ const summaryOf = (description = '') => {
 const typeLabel = (type) =>
   type ? type.charAt(0).toUpperCase() + type.slice(1) : 'Full-time'
 
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }).format(
+        new Date(value)
+      )
+    : ''
+
 /** Applicant page: open roles minus the ones already applied for, capped at 3 applications. */
 export const BrowseRoles = () => {
   const { id } = useParams()
@@ -145,6 +152,7 @@ export const BrowseRoles = () => {
                   <span>{job.department || 'General'}</span>
                   <span>{job.location || 'Cagayan de Oro City'}</span>
                   <span>{typeLabel(job.type)}</span>
+                  {job.createdAt && <span>Posted {formatDate(job.createdAt)}</span>}
                 </p>
                 <p className="user-role-card__summary">{summaryOf(job.description)}</p>
                 {atLimit ? (
