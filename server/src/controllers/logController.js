@@ -11,12 +11,17 @@ function positiveInt(value, fallback) {
 }
 
 /**
- * Who moved an application to another status, newest first.
+ * Who moved an application to another status, grouped by applicant, with the
+ * most recently active applicants first.
  *
  * Reads the timeline embedded on each application instead of a separate
  * collection, so every staff change already recorded (proceed, reject, opening
  * an application) appears here without a migration. Entries without a staff
  * member — the initial "Application received." row — are left out.
+ *
+ * One page holds whole applicants, not individual changes: an applicant's
+ * changes are never split across pages. Filters still apply per change, so an
+ * applicant only appears while they have a change that matches.
  */
 export async function listStatusLogs(req, res) {
   // Cap the page too: $skip grows with the page number, so a huge value would
@@ -94,65 +99,98 @@ export async function listStatusLogs(req, res) {
     },
     { $addFields: { actor: { $arrayElemAt: ['$actor', 0] } } },
     { $match: match },
+    // Sort inside each applicant first so the newest change ends up first in
+    // the group, then let the group carry the applicant's latest change time.
+    { $sort: { 'entries.at': -1, 'entries._id': -1 } },
     {
-      $facet: {
-        items: [
-          { $sort: { 'entries.at': -1, 'entries._id': -1, _id: -1 } },
-          { $skip: (page - 1) * limit },
-          { $limit: limit },
-          {
-            $project: {
-              _id: 0,
-              id: '$entries._id',
-              at: '$entries.at',
-              status: '$entries.status',
-              previousStatus: '$entries.previousStatus.status',
-              note: '$entries.note',
-              application: {
-                id: '$_id',
-                name: { $trim: { input: { $concat: ['$firstName', ' ', '$lastName'] } } },
-                position: '$position',
-              },
-              actor: {
-                id: '$entries.by',
-                // Snapshot first: the name as it was when the change was made.
-                name: {
-                  $let: {
-                    vars: { snapshot: { $ifNull: ['$entries.byName', ''] } },
-                    in: {
-                      $cond: [
-                        { $gt: [{ $strLenCP: '$$snapshot' }, 0] },
-                        '$$snapshot',
-                        {
-                          $trim: {
-                            input: {
-                              $concat: [
-                                { $ifNull: ['$actor.firstName', ''] },
-                                ' ',
-                                { $ifNull: ['$actor.lastName', ''] },
-                              ],
-                            },
+      $group: {
+        _id: '$_id',
+        firstName: { $first: '$firstName' },
+        lastName: { $first: '$lastName' },
+        position: { $first: '$position' },
+        latestAt: { $first: '$entries.at' },
+        changeCount: { $sum: 1 },
+        changes: {
+          $push: {
+            id: '$entries._id',
+            at: '$entries.at',
+            status: '$entries.status',
+            previousStatus: '$entries.previousStatus.status',
+            note: '$entries.note',
+            actor: {
+              id: '$entries.by',
+              // Snapshot first: the name as it was when the change was made.
+              name: {
+                $let: {
+                  vars: { snapshot: { $ifNull: ['$entries.byName', ''] } },
+                  in: {
+                    $cond: [
+                      { $gt: [{ $strLenCP: '$$snapshot' }, 0] },
+                      '$$snapshot',
+                      {
+                        $trim: {
+                          input: {
+                            $concat: [
+                              { $ifNull: ['$actor.firstName', ''] },
+                              ' ',
+                              { $ifNull: ['$actor.lastName', ''] },
+                            ],
                           },
                         },
-                      ],
-                    },
+                      },
+                    ],
                   },
                 },
               },
             },
           },
+        },
+      },
+    },
+    { $sort: { latestAt: -1, _id: -1 } },
+    {
+      $facet: {
+        items: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          {
+            $project: {
+              _id: 0,
+              application: {
+                id: '$_id',
+                name: {
+                  $trim: {
+                    input: {
+                      $concat: [
+                        { $ifNull: ['$firstName', ''] },
+                        ' ',
+                        { $ifNull: ['$lastName', ''] },
+                      ],
+                    },
+                  },
+                },
+                position: '$position',
+              },
+              changeCount: 1,
+              changes: 1,
+            },
+          },
         ],
+        // Applicants on this page set, not individual changes.
         total: [{ $count: 'count' }],
+        totalChanges: [{ $group: { _id: null, count: { $sum: '$changeCount' } } }],
       },
     },
   ])
 
   const items = result?.items || []
   const total = result?.total?.[0]?.count || 0
+  const totalChanges = result?.totalChanges?.[0]?.count || 0
 
   res.json({
     items,
     total,
+    totalChanges,
     page,
     limit,
     pages: Math.max(1, Math.ceil(total / limit)),

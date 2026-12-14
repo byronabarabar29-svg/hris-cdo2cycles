@@ -5,6 +5,7 @@ import { api } from '../../api.js'
 import { SkeletonList } from '../../components/SkeletonList.jsx'
 import { badgeForStatus } from '../applications-components/ApplicationTimeline'
 
+// One page holds whole applicants (each with all their changes), not single changes.
 const PAGE_SIZE = 25
 // Mirrors the server enum in server/src/models/Application.js.
 const STATUS_OPTIONS = [
@@ -30,6 +31,7 @@ const formatDateTime = (value) =>
     : '—'
 
 const changesLabel = (count) => `${count} change${count === 1 ? '' : 's'}`
+const applicantsLabel = (count) => `${count} applicant${count === 1 ? '' : 's'}`
 
 const Cell = ({ label, children }) => (
   <div>
@@ -43,6 +45,7 @@ const Cell = ({ label, children }) => (
 export const AdminLogs = () => {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
+  const [totalChanges, setTotalChanges] = useState(0)
   const [pages, setPages] = useState(1)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
@@ -73,6 +76,7 @@ export const AdminLogs = () => {
         if (!active) return
         setItems(data.items || [])
         setTotal(data.total || 0)
+        setTotalChanges(data.totalChanges || 0)
         setPages(data.pages || 1)
         setLoadState('ready')
       } catch (requestError) {
@@ -98,7 +102,8 @@ export const AdminLogs = () => {
           Activity log
         </h1>
         <p className="mt-1 text-sm text-(--muted)">
-          Every application status change made by HR, newest first.
+          Every application status change made by HR, grouped by applicant. Applicants with the
+          newest change are listed first.
         </p>
         <p className="mt-2 max-w-[75ch] text-sm text-(--muted)">
           Changes are recorded with the staff member's name at the time they were made. Opening
@@ -154,14 +159,6 @@ export const AdminLogs = () => {
       )}
 
       <div className="bg-white border border-(--border) rounded-(--radius-md)">
-        <div className="hidden md:grid grid-cols-[1fr_1.3fr_1.1fr_1.4fr_1fr] gap-4 px-5 py-3 border-b border-(--border) text-xs font-bold uppercase text-(--muted)">
-          <span>When</span>
-          <span>Applicant</span>
-          <span>Job</span>
-          <span>Status change</span>
-          <span>Changed by</span>
-        </div>
-
         {loadState === 'loading' ? (
           <SkeletonList rows={6} label="Loading activity…" />
         ) : loadState === 'ready' && items.length === 0 ? (
@@ -172,50 +169,68 @@ export const AdminLogs = () => {
           </p>
         ) : (
           <ul>
-            {items.map((entry) => (
+            {items.map((group) => (
               <li
-                key={entry.id}
-                className="grid gap-2 md:grid-cols-[1fr_1.3fr_1.1fr_1.4fr_1fr] md:items-start md:gap-4 px-5 py-4 border-b border-(--border) last:border-b-0"
+                key={group.application.id}
+                className="px-5 py-4 border-b border-(--border) last:border-b-0"
               >
-                <Cell label="When">
-                  <span className="text-sm text-(--muted) tabular-nums">
-                    {formatDateTime(entry.at)}
-                  </span>
-                </Cell>
-                <Cell label="Applicant">
-                  <Link
-                    to={`/admin/applications/${entry.application.id}`}
-                    className="inline-flex min-h-11 items-center font-bold text-(--brand) hover:underline focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
-                  >
-                    {entry.application.name || 'Applicant'}
-                  </Link>
-                </Cell>
-                <Cell label="Job">
-                  <span className="text-sm text-(--ink)">
-                    {entry.application.position || '—'}
-                  </span>
-                </Cell>
-                <Cell label="Status change">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {entry.previousStatus && entry.previousStatus !== entry.status && (
-                      <>
-                        <span className={`status ${badgeForStatus(entry.previousStatus)}`}>
-                          {entry.previousStatus}
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold">
+                      <Link
+                        to={`/admin/applications/${group.application.id}`}
+                        className="inline-flex min-h-11 items-center text-(--brand) hover:underline focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
+                      >
+                        {group.application.name || 'Applicant'}
+                      </Link>
+                    </h2>
+                    <p className="text-sm text-(--muted)">
+                      {group.application.position || '—'}
+                    </p>
+                  </div>
+                  <p className="text-xs font-bold uppercase text-(--muted)">
+                    {changesLabel(group.changeCount)}
+                  </p>
+                </div>
+
+                <ol className="mt-(--space-8) border-l-2 border-(--border) pl-(--space-16)">
+                  {group.changes.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="grid gap-1.5 md:grid-cols-[1fr_1.8fr_1fr] md:items-start md:gap-4 py-2"
+                    >
+                      <Cell label="When">
+                        <span className="text-sm text-(--muted) tabular-nums">
+                          {formatDateTime(entry.at)}
                         </span>
-                        <span aria-hidden="true" className="text-(--muted)">→</span>
-                      </>
-                    )}
-                    <span className={`status ${badgeForStatus(entry.status)}`}>{entry.status}</span>
-                  </span>
-                  {entry.note && (
-                    <span className="mt-1 block max-w-[45ch] text-xs text-(--muted)">
-                      {entry.note}
-                    </span>
-                  )}
-                </Cell>
-                <Cell label="Changed by">
-                  <span className="text-sm text-(--ink)">{entry.actor.name || 'Unknown staff'}</span>
-                </Cell>
+                      </Cell>
+                      <Cell label="Status change">
+                        <span className="flex flex-wrap items-center gap-2">
+                          {entry.previousStatus && entry.previousStatus !== entry.status && (
+                            <>
+                              <span className={`status ${badgeForStatus(entry.previousStatus)}`}>
+                                {entry.previousStatus}
+                              </span>
+                              <span aria-hidden="true" className="text-(--muted)">→</span>
+                            </>
+                          )}
+                          <span className={`status ${badgeForStatus(entry.status)}`}>{entry.status}</span>
+                        </span>
+                        {entry.note && (
+                          <span className="mt-1 block max-w-[45ch] text-xs text-(--muted)">
+                            {entry.note}
+                          </span>
+                        )}
+                      </Cell>
+                      <Cell label="Changed by">
+                        <span className="text-sm text-(--ink)">
+                          <span className="hidden md:inline text-(--muted)">by </span>
+                          {entry.actor.name || 'Unknown staff'}
+                        </span>
+                      </Cell>
+                    </li>
+                  ))}
+                </ol>
               </li>
             ))}
           </ul>
@@ -226,7 +241,7 @@ export const AdminLogs = () => {
         <p className="text-sm text-(--muted)" role="status">
           {total === 0
             ? 'No entries'
-            : `Showing ${start}–${end} of ${changesLabel(total)}`}
+            : `Showing ${start}–${end} of ${applicantsLabel(total)} · ${changesLabel(totalChanges)}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button
