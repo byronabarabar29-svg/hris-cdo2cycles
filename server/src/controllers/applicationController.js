@@ -1,4 +1,4 @@
-﻿import path from 'node:path'
+import path from 'node:path'
 import mongoose from 'mongoose'
 import {
   Application,
@@ -207,18 +207,41 @@ export async function createApplication(req, res) {
     if (!linkedUser) throw new ApiError(401, 'Your account could not be found. Please sign in again.')
   }
 
-  const user = linkedUser || await User.findOne({ email })
-  if (user?.status === 'Pending') {
-    throw new ApiError(
-      409,
-      'An application for this email is already being reviewed. Sign in with your email to check its status.'
-    )
-  }
-  if (!linkedUser && user?.passwordHash) {
+  let user = linkedUser || await User.findOne({ email })
+  if (!linkedUser && user) {
     throw new ApiError(
       409,
       'An account with this email already exists. Sign in first, then apply from your dashboard.'
     )
+  }
+
+  // Public applicants may create an account at the same time as applying.
+  // This keeps the "track your application" flow working without a separate sign-up page.
+  let createdAccount = false
+  if (!linkedUser && !user) {
+    const wantsAccount = cleanString(body.password, 200).length > 0 || cleanString(body.username, 40).length > 0
+    if (wantsAccount) {
+      const username = cleanString(body.username, 40).toLowerCase()
+      const password = typeof body.password === 'string' ? body.password : ''
+      if (!username) throw new ApiError(400, 'Choose a username to create your account.')
+      if (String(password).length < 8) throw new ApiError(400, 'Password must be at least 8 characters.')
+      if (String(password).length > 72) throw new ApiError(400, 'Password is too long (72 bytes maximum).')
+
+      const usernameTaken = await User.findOne({ username }).select('_id')
+      if (usernameTaken) throw new ApiError(409, 'That username is already in use. Choose another one.')
+
+      user = await User.create({
+        firstName: cleanString(body.firstName, 80),
+        lastName: cleanString(body.lastName, 80),
+        username,
+        email,
+        phone: cleanString(body.phone, 24),
+        position: cleanString(body.position, 120),
+        password: String(password),
+        consentGivenAt: new Date(),
+      })
+      createdAccount = true
+    }
   }
 
   const existing = user
@@ -341,6 +364,10 @@ export async function createApplication(req, res) {
         )
       )
     )
+    if (createdAccount && user?._id) {
+      const hasApplications = await Application.exists({ user: user._id })
+      if (!hasApplications) await User.deleteOne({ _id: user._id }).catch(() => {})
+    }
     throw error
   }
 

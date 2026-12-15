@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import logo from '../../media/images/logo.png'
 import './Login.css'
 import { IoArrowBack } from "react-icons/io5";
@@ -10,21 +10,17 @@ import { isStaff } from '../utils/roles.js'
 
 export const Login = () => {
   const navigate = useNavigate()
-  const [username, setUsername] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const goBack = () =>{
-    navigate(-1)
-  }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
     setIsSubmitting(true)
     try {
-      const data = await api.login({ username, password })
+      const data = await api.login({ identifier: identifier.trim(), password })
       setAccessToken(data.accessToken)
       notify('success', 'Signed in', 'Welcome back!')
       if (isStaff(data.user)) navigate('/admin/index')
@@ -44,10 +40,10 @@ export const Login = () => {
       <section className='login-card' aria-labelledby='login-heading'>
 
         <div className='login-back-row'>
-          <a href="/" className='flex items-center justify-left gap-5'>
-                      <IoArrowBack size={30}/>
-                      <p>Go Back</p>
-                    </a>
+          <Link to="/" className='flex items-center justify-left gap-5'>
+            <IoArrowBack size={30}/>
+            <p>Go Back</p>
+          </Link>
         </div>
 
         <div className='login-card__brand'>
@@ -60,16 +56,16 @@ export const Login = () => {
           {error && <p className='login-error' role='alert'>{error}</p>}
 
           <fieldset className='login-field'>
-            <label htmlFor='username'>Username</label>
+            <label htmlFor='identifier'>Username or email</label>
             <input
-              id='username'
-              name='username'
+              id='identifier'
+              name='identifier'
               type='text'
               className='login-input'
-              placeholder='Enter your username'
+              placeholder='Enter your username or email'
               autoComplete='username'
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
               required
             />
           </fieldset>
@@ -90,12 +86,15 @@ export const Login = () => {
 
           <div className='login-actions'>
             <button type='submit' className='login-submit' disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in…' : 'Login'}
+              {isSubmitting ? 'Signing in...' : 'Login'}
             </button>
             <Link className='login-link' to='/forgot-password'>Forgot password?</Link>
           </div>
         </form>
 
+        <p className='login-lead'>
+          Don&apos;t have an account yet? <Link className='login-link' to='/apply'>Apply for a role</Link> to create one.
+        </p>
 
       </section>
     </div>
