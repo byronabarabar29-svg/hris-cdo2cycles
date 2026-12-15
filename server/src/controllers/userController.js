@@ -1,4 +1,4 @@
-import { User } from '../models/User.js'
+﻿import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
 import { deleteStoredFile, sendStoredFile, storeRequestFile } from '../services/fileStore.js'
 import { cleanString, lowerEmail, pick } from '../utils/input.js'
@@ -8,7 +8,7 @@ import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmail
 const EDITABLE = ['firstName', 'lastName', 'username', 'email', 'phone', 'position']
 
 const CAPABILITIES = [
-  'Valid driver’s license',
+  "Valid driver's license",
   'Available for weekend shifts',
   'Willing to travel',
   'Can lift heavy equipment',
@@ -86,10 +86,6 @@ function normalizeCredentials(source = {}) {
   return result
 }
 
-<<<<<<< Updated upstream
-async function removePhotoByKey(key) {
-  await deleteObject(key)
-=======
 async function removeFile(filename) {
   await deleteStoredFile(filename)
 }
@@ -181,15 +177,8 @@ export async function uploadProfilePicture(req, res) {
   const previous = user.profilePicture
   user.profilePicture = storedId
   user.profilePictureName = cleanString(req.file.originalname, 254)
->>>>>>> Stashed changes
   try {
-    await putObject({ key, body: req.file.buffer, contentType: req.file.mimetype })
-    req.uploadedKey = key
-    user.profilePictureKey = key
-    user.profilePictureName = cleanString(req.file.originalname, 254)
-    user.profilePictureMime = req.file.mimetype
     await user.save()
-    req.uploadedKey = undefined
   } catch (error) {
     await removeFile(storedId)
     throw error
@@ -205,25 +194,6 @@ export async function getProfilePicture(req, res) {
   const { id } = req.params
   if (!canAccess(req, id)) throw new ApiError(403, 'You can only view your own photo.')
 
-<<<<<<< Updated upstream
-  const user = await User.findById(id).select('profilePictureKey profilePictureName')
-  const key = user?.profilePictureKey
-  if (!isValidObjectKey(key)) throw new ApiError(404, 'No profile photo was uploaded.')
-
-  try {
-    const stream = await getObjectStream(key)
-    res.set('Cache-Control', 'private, no-store')
-    res.type(path.extname(key).toLowerCase())
-    if (stream && typeof stream.pipe === 'function') {
-      stream.pipe(res)
-    } else {
-      const buf = Buffer.from(await stream.transformToByteArray())
-      res.send(buf)
-    }
-  } catch (error) {
-    throw new ApiError(404, 'No profile photo was uploaded.')
-  }
-=======
   const user = await User.findById(id).select('profilePicture')
   const sent = await sendStoredFile(res, user?.profilePicture, { inline: true })
   if (!sent) throw new ApiError(404, 'No profile photo was uploaded.')
@@ -235,7 +205,7 @@ export async function deleteUser(req, res) {
 
   const user = await User.findByIdAndDelete(id)
   if (!user) throw new ApiError(404, 'Account not found.')
-  if (user.profilePictureKey) await removePhotoByKey(user.profilePictureKey)
+  if (user.profilePicture) await removeFile(user.profilePicture)
 
   res.status(204).end()
 }

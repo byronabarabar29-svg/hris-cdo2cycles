@@ -1,4 +1,4 @@
-import path from 'node:path'
+﻿import path from 'node:path'
 import mongoose from 'mongoose'
 import {
   Application,
@@ -51,35 +51,26 @@ async function copyUpload(fileId) {
 
 /** Duplicate a submission's files for an additional application. */
 async function copyFiles(files) {
->>>>>>> Stashed changes
   const copies = []
-  const result = {
-    resumeKey: undefined,
-    resumeName: files.resumeName,
-    resumeMime: files.resumeMime,
-    additionalFiles: [],
-    additionalFileNames: files.additionalFileNames || [],
-    additionalFileMimes: files.additionalFileMimes || [],
-  }
+  const additionalFiles = []
+  let resume
   try {
-    if (files.resumeKey) {
-      const ext = path.extname(files.resumeKey).toLowerCase()
-      const key = `${prefix}${randomUUID()}${ext}`
-      await copyObject({ fromKey: files.resumeKey, toKey: key })
-      copies.push(key)
-      result.resumeKey = key
+    if (files.resume) {
+      resume = (await copyUpload(files.resume)) || undefined
+      if (resume) copies.push({ filename: resume })
     }
-    for (let i = 0; i < (files.additionalFiles || []).length; i += 1) {
-      const fromKey = files.additionalFiles[i]
-      const ext = path.extname(fromKey).toLowerCase()
-      const key = `${prefix}${randomUUID()}${ext}`
-      await copyObject({ fromKey, toKey: key })
-      copies.push(key)
-      result.additionalFiles.push(key)
+    for (const filename of files.additionalFiles) {
+      const copy = await copyUpload(filename)
+      if (!copy) continue
+      additionalFiles.push(copy)
+      copies.push({ filename: copy })
     }
-    result.additionalFileNames = [...(files.additionalFileNames || [])]
-    result.additionalFileMimes = [...(files.additionalFileMimes || [])]
-    return result
+    return {
+      resume,
+      resumeName: files.resumeName,
+      additionalFiles,
+      additionalFileNames: files.additionalFileNames,
+    }
   } catch (error) {
     // A half-copied submission must not leave orphaned applicant files.
     await removeUploadedFiles(copies)
@@ -113,13 +104,6 @@ function moveToStage(application, status, staff, note) {
   })
 }
 
-<<<<<<< Updated upstream
-async function removeApplicationFiles(application) {
-  const keys = []
-  if (application.resumeKey) keys.push(application.resumeKey)
-  if (Array.isArray(application.additionalFiles)) keys.push(...application.additionalFiles)
-  await Promise.all(keys.filter(Boolean).map((key) => deleteObject(key)))
-=======
 async function removeUploadedFiles(files) {
   await Promise.all(
     files.filter(Boolean).map((file) => deleteStoredFile(file.filename))
@@ -254,26 +238,21 @@ export async function createApplication(req, res) {
   // deleting one application would remove files still used by the others.
   const baseFiles = await filesFrom(req)
   const created = []
-  const clonedKeys = []
+  const clonedFiles = []
   try {
     for (let index = 0; index < roles.length; index += 1) {
       let files = baseFiles
       if (index > 0) {
-        files = await copyFiles(baseFiles, 'applications/')
-        if (files.resumeKey) clonedKeys.push(files.resumeKey)
-        clonedKeys.push(...(files.additionalFiles || []))
+        files = await copyFiles(baseFiles)
+        if (files.resume) clonedFiles.push(files.resume)
+        clonedFiles.push(...files.additionalFiles)
       }
       created.push(
         await Application.create({
           ...shared,
           position: roles[index].position,
           job: roles[index].job,
-          resumeKey: files.resumeKey,
-          resumeName: files.resumeName,
-          resumeMime: files.resumeMime,
-          additionalFiles: files.additionalFiles || [],
-          additionalFileNames: files.additionalFileNames || [],
-          additionalFileMimes: files.additionalFileMimes || [],
+          ...files,
         })
       )
     }
@@ -281,7 +260,7 @@ export async function createApplication(req, res) {
     if (created.length) {
       await Application.deleteMany({ _id: { $in: created.map((item) => item._id) } })
     }
-    await Promise.all(clonedKeys.map((key) => deleteObject(key)))
+    await removeUploadedFiles(clonedFiles.map((filename) => ({ filename })))
     throw error
   }
 
@@ -419,7 +398,12 @@ export async function advanceApplicationStage(req, res) {
 export async function deleteApplication(req, res) {
   const application = await Application.findByIdAndDelete(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
-  await removeApplicationFiles(application)
+
+  await removeUploadedFiles([
+    application.resume && { filename: application.resume },
+    ...(application.additionalFiles || []).map((filename) => ({ filename })),
+  ])
+
   res.status(204).end()
 }
 
@@ -445,8 +429,8 @@ export async function downloadAttachment(req, res) {
     throw new ApiError(403, 'You can only download files from your own application.')
   }
   const index = Number(req.params.index)
-  const key = application.additionalFiles?.[index]
-  if (!Number.isInteger(index) || index < 0 || !key) {
+  const filename = application.additionalFiles?.[index]
+  if (!Number.isInteger(index) || index < 0 || !filename) {
     throw new ApiError(404, 'That attachment was not found.')
   }
   await sendFile(res, filename, application.additionalFileNames?.[index], `attachment-${index}`)
@@ -475,8 +459,8 @@ export async function previewAttachment(req, res) {
     throw new ApiError(403, 'You can only preview files from your own application.')
   }
   const index = Number(req.params.index)
-  const key = application.additionalFiles?.[index]
-  if (!Number.isInteger(index) || index < 0 || !key) {
+  const filename = application.additionalFiles?.[index]
+  if (!Number.isInteger(index) || index < 0 || !filename) {
     throw new ApiError(404, 'That attachment was not found.')
   }
   await sendPreview(res, filename, `attachment-${index}`)
@@ -489,14 +473,10 @@ export async function addMyDocuments(req, res) {
     throw new ApiError(403, 'You can only add files to your own application.')
   }
 
+  // multer.array() puts files directly in req.files; fields() uses named keys.
   const files = Array.isArray(req.files) ? req.files : req.files?.documents || []
   const total = (application.additionalFiles?.length || 0) + files.length
   if (!files.length) throw new ApiError(400, 'Choose at least one file to upload.')
-<<<<<<< Updated upstream
-  if (total > 6) throw new ApiError(400, 'You can attach up to 6 extra files. Remove an old file first.')
-
-  const uploadedKeys = []
-=======
   if (total > 6) {
     throw new ApiError(400, 'You can attach up to 6 extra files. Remove an old file first.')
   }
@@ -509,17 +489,7 @@ export async function addMyDocuments(req, res) {
 
   application.additionalFiles.push(...storedIds)
   application.additionalFileNames.push(...files.map((file) => cleanString(file.originalname, 254)))
->>>>>>> Stashed changes
   try {
-    for (const file of files) {
-      const ext = path.extname(file.originalname || '').toLowerCase()
-      const key = `applications/${randomUUID()}${ext}`
-      await putObject({ key, body: file.buffer, contentType: file.mimetype })
-      uploadedKeys.push(key)
-      application.additionalFiles.push(key)
-      application.additionalFileNames.push(cleanString(file.originalname, 254))
-      application.additionalFileMimes.push(file.mimetype)
-    }
     await application.save()
   } catch (error) {
     await removeUploadedFiles(storedIds.map((filename) => ({ filename })))
