@@ -71,9 +71,9 @@ const userSchema = new mongoose.Schema(
     tokenVersion: { type: Number, default: 0 },
     dateHired: { type: Date },
     dateSeparated: { type: Date },
-    profilePictureKey: { type: String },
+    // Stored file reference (GridFS id for new uploads, legacy filename for old records).
+    profilePicture: { type: String },
     profilePictureName: { type: String, trim: true, maxlength: 254 },
-    profilePictureMime: { type: String, trim: true, maxlength: 120 },
     credentials: { type: credentialsSchema, default: () => ({}) },
     passwordReset: {
       type: new mongoose.Schema(

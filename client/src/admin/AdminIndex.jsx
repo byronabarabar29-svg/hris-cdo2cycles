@@ -86,9 +86,16 @@ export const AdminIndex = () => {
           api.listApplications(),
         ])
         if (!active) return
-        setJobs(jobData)
-        setApplications(applicationData.items)
-        setCounts(applicationData.counts)
+        const applicationItems = applicationData.applications || applicationData.items || []
+        const rawCounts = applicationData.counts || {}
+        setJobs(Array.isArray(jobData) ? jobData : [])
+        setApplications(applicationItems)
+        setCounts({
+          total: rawCounts.All ?? rawCounts.total ?? applicationItems.length,
+          new: rawCounts.New ?? rawCounts.new ?? 0,
+          interview: rawCounts.Interview ?? rawCounts.interview ?? 0,
+          byStatus: rawCounts.byStatus || rawCounts,
+        })
         setLoadState('ready')
       } catch (requestError) {
         if (!active) return

@@ -123,7 +123,9 @@ export async function createApplication(req, res) {
   if (!isValidEmail(email)) throw new ApiError(400, 'Enter a valid email address.')
   if (isReservedEmail(email)) throw new ApiError(403, RESERVED_EMAIL_MESSAGE)
 
-  const consent = body.consent === true || body.consent === 'true' || body.consent === 'on'
+  const consent =
+    body.consent === true ||
+    ['true', 'yes', 'on', '1'].includes(String(body.consent).toLowerCase())
   if (!consent) {
     throw new ApiError(400, 'Please confirm that you agree to the privacy notice before applying.')
   }

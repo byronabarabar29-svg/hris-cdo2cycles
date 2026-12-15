@@ -486,6 +486,14 @@ const Profile = () => {
                 </dt>
                 <dd className="mt-(--space-8) text-sm text-(--ink)">{formatDate(application.createdAt)}</dd>
               </div>
+              <div className="sm:col-span-2">
+                <dt className="inline-flex items-center gap-2 text-xs font-bold uppercase text-(--muted)">
+                  <IoIosCheckmarkCircle aria-hidden="true" /> Privacy notice
+                </dt>
+                <dd className="mt-(--space-8) text-sm text-(--ink)">
+                  {application.consentGivenAt ? `Agreed on ${formatDate(application.consentGivenAt)}` : 'Not recorded'}
+                </dd>
+              </div>
             </dl>
 
             {application.note && (

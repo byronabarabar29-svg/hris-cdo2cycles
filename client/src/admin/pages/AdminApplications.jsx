@@ -7,6 +7,7 @@ import {
   IoIosPhonePortrait,
   IoIosTime,
   IoIosDocument,
+  IoIosCheckmarkCircle,
 } from 'react-icons/io'
 import { Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../api.js'
@@ -129,8 +130,15 @@ export const AdminApplications = () => {
           api.listJobs(),
         ])
         if (!active) return
-        setItems(data.items)
-        setCounts(data.counts)
+        const applicationItems = data.applications || data.items || []
+        const rawCounts = data.counts || {}
+        setItems(applicationItems)
+        setCounts({
+          total: rawCounts.All ?? rawCounts.total ?? applicationItems.length,
+          new: rawCounts.New ?? rawCounts.new ?? 0,
+          interview: rawCounts.Interview ?? rawCounts.interview ?? 0,
+          ...rawCounts,
+        })
         setJobs(jobData)
         setLoadState('ready')
       } catch (requestError) {
@@ -538,6 +546,12 @@ export const AdminApplications = () => {
                   <IoIosTime aria-hidden="true" /> Received
                 </dt>
                 <dd className="text-(--ink) font-medium text-right">{formatDate(selected.createdAt)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="inline-flex items-center gap-2 text-(--muted)">
+                  <IoIosCheckmarkCircle aria-hidden="true" /> Privacy notice
+                </dt>
+                <dd className="text-(--ink) font-medium text-right">{selected.consentGivenAt ? formatDate(selected.consentGivenAt) : 'Not recorded'}</dd>
               </div>
             </dl>
 
