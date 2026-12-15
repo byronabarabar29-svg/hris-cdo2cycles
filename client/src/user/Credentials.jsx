@@ -166,12 +166,15 @@ export const Credentials = () => {
     setSaving(true)
     setNotice({ text: '', error: false })
     try {
-      await api.updateCredentials(userId, {
+      const credentialsUpdated = await api.updateCredentials(userId, {
         ...credentials,
         experiences: credentials.experiences.map(({ id, ...item }) => item),
       })
       const updated = await api.updateUser(userId, { phone })
-      setUser(updated)
+      setUser({
+        ...updated,
+        credentials: credentialsUpdated.credentials || updated.credentials,
+      })
       setEditing(false)
       setNotice({ text: 'Your credentials were saved.', error: false })
       notify('success', 'Credentials saved', 'Your details were saved to your account.')

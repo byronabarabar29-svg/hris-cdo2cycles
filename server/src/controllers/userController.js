@@ -149,7 +149,7 @@ export async function updateCredentials(req, res) {
   const { id } = req.params
   if (!canAccess(req, id)) throw new ApiError(403, 'You can only edit your own account.')
 
-  const credentials = normalizeCredentials(req.body)
+  const credentials = normalizeCredentials(req.body.credentials ?? req.body)
   if (!Object.keys(credentials).length) {
     throw new ApiError(400, 'Send at least one field to update.')
   }

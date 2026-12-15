@@ -8,6 +8,16 @@
 			"args": [],
 			"isBackground": true,
 			"problemMatcher": []
+		},
+		{
+			"label": "Build client",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
 		}
 	]
 }
