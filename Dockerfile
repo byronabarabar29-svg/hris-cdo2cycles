@@ -27,6 +27,8 @@ COPY server/server.js ./server/
 COPY server/src ./server/src
 COPY --from=client-build /app/client/dist ./client/dist
 
+# Uploaded files are stored in MongoDB GridFS; no local upload directory is needed.
+RUN chown -R app:app /app
 <<<<<<< Updated upstream
 # Uploaded files are stored in Cloudflare R2 (no local uploads volume needed).
 =======

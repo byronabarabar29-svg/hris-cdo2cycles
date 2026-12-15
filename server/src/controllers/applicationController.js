@@ -10,17 +10,12 @@ import { Admin } from '../models/Admin.js'
 import { Job } from '../models/Job.js'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
-<<<<<<< Updated upstream
-import { isValidObjectKey } from '../middleware/upload.js'
-import { putObject, copyObject, getObjectStream, deleteObject } from '../storage/r2.js'
-=======
 import {
   copyStoredFile,
   deleteStoredFile,
   sendStoredFile,
   storeRequestFile,
 } from '../services/fileStore.js'
->>>>>>> Stashed changes
 import {
   cleanString,
   escapeRegex,
@@ -33,44 +28,6 @@ import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmail
 const MAX_APPLICATIONS_PER_USER = 3
 const roleKey = (value = '') => cleanString(value, 120).toLowerCase()
 
-<<<<<<< Updated upstream
-async function filesFromReq(req, prefix = '') {
-  const resume = req.files?.resume?.[0]
-  const extras = req.files?.additionalFiles || []
-  const uploadedKeys = []
-  const result = {
-    resumeKey: undefined,
-    resumeName: undefined,
-    resumeMime: undefined,
-    additionalFiles: [],
-    additionalFileNames: [],
-    additionalFileMimes: [],
-  }
-  if (resume) {
-    const ext = path.extname(resume.originalname || '').toLowerCase()
-    const key = `${prefix}${randomUUID()}${ext}`
-    await putObject({ key, body: resume.buffer, contentType: resume.mimetype })
-    uploadedKeys.push(key)
-    result.resumeKey = key
-    result.resumeName = cleanString(resume.originalname, 254)
-    result.resumeMime = resume.mimetype
-  }
-  for (const file of extras) {
-    const ext = path.extname(file.originalname || '').toLowerCase()
-    const key = `${prefix}${randomUUID()}${ext}`
-    await putObject({ key, body: file.buffer, contentType: file.mimetype })
-    uploadedKeys.push(key)
-    result.additionalFiles.push(key)
-    result.additionalFileNames.push(cleanString(file.originalname, 254))
-    result.additionalFileMimes.push(file.mimetype)
-  }
-  req.uploadedKeys = [...(req.uploadedKeys || []), ...uploadedKeys]
-  return result
-}
-
-/** Duplicate a submission's files for an additional application (copy in R2). */
-async function copyFiles(files, prefix = '') {
-=======
 async function filesFrom(req) {
   const resume = req.files?.resume?.[0]
   const extras = req.files?.additionalFiles || []
@@ -124,7 +81,8 @@ async function copyFiles(files) {
     result.additionalFileMimes = [...(files.additionalFileMimes || [])]
     return result
   } catch (error) {
-    await Promise.all(copies.map((k) => deleteObject(k)))
+    // A half-copied submission must not leave orphaned applicant files.
+    await removeUploadedFiles(copies)
     throw error
   }
 }
@@ -166,7 +124,6 @@ async function removeUploadedFiles(files) {
   await Promise.all(
     files.filter(Boolean).map((file) => deleteStoredFile(file.filename))
   )
->>>>>>> Stashed changes
 }
 
 export async function createApplication(req, res) {
@@ -174,124 +131,102 @@ export async function createApplication(req, res) {
   const required = ['firstName', 'lastName', 'email']
   for (const field of required) {
     if (!cleanString(body[field], 254)) {
-      throw new ApiError(400, `Please provide ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}.`)
+      throw new ApiError(400, `Please fill in your ${field}.`)
     }
   }
-  if (!isValidEmail(body.email)) throw new ApiError(400, 'Enter a valid email address.')
-  if (req.auth?.role !== 'applicant' && isReservedEmail(body.email)) {
-    throw new ApiError(400, RESERVED_EMAIL_MESSAGE)
-  }
-  if (body.consent !== 'yes' && body.consent !== 'true' && body.consent !== 'on') {
-    throw new ApiError(400, 'Please agree to the privacy notice before applying.')
+
+  const email = lowerEmail(body.email)
+  if (!isValidEmail(email)) throw new ApiError(400, 'Enter a valid email address.')
+  if (isReservedEmail(email)) throw new ApiError(403, RESERVED_EMAIL_MESSAGE)
+
+  const consent = body.consent === true || body.consent === 'true' || body.consent === 'on'
+  if (!consent) {
+    throw new ApiError(400, 'Please confirm that you agree to the privacy notice before applying.')
   }
 
-  const source = cleanString(body.source, 80)
-  if (source && !APPLICATION_SOURCES.includes(source)) {
-    throw new ApiError(400, 'Choose a valid option for where you learned about this job opening.')
+  const selected = Array.isArray(body.positions) ? body.positions : []
+  const roleNames = (selected.length ? selected : [body.position])
+    .map((value) => cleanString(value, 120))
+    .filter(Boolean)
+  const uniqueRoles = [...new Set(roleNames.map(roleKey))]
+  if (!uniqueRoles.length) throw new ApiError(400, 'Please choose at least one position to apply for.')
+  if (uniqueRoles.length > MAX_APPLICATIONS_PER_USER) {
+    throw new ApiError(400, `You can apply for up to ${MAX_APPLICATIONS_PER_USER} roles at a time.`)
   }
 
-  // Step 1 of the form asks whether the applicant wants one role or several.
-  // Several roles arrive as repeated `jobs` ids and become one application per
-  // role, so each role stays filterable and countable for HR.
-  const multipleRoles = body.applyMode === 'many' || body.jobs !== undefined
+  // Public apply uses real open job postings, not free-text roles. A job may
+  // appear more than once (different listings/locations), so duplicate picks
+  // are rejected by title and never create duplicate applications.
   const roles = []
-  if (multipleRoles) {
-    const jobIds = (Array.isArray(body.jobs) ? body.jobs : [body.jobs])
-      .map((value) => cleanString(value, 40))
-      .filter(Boolean)
-    if (jobIds.length === 0) throw new ApiError(400, 'Check at least one role.')
-    if (jobIds.length > MAX_APPLICATIONS_PER_USER) {
-      throw new ApiError(400, `Check up to ${MAX_APPLICATIONS_PER_USER} roles.`)
-    }
-    const uniqueIds = [...new Set(jobIds)]
-    if (uniqueIds.length !== jobIds.length) throw new ApiError(400, 'Choose each role once.')
-    if (!uniqueIds.every((id) => mongoose.isValidObjectId(id))) {
-      throw new ApiError(400, 'Choose a valid role.')
-    }
-
-    const selectedJobs = await Job.find({ _id: { $in: uniqueIds }, status: 'open' })
-      .select('_id title')
-      .lean()
-    if (selectedJobs.length !== uniqueIds.length) {
-      throw new ApiError(409, 'One of the selected roles is no longer open. Refresh the page and choose again.')
-    }
-    const byId = new Map(selectedJobs.map((item) => [String(item._id), item]))
-    for (const id of uniqueIds) {
-      const found = byId.get(String(id))
-      roles.push({ position: cleanString(found.title, 120), job: found._id })
-    }
-    const titles = roles.map((role) => roleKey(role.position))
-    if (new Set(titles).size !== titles.length) {
-      throw new ApiError(400, 'Choose each role once.')
-    }
-  } else {
-    const position = cleanString(body.position, 120)
-    if (!position) throw new ApiError(400, 'Please choose the role you are applying for.')
-    let job = null
-    if (body.job && mongoose.isValidObjectId(body.job)) {
-      job = await Job.findById(body.job).select('_id')
-    }
-    roles.push({ position, job: job?._id })
-  }
-
-  // A signed-in applicant keeps their existing account; never create a second
-  // one from the public form, and use the stored details for the new application.
-  const linkedUser =
-    req.auth?.role === 'applicant'
-      ? await User.findById(req.auth.id)
-          .select('firstName lastName username email phone')
-          .lean()
-      : null
-
-  const wantsAccount = !linkedUser && Boolean(cleanString(body.username, 40) && cleanString(body.password, 72))
-  let user = null
-  if (wantsAccount) {
-    if (String(body.password).length < 8) {
-      throw new ApiError(400, 'Password must be at least 8 characters.')
-    }
-    user = await User.create({
-      firstName: cleanString(body.firstName, 80),
-      lastName: cleanString(body.lastName, 80),
-      username: cleanString(body.username, 40).toLowerCase(),
-      email: lowerEmail(body.email),
-      phone: cleanString(body.phone, 24),
-      position: roles[0].position,
-      password: String(body.password),
-      consentGivenAt: new Date(),
-    }).catch((error) => {
-      if (error.code === 11000) {
-        throw new ApiError(409, 'That username or email is already registered. Sign in instead.')
-      }
-      throw error
+  for (const key of uniqueRoles) {
+    const matches = await Job.find({
+      status: 'Open',
+      position: { $regex: new RegExp(`^${escapeRegex(key)}$`, 'i') },
     })
+      .sort({ title: 1, _id: 1 })
+      .limit(2)
+      .select('_id title')
+    if (!matches.length) {
+      throw new ApiError(400, `"${key}" is not open for applications right now.`)
+    }
+    if (matches.length > 1) {
+      throw new ApiError(400, `There is more than one open listing for "${key}". Please contact HR.`)
+    }
+    roles.push({ job: matches[0]._id, position: matches[0].title })
   }
 
-  // Same rule the Browse roles page shows: one application per role, three roles
-  // per account. Enforce it here too so a direct POST cannot bypass the UI.
-  if (linkedUser) {
-    const existing = await Application.find({ user: linkedUser._id })
-      .select('job position')
-      .lean()
+  // Signed-in applicants use their own account; public applicants get a
+  // "pending" user record (no password) that their real account can claim later.
+  let linkedUser = null
+  if (req.auth?.id) {
+    linkedUser = await User.findById(req.auth.id)
+    if (!linkedUser) throw new ApiError(401, 'Your account could not be found. Please sign in again.')
+  }
 
-    if (existing.length >= MAX_APPLICATIONS_PER_USER) {
-      throw new ApiError(
-        409,
-        `You have already applied for ${MAX_APPLICATIONS_PER_USER} roles. You can apply to up to ${MAX_APPLICATIONS_PER_USER} roles.`
-      )
+  const user = linkedUser || await User.findOne({ email })
+  if (user?.status === 'Pending') {
+    throw new ApiError(
+      409,
+      'An application for this email is already being reviewed. Sign in with your email to check its status.'
+    )
+  }
+  if (!linkedUser && user?.passwordHash) {
+    throw new ApiError(
+      409,
+      'An account with this email already exists. Sign in first, then apply from your dashboard.'
+    )
+  }
+
+  const claimed = roles.map((role) => roleKey(role.position))
+  if (user) {
+    const existing = await Application.find({ user: user._id }).select('job position')
+    const taken = existing.filter((application) => {
+      const sameJob = application.job && roles.some((role) => String(role.job) === String(application.job))
+      const sameTitle = claimed.includes(roleKey(application.position))
+      return sameJob || sameTitle
+    })
+    if (taken.length) {
+      const names = [...new Set(taken.map((item) => item.position))].join(', ')
+      throw new ApiError(409, `You already applied for ${names}. Choose another role.`)
     }
-
     const remaining = MAX_APPLICATIONS_PER_USER - existing.length
     if (roles.length > remaining) {
       throw new ApiError(
         409,
-        `You can apply to ${remaining} more ${remaining === 1 ? 'role' : 'roles'}. You checked ${roles.length}.`
+        remaining <= 0
+          ? `This account has already reached the ${MAX_APPLICATIONS_PER_USER}-application limit.`
+          : `You can only add ${remaining} more application${remaining === 1 ? '' : 's'} for this account.`
       )
     }
-
-    const clashes = roles.filter((role) =>
-      existing.some((item) => {
-        const sameJob = role.job && item.job && String(item.job) === String(role.job)
-        const sameTitle = roleKey(item.position) === roleKey(role.position)
+  } else {
+    const existing = await Application.find({
+      email,
+      $or: [{ user: { $exists: false } }, { user: null }],
+    }).select('job position')
+    const clashes = existing.filter((application) =>
+      roles.some((role) => {
+        const sameJob = application.job && String(application.job) === String(role.job)
+        const sameTitle = roleKey(application.position) === roleKey(role.position)
         return sameJob || sameTitle
       })
     )
@@ -310,18 +245,14 @@ export async function createApplication(req, res) {
     email: lowerEmail(applicant?.email || body.email),
     phone: cleanString(applicant?.phone || body.phone, 24),
     note: cleanString(body.note, 2000),
-    source: source || undefined,
+    source: sourceValue(body.source),
     consentGivenAt: new Date(),
     timeline: [{ status: 'New', note: 'Application received.' }],
   }
 
   // Each new application gets its own copy of the uploaded files, otherwise
   // deleting one application would remove files still used by the others.
-<<<<<<< Updated upstream
-  const baseFiles = await filesFromReq(req, 'applications/')
-=======
   const baseFiles = await filesFrom(req)
->>>>>>> Stashed changes
   const created = []
   const clonedKeys = []
   try {
@@ -354,6 +285,10 @@ export async function createApplication(req, res) {
     throw error
   }
 
+  // Files are now owned by application records; prevent asyncHandler/error
+  // middleware from treating them as abandoned request uploads.
+  req.storedFileIds = []
+
   const result = created[0].toJSON()
   if (applicant) result.accountId = String(applicant._id)
   if (created.length > 1) {
@@ -361,6 +296,11 @@ export async function createApplication(req, res) {
     result.applications = created.map((item) => item.toJSON())
   }
   res.status(201).json(result)
+}
+
+function sourceValue(value) {
+  const source = cleanString(value, 40)
+  return APPLICATION_SOURCES.includes(source) ? source : undefined
 }
 
 export async function listApplications(req, res) {
@@ -381,32 +321,19 @@ export async function listApplications(req, res) {
     ]
   }
 
-  const [items, total, statusRows] = await Promise.all([
-    Application.find(filter).sort({ createdAt: -1 }),
-    Application.countDocuments(),
+  const [applications, totals] = await Promise.all([
+    Application.find(filter).sort({ createdAt: -1 }).limit(200),
     Application.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ])
 
-  // One count per stage for the dashboard pipeline; statuses are a fixed enum.
-  const byStatus = Object.fromEntries(APPLICATION_STATUSES.map((status) => [status, 0]))
-  for (const row of statusRows) {
-    if (row?._id && Object.hasOwn(byStatus, row._id)) byStatus[row._id] = row.count
+  const counts = { All: 0 }
+  for (const state of APPLICATION_STATUSES) counts[state] = 0
+  for (const row of totals) {
+    counts[row._id] = row.count
+    counts.All += row.count
   }
 
-  res.json({
-    items: items.map((item) => item.toJSON()),
-    counts: {
-      total,
-      new: byStatus.New,
-      interview: byStatus.Interview,
-      byStatus,
-    },
-  })
-}
-
-export async function myApplications(req, res) {
-  const items = await Application.find({ user: req.auth.id }).sort({ createdAt: -1 })
-  res.json(items.map((item) => item.toJSON()))
+  res.json({ applications: applications.map((application) => application.toJSON()), counts })
 }
 
 export async function getApplication(req, res) {
@@ -415,61 +342,25 @@ export async function getApplication(req, res) {
   res.json(application.toJSON())
 }
 
+export async function myApplications(req, res) {
+  const applications = await Application.find({ user: req.auth.id }).sort({ createdAt: -1 }).limit(100)
+  res.json({ applications: applications.map((application) => application.toJSON()) })
+}
+
 export async function updateApplication(req, res) {
-  if (req.body.status !== undefined) {
-    throw new ApiError(400, 'Application status is managed by the hiring review workflow.')
-  }
+  const note = cleanString(req.body.notes ?? req.body.note, 2000)
+  if (!note) throw new ApiError(400, 'Enter a note before saving.')
 
   const application = await Application.findById(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
 
-  const { note } = req.body
-  if (note) {
-    application.note = cleanString(note, 2000)
-  }
-
+  application.note = note
   await application.save()
   res.json(application.toJSON())
 }
 
-/** Opening an application for the first time moves it out of "New". */
-export async function markApplicationInReview(req, res) {
-  const application = await Application.findById(req.params.id)
-  if (!application) throw new ApiError(404, 'Application not found.')
-
-  if (application.status === 'New') {
-    const staff = await actingStaff(req)
-    moveToStage(application, 'In review', staff, 'HR opened this application.')
-    await application.save()
-  }
-
-  res.json(application.toJSON())
-}
-
-/** The "Proceed" action: advance exactly one stage along the hiring pipeline. */
-export async function advanceApplicationStage(req, res) {
-  const application = await Application.findById(req.params.id)
-  if (!application) throw new ApiError(404, 'Application not found.')
-
-  const index = APPLICATION_PIPELINE.indexOf(application.status)
-  if (index === -1) {
-    throw new ApiError(409, 'This application is closed. It cannot move forward.')
-  }
-  const nextStatus = APPLICATION_PIPELINE[index + 1]
-  if (!nextStatus) {
-    throw new ApiError(409, 'This application is already at the final stage.')
-  }
-
-  const staff = await actingStaff(req)
-  moveToStage(application, nextStatus, staff, req.body?.note)
-  await application.save()
-
-  res.json(application.toJSON())
-}
-
-/** Explicit stage changes (used to reject an application). No password prompt. */
 export async function updateApplicationStatus(req, res) {
-  const { status, note } = req.body
+  const status = cleanString(req.body.status, 40)
   if (!APPLICATION_STATUSES.includes(status)) {
     throw new ApiError(400, 'Choose a valid application status.')
   }
@@ -477,10 +368,51 @@ export async function updateApplicationStatus(req, res) {
   const application = await Application.findById(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
 
+  if (application.status === status) return res.json(application.toJSON())
+
+  const staff = await actingStaff(req)
+  moveToStage(application, status, staff, req.body.note)
+
+  await application.save()
+  res.json(application.toJSON())
+}
+
+export async function markApplicationInReview(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+
+  if (application.status !== 'New') return res.json(application.toJSON())
+
+  const staff = await actingStaff(req)
+  moveToStage(application, 'In review', staff, 'Opened by HR.')
+  await application.save()
+  res.json(application.toJSON())
+}
+
+export async function advanceApplicationStage(req, res) {
+  const status = cleanString(req.body.status, 40)
+  const allowed = ['Interview', 'Offer', 'Hired']
+  if (!allowed.includes(status)) {
+    throw new ApiError(400, 'Choose a valid next hiring step.')
+  }
+
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+
+  const current = APPLICATION_PIPELINE.indexOf(application.status)
+  const next = APPLICATION_PIPELINE.indexOf(status)
+  if (current === -1 || next !== current + 1) {
+    throw new ApiError(400, `This application cannot move to ${status} from ${application.status}.`)
+  }
+
+  const note = cleanString(req.body.note, 2000)
+  if (status === 'Hired' && !note) {
+    throw new ApiError(400, 'Add a short note before marking this applicant as hired.')
+  }
+
   const staff = await actingStaff(req)
   moveToStage(application, status, staff, note)
   await application.save()
-
   res.json(application.toJSON())
 }
 
@@ -491,29 +423,10 @@ export async function deleteApplication(req, res) {
   res.status(204).end()
 }
 
-<<<<<<< Updated upstream
-async function sendFile(req, res, key, originalName, label) {
-  if (!isValidObjectKey(key)) throw new ApiError(404, `No ${label} was uploaded for this application.`)
-  try {
-    const stream = await getObjectStream(key)
-    const safeName = path.basename(cleanString(originalName || label, 254)).replace(/["\r\n]/g, '')
-    res.set('Content-Disposition', `attachment; filename="${safeName || label}"`)
-    res.set('Cache-Control', 'private, no-store')
-    if (stream && typeof stream.pipe === 'function') {
-      stream.pipe(res)
-    } else {
-      const buf = Buffer.from(await stream.transformToByteArray())
-      res.send(buf)
-    }
-  } catch (error) {
-    throw new ApiError(404, `No ${label} was uploaded for this application.`)
-  }
-=======
 async function sendFile(res, fileId, originalName, label) {
   const safeName = path.basename(cleanString(originalName || label, 254)).replace(/["\r\n]/g, '')
   const sent = await sendStoredFile(res, fileId, { downloadName: safeName || label })
   if (!sent) throw new ApiError(404, `No ${label} was uploaded for this application.`)
->>>>>>> Stashed changes
 }
 
 export async function downloadResume(req, res) {
@@ -522,11 +435,7 @@ export async function downloadResume(req, res) {
   if (!canAccessApplication(req, application)) {
     throw new ApiError(403, 'You can only download files from your own application.')
   }
-<<<<<<< Updated upstream
-  await sendFile(req, res, application.resumeKey, application.resumeName, 'resume')
-=======
   await sendFile(res, application.resume, application.resumeName, 'resume')
->>>>>>> Stashed changes
 }
 
 export async function downloadAttachment(req, res) {
@@ -540,27 +449,6 @@ export async function downloadAttachment(req, res) {
   if (!Number.isInteger(index) || index < 0 || !key) {
     throw new ApiError(404, 'That attachment was not found.')
   }
-<<<<<<< Updated upstream
-  await sendFile(req, res, key, application.additionalFileNames?.[index], `attachment-${index}`)
-}
-
-async function sendPreview(req, res, key, label) {
-  if (!isValidObjectKey(key)) throw new ApiError(404, `No ${label} was uploaded for this application.`)
-  try {
-    const stream = await getObjectStream(key)
-    res.type(path.extname(key).toLowerCase())
-    res.set('Content-Disposition', 'inline')
-    res.set('Cache-Control', 'private, no-store')
-    if (stream && typeof stream.pipe === 'function') {
-      stream.pipe(res)
-    } else {
-      const buf = Buffer.from(await stream.transformToByteArray())
-      res.send(buf)
-    }
-  } catch (error) {
-    throw new ApiError(404, `No ${label} was uploaded for this application.`)
-  }
-=======
   await sendFile(res, filename, application.additionalFileNames?.[index], `attachment-${index}`)
 }
 
@@ -569,7 +457,6 @@ async function sendPreview(req, res, key, label) {
 async function sendPreview(res, fileId, label) {
   const sent = await sendStoredFile(res, fileId, { inline: true })
   if (!sent) throw new ApiError(404, `No ${label} was uploaded for this application.`)
->>>>>>> Stashed changes
 }
 
 export async function previewResume(req, res) {
@@ -578,11 +465,7 @@ export async function previewResume(req, res) {
   if (!canAccessApplication(req, application)) {
     throw new ApiError(403, 'You can only preview files from your own application.')
   }
-<<<<<<< Updated upstream
-  await sendPreview(req, res, application.resumeKey, 'resume')
-=======
   await sendPreview(res, application.resume, 'resume')
->>>>>>> Stashed changes
 }
 
 export async function previewAttachment(req, res) {
@@ -596,11 +479,7 @@ export async function previewAttachment(req, res) {
   if (!Number.isInteger(index) || index < 0 || !key) {
     throw new ApiError(404, 'That attachment was not found.')
   }
-<<<<<<< Updated upstream
-  await sendPreview(req, res, key, `attachment-${index}`)
-=======
   await sendPreview(res, filename, `attachment-${index}`)
->>>>>>> Stashed changes
 }
 
 export async function addMyDocuments(req, res) {
@@ -643,13 +522,13 @@ export async function addMyDocuments(req, res) {
     }
     await application.save()
   } catch (error) {
-<<<<<<< Updated upstream
-    await Promise.all(uploadedKeys.map((key) => deleteObject(key)))
-=======
     await removeUploadedFiles(storedIds.map((filename) => ({ filename })))
->>>>>>> Stashed changes
     throw error
   }
+  // Files are now owned by the application; prevent asyncHandler from deleting
+  // them if a later middleware throws after the response.
+  req.storedFileIds = (req.storedFileIds || []).filter((id) => !storedIds.includes(id))
+
   res.json(application.toJSON())
 }
 
@@ -660,10 +539,24 @@ export async function updateMyPosition(req, res) {
     throw new ApiError(403, 'You can only edit your own application.')
   }
 
-  const position = cleanString(req.body?.position, 120)
-  if (!position) throw new ApiError(400, 'Enter an applied position.')
+  const position = cleanString(req.body.position, 120)
+  if (!position) throw new ApiError(400, 'Choose a position.')
 
-  application.position = position
+  const job = await Job.findOne({
+    status: 'Open',
+    position: { $regex: new RegExp(`^${escapeRegex(position)}$`, 'i') },
+  }).select('_id title')
+  if (!job) throw new ApiError(400, `"${position}" is not open for applications right now.`)
+
+  const duplicate = await Application.findOne({
+    _id: { $ne: application._id },
+    user: application.user || req.auth.id,
+    $or: [{ job: job._id }, { position: { $regex: new RegExp(`^${escapeRegex(job.title)}$`, 'i') } }],
+  }).select('_id')
+  if (duplicate) throw new ApiError(409, `You already applied for ${job.title}.`)
+
+  application.position = job.title
+  application.job = job._id
   await application.save()
   res.json(application.toJSON())
 }

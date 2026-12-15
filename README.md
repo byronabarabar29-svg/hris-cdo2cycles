@@ -46,11 +46,7 @@ is external (provide your own MongoDB/Atlas URI).
 3. Open http://localhost:5000. API health check: http://localhost:5000/api/health.
 
 Notes:
-<<<<<<< Updated upstream
-- Uploaded resumes/profile photos are stored in **Cloudflare R2** (S3-compatible object storage). Configure `R2_*` variables in `server/.env` and use a **private** bucket. Files are served to users only through authenticated API routes (no public bucket URLs).
-=======
 - Uploaded resumes/documents/profile photos are stored in MongoDB GridFS (bucket `uploads`), so the container needs no upload volume.
->>>>>>> Stashed changes
 - The container runs as a non-root user. Do not bake `.env` secrets into the image.
 - The app port is bound to `127.0.0.1` on purpose. Put Nginx/Caddy/Traefik with TLS in front and set `TRUST_PROXY=1` so Express only trusts that proxy's `X-Forwarded-For`. Never expose port 5000 directly: clients could spoof their IP and bypass rate limits.
 - If deployed behind TLS termination/reverse proxy, `CLIENT_ORIGIN` should be the HTTPS origin.
@@ -169,11 +165,7 @@ or RST Staff), **manager** (Sudo or RST Admin only).
 `phone`, `position`, `job` (optional job id), `note`, `consent`, optional
 `source`, and up to four files (`resume` plus `additionalFiles`). Files must be
 PDF, DOC or DOCX and at most `MAX_UPLOAD_SIZE_MB` (default 5 MB). They are
-<<<<<<< Updated upstream
-stored in Cloudflare R2 (private bucket) and only served through the
-=======
 stored in MongoDB GridFS (bucket `uploads`) and only served through the
->>>>>>> Stashed changes
 authenticated download/preview routes.
 
 ### Exams

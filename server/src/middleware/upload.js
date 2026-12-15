@@ -2,14 +2,10 @@ import path from 'node:path'
 import multer from 'multer'
 import { env } from '../config/env.js'
 import { ApiError } from './error.js'
-<<<<<<< Updated upstream
-import { deleteObject } from '../storage/r2.js'
-=======
 
 // Files are parsed into memory, then written to GridFS by the controllers via
 // services/fileStore.js. Nothing is written to the local filesystem.
 const storage = multer.memoryStorage()
->>>>>>> Stashed changes
 
 const documentTypes = {
   '.pdf': 'application/pdf',
@@ -24,11 +20,6 @@ const imageTypes = {
   '.webp': 'image/webp',
 }
 
-<<<<<<< Updated upstream
-const storage = multer.memoryStorage()
-
-=======
->>>>>>> Stashed changes
 function makeFilter(types, message) {
   return (req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase()
@@ -82,19 +73,3 @@ export const profilePictureUpload = multer({
     fieldSize: 10_000,
   },
 }).single('profilePicture')
-<<<<<<< Updated upstream
-
-export function isValidObjectKey(key) {
-  if (!key || typeof key !== 'string') return false
-  if (key.includes('..') || key.includes('/') || key.includes('\\')) return false
-  return /^[a-f0-9-]+\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i.test(key)
-}
-
-export async function removeUploadedRequestFiles(req) {
-  const keys = []
-  if (Array.isArray(req.uploadedKeys)) keys.push(...req.uploadedKeys)
-  if (req.uploadedKey) keys.push(req.uploadedKey)
-  await Promise.all(keys.filter(Boolean).map((key) => deleteObject(key)))
-}
-=======
->>>>>>> Stashed changes

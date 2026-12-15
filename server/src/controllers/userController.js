@@ -1,15 +1,6 @@
-<<<<<<< Updated upstream
-import path from 'node:path'
-import { randomUUID } from 'node:crypto'
-import { User } from '../models/User.js'
-import { ApiError } from '../middleware/error.js'
-import { isValidObjectKey } from '../middleware/upload.js'
-import { putObject, getObjectStream, deleteObject } from '../storage/r2.js'
-=======
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
 import { deleteStoredFile, sendStoredFile, storeRequestFile } from '../services/fileStore.js'
->>>>>>> Stashed changes
 import { cleanString, lowerEmail, pick } from '../utils/input.js'
 import { USER_STATUSES, isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
@@ -101,7 +92,6 @@ async function removePhotoByKey(key) {
 =======
 async function removeFile(filename) {
   await deleteStoredFile(filename)
->>>>>>> Stashed changes
 }
 
 export async function listUsers(req, res) {
@@ -124,23 +114,17 @@ export async function updateUser(req, res) {
 
   const patch = normalizePatch(req.body)
 
-  // Applicants cannot change their login identity here. Without a password
-  // re-check and verification of the new address, a stolen access token could
-  // switch the email and then take the account over through password reset.
-  if (!isStaffRole(req.auth.role)) {
-    for (const field of ['email', 'username']) {
-      if (patch[field] !== undefined) {
-        throw new ApiError(403, 'Email and username cannot be changed here. Contact HR for help.')
-      }
-    }
+  if (patch.email && isReservedEmail(patch.email)) {
+    throw new ApiError(403, RESERVED_EMAIL_MESSAGE)
   }
 
-  if (patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) {
-    throw new ApiError(400, 'Enter a valid email address.')
+  if (patch.email) {
+    const clash = await User.findOne({ email: patch.email, _id: { $ne: id } }).select('_id')
+    if (clash) throw new ApiError(409, 'That email is already in use.')
   }
-  if (patch.email && isReservedEmail(patch.email)) throw new ApiError(400, RESERVED_EMAIL_MESSAGE)
-  if (patch.username && !/^[a-z0-9._-]{3,40}$/.test(patch.username)) {
-    throw new ApiError(400, 'Username must be 3–40 letters, numbers, dots, dashes or underscores.')
+  if (patch.username) {
+    const clash = await User.findOne({ username: patch.username, _id: { $ne: id } }).select('_id')
+    if (clash) throw new ApiError(409, 'That username is already in use.')
   }
 
   const user = await User.findByIdAndUpdate(id, { $set: patch }, { new: true, runValidators: true })
@@ -148,37 +132,32 @@ export async function updateUser(req, res) {
   res.json(user.toJSON())
 }
 
-function optionalDate(value, label) {
-  if (value === undefined) return undefined
-  if (value === '' || value === null) return null
-  const text = cleanString(value, 10)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text))) {
-    throw new ApiError(400, `Enter a valid ${label}.`)
-  }
-  return new Date(`${text}T00:00:00.000Z`)
-}
-
-/** Applicant -> Employee -> Former employee. Sudo / RST Admin only (see userRoute). */
 export async function setUserStatus(req, res) {
-  const { status } = req.body
-  if (!USER_STATUSES.includes(status)) throw new ApiError(400, 'Choose a valid status.')
+  const { id } = req.params
+  const status = cleanString(req.body.status, 40)
+  if (!USER_STATUSES.includes(status)) throw new ApiError(400, 'Choose a valid account status.')
+  if (status === 'Pending') throw new ApiError(400, 'Pending is only for new, unreviewed accounts.')
 
-  const patch = { status }
-  const dateHired = optionalDate(req.body.dateHired, 'date hired')
-  const dateSeparated = optionalDate(req.body.dateSeparated, 'date separated')
-  if (dateHired !== undefined) patch.dateHired = dateHired
-  if (dateSeparated !== undefined) patch.dateSeparated = dateSeparated
-
-  const user = await User.findByIdAndUpdate(req.params.id, { $set: patch }, { new: true, runValidators: true })
+  const user = await User.findById(id)
   if (!user) throw new ApiError(404, 'Account not found.')
+  if (user.status === 'Pending' && status === 'Active') {
+    throw new ApiError(400, 'Approve a pending account through the Applications page, not here.')
+  }
+
+  user.status = status
+  await user.save()
   res.json(user.toJSON())
 }
 
 export async function updateCredentials(req, res) {
   const { id } = req.params
-  if (!canAccess(req, id)) throw new ApiError(403, 'You can only edit your own credentials.')
+  if (!canAccess(req, id)) throw new ApiError(403, 'You can only edit your own account.')
 
-  const credentials = normalizeCredentials(req.body?.credentials)
+  const credentials = normalizeCredentials(req.body)
+  if (!Object.keys(credentials).length) {
+    throw new ApiError(400, 'Send at least one field to update.')
+  }
+
   const user = await User.findByIdAndUpdate(
     id,
     { $set: { credentials } },
@@ -198,13 +177,6 @@ export async function uploadProfilePicture(req, res) {
 
   const user = await User.findById(id)
   if (!user) throw new ApiError(404, 'Account not found.')
-<<<<<<< Updated upstream
-
-  const ext = path.extname(req.file.originalname || '').toLowerCase()
-  const key = `profiles/${randomUUID()}${ext}`
-  const previousKey = user.profilePictureKey
-
-=======
 
   const previous = user.profilePicture
   user.profilePicture = storedId
@@ -219,18 +191,12 @@ export async function uploadProfilePicture(req, res) {
     await user.save()
     req.uploadedKey = undefined
   } catch (error) {
-<<<<<<< Updated upstream
-    await deleteObject(key)
-    throw error
-  }
-
-  if (previousKey && previousKey !== key) await removePhotoByKey(previousKey)
-=======
     await removeFile(storedId)
     throw error
   }
+  // File is now owned by the user record.
+  req.storedFileIds = (req.storedFileIds || []).filter((id) => id !== storedId)
   if (previous && previous !== storedId) await removeFile(previous)
->>>>>>> Stashed changes
 
   res.json(user.toJSON())
 }
@@ -261,7 +227,6 @@ export async function getProfilePicture(req, res) {
   const user = await User.findById(id).select('profilePicture')
   const sent = await sendStoredFile(res, user?.profilePicture, { inline: true })
   if (!sent) throw new ApiError(404, 'No profile photo was uploaded.')
->>>>>>> Stashed changes
 }
 
 export async function deleteUser(req, res) {
