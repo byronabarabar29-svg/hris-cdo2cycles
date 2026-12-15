@@ -8,6 +8,7 @@ import {
   LuCircleCheck,
   LuClipboardCheck,
   LuClock,
+  LuFileJson,
   LuPlus,
   LuRefreshCw,
   LuSearch,
@@ -20,6 +21,7 @@ import { useSession } from '../../layout/SessionGuard.jsx'
 import { isManager } from '../../utils/roles.js'
 import { notify } from '../../utils/notify.js'
 import { ExamCreateModal } from '../exams-components/ExamCreateModal.jsx'
+import { ExamImportModal } from '../exams-components/ExamImportModal.jsx'
 import '../admin-modal.css'
 import './AdminExams.css'
 
@@ -131,6 +133,7 @@ export const AdminExams = () => {
   const [examFilter, setExamFilter] = useState('all')
   const [examBusy, setExamBusy] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
 
   const [detail, setDetail] = useState(null)
   const [detailState, setDetailState] = useState('idle')
@@ -405,9 +408,18 @@ export const AdminExams = () => {
               <span>{settings.durationMinutes}-minute time limit</span>
             </div>
           )}
-          <button type="button" className={primaryButtonClass} onClick={() => setCreateOpen(true)}>
-            <LuPlus aria-hidden="true" /> Create exam
-          </button>
+          <div className="exam-page__actions">
+            <button type="button" className={primaryButtonClass} onClick={() => setCreateOpen(true)}>
+              <LuPlus aria-hidden="true" /> Create exam
+            </button>
+            <button
+              type="button"
+              className={reviewButtonClass}
+              onClick={() => setImportOpen(true)}
+            >
+              <LuFileJson aria-hidden="true" /> Import exam
+            </button>
+          </div>
         </div>
       </div>
 
@@ -573,6 +585,21 @@ export const AdminExams = () => {
         }}
         onOpenDraft={(examId) => {
           setCreateOpen(false)
+          navigate(`/admin/exams/${examId}/edit`)
+        }}
+      />
+
+      <ExamImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(exam) => {
+          setImportOpen(false)
+          setReloadKey((key) => key + 1)
+          notify('success', 'Exam imported', `${exam.title} is ready to review.`)
+          navigate(`/admin/exams/${exam.id}/edit`)
+        }}
+        onOpenDraft={(examId) => {
+          setImportOpen(false)
           navigate(`/admin/exams/${examId}/edit`)
         }}
       />

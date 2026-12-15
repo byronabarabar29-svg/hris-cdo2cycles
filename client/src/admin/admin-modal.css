@@ -1,12 +1,11 @@
-/* Shared native <dialog> styles for admin modals.
-   All modals are previews only — they never call the API. */
+/* Shared native <dialog> styles for admin modals. */
 
 .admin-modal {
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(560px, calc(100vw - var(--space-32)));
-  max-width: 560px;
+  width: min(var(--admin-modal-width), calc(100vw - var(--space-32)));
+  max-width: var(--admin-modal-width);
   max-height: calc(100vh - var(--space-32));
   padding: var(--space-24);
   overflow-y: auto;
@@ -50,9 +49,13 @@
   line-height: 1;
   cursor: pointer;
 }
-.admin-modal__close:hover {
+.admin-modal__close:hover:not(:disabled) {
   background: var(--surface-muted);
   color: var(--ink);
+}
+.admin-modal__close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .admin-modal__intro {

@@ -1,0 +1,257 @@
+{
+  "title": "General Exam",
+  "passingPercent": 60,
+  "durationMinutes": 60,
+  "questions": [
+    {
+      "prompt": "Which planet in our solar system has the most moons?",
+      "options": ["Saturn", "Mars", "Venus", "Mercury"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the capital city of Australia?",
+      "options": ["Sydney", "Melbourne", "Canberra", "Perth"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which chemical element has the symbol 'Au'?",
+      "options": ["Silver", "Gold", "Argon", "Aluminum"],
+      "answer": 1
+    },
+    {
+      "prompt": "Who wrote the play 'Romeo and Juliet'?",
+      "options": ["Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the largest ocean on Earth?",
+      "options": ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean", "Pacific Ocean"],
+      "answer": 3
+    },
+    {
+      "prompt": "In which year did humans first land on the Moon?",
+      "options": ["1965", "1969", "1972", "1959"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which gas makes up approximately 78% of Earth's atmosphere?",
+      "options": ["Oxygen", "Carbon dioxide", "Nitrogen", "Hydrogen"],
+      "answer": 2
+    },
+    {
+      "prompt": "What is the hardest natural substance on Earth?",
+      "options": ["Quartz", "Topaz", "Corundum", "Diamond"],
+      "answer": 3
+    },
+    {
+      "prompt": "Which country is home to the ancient city of Petra?",
+      "options": ["Jordan", "Egypt", "Greece", "Peru"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the boiling point of water at standard sea-level pressure in Celsius?",
+      "options": ["90°C", "100°C", "110°C", "120°C"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which organ in the human body produces insulin?",
+      "options": ["Liver", "Kidney", "Pancreas", "Spleen"],
+      "answer": 2
+    },
+    {
+      "prompt": "Who painted 'The Starry Night'?",
+      "options": ["Claude Monet", "Pablo Picasso", "Vincent van Gogh", "Salvador Dalí"],
+      "answer": 2
+    },
+    {
+      "prompt": "What is the currency of Japan?",
+      "options": ["Won", "Yuan", "Yen", "Ringgit"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which continent has the largest land area?",
+      "options": ["Africa", "North America", "Europe", "Asia"],
+      "answer": 3
+    },
+    {
+      "prompt": "What is the speed of light in a vacuum approximately?",
+      "options": ["300,000 km/s", "150,000 km/s", "30,000 km/s", "1,080 km/h"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which language has the most native speakers worldwide?",
+      "options": ["English", "Spanish", "Mandarin Chinese", "Hindi"],
+      "answer": 2
+    },
+    {
+      "prompt": "What is the smallest prime number?",
+      "options": ["0", "1", "2", "3"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which instrument measures atmospheric pressure?",
+      "options": ["Hygrometer", "Anemometer", "Barometer", "Thermometer"],
+      "answer": 2
+    },
+    {
+      "prompt": "Who discovered penicillin in 1928?",
+      "options": ["Louis Pasteur", "Alexander Fleming", "Marie Curie", "Robert Koch"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which river flows through Cairo and empties into the Mediterranean Sea?",
+      "options": ["Tigris", "Euphrates", "Nile", "Congo"],
+      "answer": 2
+    },
+    {
+      "prompt": "How many bones are in the adult human body typically?",
+      "options": ["186", "206", "226", "246"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the chemical formula for table salt?",
+      "options": ["NaCl", "KCl", "CaCO3", "NaHCO3"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which country has the longest coastline in the world?",
+      "options": ["Russia", "Indonesia", "Canada", "Norway"],
+      "answer": 2
+    },
+    {
+      "prompt": "In computing, what does 'HTTP' stand for?",
+      "options": ["HyperText Transfer Protocol", "High Transfer Text Process", "Hyperlink Terminal Transmission Program", "Host Transfer Type Protocol"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which mountain range separates Europe and Asia?",
+      "options": ["Alps", "Andes", "Ural Mountains", "Rockies"],
+      "answer": 2
+    },
+    {
+      "prompt": "What is the process by which plants convert light energy into chemical energy?",
+      "options": ["Respiration", "Transpiration", "Photosynthesis", "Fermentation"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which planet is closest to the Sun?",
+      "options": ["Venus", "Mercury", "Mars", "Earth"],
+      "answer": 1
+    },
+    {
+      "prompt": "Who authored '1984' and 'Animal Farm'?",
+      "options": ["Aldous Huxley", "George Orwell", "Ray Bradbury", "Ernest Hemingway"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the capital city of Canada?",
+      "options": ["Toronto", "Vancouver", "Montreal", "Ottawa"],
+      "answer": 3
+    },
+    {
+      "prompt": "Which vitamin is primarily synthesized in skin exposed to sunlight?",
+      "options": ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"],
+      "answer": 3
+    },
+    {
+      "prompt": "Which metal is liquid at standard room temperature?",
+      "options": ["Gallium", "Mercury", "Lead", "Zinc"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the largest mammal on Earth?",
+      "options": ["African Bush Elephant", "Blue Whale", "Fin Whale", "White Rhinoceros"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which strait separates Asia from North America?",
+      "options": ["Strait of Gibraltar", "Bering Strait", "Strait of Malacca", "Bosporus Strait"],
+      "answer": 1
+    },
+    {
+      "prompt": "How many degrees are in the interior angles of a triangle on a flat plane?",
+      "options": ["90°", "180°", "270°", "360°"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which scientist formulated the three laws of motion and universal gravitation?",
+      "options": ["Isaac Newton", "Galileo Galilei", "Johannes Kepler", "Niels Bohr"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the capital of Brazil?",
+      "options": ["Rio de Janeiro", "São Paulo", "Brasília", "Salvador"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which blood type is known as the universal red-cell donor for emergencies?",
+      "options": ["AB positive", "O negative", "A positive", "B negative"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the main mineral found in limestone and marble?",
+      "options": ["Gypsum", "Calcite", "Halite", "Pyrite"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which sea is located between Jordan and Israel?",
+      "options": ["Red Sea", "Caspian Sea", "Dead Sea", "Black Sea"],
+      "answer": 2
+    },
+    {
+      "prompt": "What is the SI unit of electrical resistance?",
+      "options": ["Volt", "Ampere", "Ohm", "Watt"],
+      "answer": 2
+    },
+    {
+      "prompt": "Who composed the 'Four Seasons' violin concertos?",
+      "options": ["Johann Sebastian Bach", "Wolfgang Amadeus Mozart", "Antonio Vivaldi", "Ludwig van Beethoven"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which desert is the largest hot desert in the world?",
+      "options": ["Gobi Desert", "Kalahari Desert", "Sahara Desert", "Mojave Desert"],
+      "answer": 2
+    },
+    {
+      "prompt": "What is the powerhouse organelle of eukaryotic cells?",
+      "options": ["Ribosome", "Golgi apparatus", "Mitochondrion", "Lysosome"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which country uses the euro as its official currency?",
+      "options": ["Sweden", "Switzerland", "Norway", "Finland"],
+      "answer": 3
+    },
+    {
+      "prompt": "How many sides does a regular hexagon have?",
+      "options": ["5", "6", "7", "8"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which gas gives carbonated beverages their fizz?",
+      "options": ["Nitrogen", "Carbon dioxide", "Nitrous oxide", "Methane"],
+      "answer": 1
+    },
+    {
+      "prompt": "Who was the first person to walk in space?",
+      "options": ["Alexei Leonov", "Yuri Gagarin", "Neil Armstrong", "John Glenn"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the capital of South Korea?",
+      "options": ["Busan", "Incheon", "Seoul", "Daegu"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which part of the eye controls the size of the pupil?",
+      "options": ["Cornea", "Retina", "Iris", "Lens"],
+      "answer": 2
+    },
+    {
+      "prompt": "In which sport is the Davis Cup contested?",
+      "options": ["Golf", "Tennis", "Badminton", "Table tennis"],
+      "answer": 1
+    }
+  ]
+}

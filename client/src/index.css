@@ -66,9 +66,13 @@ html { scroll-behavior: smooth; }
   --container-max: 720px;
   --container-wide: 1152px;
   --container-full: 1600px;
+  --admin-modal-width: 560px;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-pill: 20px;
+  --border-width: 1px;
+  --focus-outline-width: 3px;
+  --focus-outline-offset: 2px;
   /* Overlay tokens for modal dialogs */
   --overlay-bg: rgba(10, 31, 72, 0.6);
   --shadow-overlay: 0 24px 48px -20px rgba(10, 31, 72, 0.45);
@@ -146,7 +150,7 @@ body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: va
 /* Interaction states. .is-hover / .is-focus force a state for the design reference page; real use needs no class. */
 .container :is(button:not(:disabled), .button):is(:hover, .is-hover) { background: var(--brand-deep); }
 .container :is(button:not(:disabled), .button).accent:is(:hover, .is-hover) { background: var(--accent-strong-hover); }
-:is(a, button, input, select, textarea):is(:focus-visible, .is-focus) { outline: 3px solid var(--brand); outline-offset: 2px; }
+:is(a, button, input, select, textarea):is(:focus-visible, .is-focus) { outline: var(--focus-outline-width) solid var(--brand); outline-offset: var(--focus-outline-offset); }
 .site-header :is(a, button):is(:focus-visible, .is-focus) { outline-color: var(--on-brand); }
 .container button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Status badges: always pair color with a text label (never color alone) */

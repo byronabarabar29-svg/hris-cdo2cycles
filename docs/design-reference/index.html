@@ -58,6 +58,7 @@
         <li><a href="#exam">Exam states</a></li>
         <li><a href="#exam-review">Exam review</a></li>
         <li><a href="#exam-builder">Exam builder</a></li>
+        <li><a href="#exam-import">Import exam</a></li>
         <li><a href="#answer-sheet">Answer sheet</a></li>
         <li><a href="#referral">Referral form</a></li>
         <li><a href="#roles">Browse roles</a></li>
@@ -697,6 +698,11 @@
             <button type="button" class="exam-editor__tab is-active" aria-pressed="true">Manual questions</button>
             <button type="button" class="exam-editor__tab" aria-pressed="false">Generate with AI (inactive)</button>
           </div>
+          <div class="exam-editor__toolbar" aria-label="Exam JSON actions">
+            <button type="button" class="exam-editor__btn exam-editor__btn--ghost">Add question</button>
+            <button type="button" class="exam-editor__btn exam-editor__btn--ghost">Import JSON</button>
+            <button type="button" class="exam-editor__btn exam-editor__btn--ghost">Export JSON</button>
+          </div>
           <ol class="exam-question-list">
             <li class="exam-question">
               <div class="exam-question__head">
@@ -760,6 +766,62 @@
             </ul>
           </li>
         </ol>
+      </div>
+    </section>
+
+    <!-- EXAM IMPORT -->
+    <section id="exam-import" class="ref-section" data-shot>
+      <h2>Import exam</h2>
+      <p class="ref-lead">The native Import exam dialog from <code>ExamImportModal.jsx</code> uses the existing draft-creation API and JSON parser. JSON accepts 1–50 multiple-choice questions; the other two formats are disabled until available. A successful import saves the draft questions before opening the editor.</p>
+      <div class="demo container" inert>
+        <div class="exam-import-specimen">
+          <div class="admin-modal__head">
+            <div>
+              <p class="exam-import__eyebrow">Exam builder</p>
+              <h2>Import exam</h2>
+              <p class="admin-modal__intro">Choose a file format, then create a draft and load its questions.</p>
+            </div>
+            <button type="button" class="admin-modal__close" aria-label="Close import exam">×</button>
+          </div>
+          <fieldset class="exam-import__formats" style="margin-top:var(--space-24)">
+            <legend class="exam-import__legend">File format (required)</legend>
+            <div class="exam-import__format-list">
+              <button type="button" class="exam-import__format" aria-pressed="true">
+                <span aria-hidden="true">▣</span><span><strong>JSON</strong><small>Available</small></span>
+              </button>
+              <button type="button" class="exam-import__format" disabled>
+                <span class="exam-import__format-mark" aria-hidden="true">—</span><span><strong>TBA</strong><small>Unavailable</small></span>
+              </button>
+              <button type="button" class="exam-import__format" disabled>
+                <span class="exam-import__format-mark" aria-hidden="true">—</span><span><strong>TBA</strong><small>Unavailable</small></span>
+              </button>
+            </div>
+          </fieldset>
+          <div class="admin-modal__form">
+            <div class="admin-modal__field">
+              <label for="spec-exam-json">Exam JSON file (required)</label>
+              <input id="spec-exam-json" type="file" accept=".json,application/json" />
+              <p class="hint">Choose a .json file smaller than 2 MB. It must contain 1–50 questions with four options each.</p>
+            </div>
+            <p class="exam-import__file-status" role="status">service-mechanic-exam.json · 12 questions ready</p>
+            <div class="admin-modal__field">
+              <label for="spec-exam-kind">Exam type (required)</label>
+              <select id="spec-exam-kind"><option>Role-based exam</option></select>
+            </div>
+            <div class="admin-modal__field">
+              <label for="spec-exam-role">Role (required)</label>
+              <select id="spec-exam-role"><option>Service mechanic</option><option>Parts clerk</option><option>Sales consultant</option></select>
+            </div>
+            <div class="admin-modal__field">
+              <label for="spec-exam-title">Exam title (optional)</label>
+              <input id="spec-exam-title" type="text" value="Service mechanic exam" />
+            </div>
+            <div class="admin-modal__actions">
+              <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Cancel</button>
+              <button type="button" class="admin-modal__btn">Create draft and import</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -1,0 +1,257 @@
+{
+  "title": "Service Mechanic Exam",
+  "passingPercent": 60,
+  "durationMinutes": 60,
+  "questions": [
+    {
+      "prompt": "Which tool is used to tighten fasteners to a specific rotational force?",
+      "options": ["Breaker bar", "Torque wrench", "Impact driver", "Ratchet extension"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the primary function of engine oil in an internal combustion engine?",
+      "options": ["Increase compression ratio", "Reduce friction, cool components, and clean debris", "Atomize fuel in the intake manifold", "Regulate alternator output voltage"],
+      "answer": 1
+    },
+    {
+      "prompt": "In a four-stroke engine cycle, what occurs during the compression stroke?",
+      "options": ["Intake and exhaust valves are open while piston rises", "Intake and exhaust valves are closed while piston rises to compress air/fuel", "Spark ignites fuel while piston descends", "Exhaust valve opens while piston rises"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the first step before lifting a vehicle on a two-post hydraulic lift?",
+      "options": ["Engage the parking brake and position lift pads on approved frame/lift points", "Remove all four wheels while on the floor", "Drain the engine oil", "Disconnect the battery ground cable"],
+      "answer": 0
+    },
+    {
+      "prompt": "Spongy brake pedal feel most commonly indicates what issue in a hydraulic brake system?",
+      "options": ["Over-adjusted parking brake shoes", "Air trapped in the hydraulic brake lines", "Glazed brake pads", "Warped wheel studs"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which multimeter setting is used to check a vehicle's 12V battery state of charge with the engine off?",
+      "options": ["DC Volts", "AC Volts", "Milliamps", "Continuity beep only"],
+      "answer": 0
+    },
+    {
+      "prompt": "What does a worn serpentine belt typically cause?",
+      "options": ["Over-inflated tires", "Squealing noise, loss of power steering assist, or charging issues", "Clogged catalytic converter", "High engine oil pressure"],
+      "answer": 1
+    },
+    {
+      "prompt": "Why should you never open a hot radiator cap immediately after shutting off an engine?",
+      "options": ["The cap threads will fuse together", "Pressurized hot coolant and steam can spray out and cause severe burns", "Coolant will freeze inside the block", "The water pump impeller will break"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the purpose of a thermostat in an automotive cooling system?",
+      "options": ["Pump coolant through the heater core", "Maintain optimal engine operating temperature by regulating coolant flow to the radiator", "Condense refrigerant vapor", "Filter rust out of coolant"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which component converts rotary motion from the engine into electrical energy for the vehicle?",
+      "options": ["Starter solenoid", "Alternator", "Ignition coil", "Camshaft position sensor"],
+      "answer": 1
+    },
+    {
+      "prompt": "What does a clicking sound without engine cranking when turning the ignition key often point to?",
+      "options": ["Low washer fluid", "Weak/discharged battery, loose terminal connection, or starter circuit fault", "Clogged cabin air filter", "Misaligned front camber"],
+      "answer": 1
+    },
+    {
+      "prompt": "When measuring a mechanical part with a digital micrometer, what should you do first?",
+      "options": ["Apply heavy clamping force", "Clean the measuring faces and verify zero calibration", "Heat the part to 150°C", "Oil the digital display"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the purpose of a PCV (Positive Crankcase Ventilation) valve?",
+      "options": ["Control exhaust gas recirculation at high rpm", "Route crankcase blow-by gases back into the intake to be burned", "Boost turbocharger air pressure", "Prevent fuel tank vacuum"],
+      "answer": 1
+    },
+    {
+      "prompt": "Uneven tire wear along both outer edges of a tire tread most commonly indicates:",
+      "options": ["Under-inflation", "Over-inflation", "Proper inflation", "Worn shock absorber only"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which personal protective equipment (PPE) is essential when grinding metal or working under a vehicle?",
+      "options": ["Impact-rated safety glasses or face shield", "Cotton knit gloves only", "Earplugs alone", "Open-toe work shoes"],
+      "answer": 0
+    },
+    {
+      "prompt": "What does an oxygen (O2) sensor monitor in the exhaust stream?",
+      "options": ["Exhaust pipe temperature only", "Remaining oxygen content to help the ECU adjust air-fuel ratio", "Catalytic converter physical weight", "Muffler backpressure in psi"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the function of a wheel bearing?",
+      "options": ["Stop wheel rotation during braking", "Support vehicle weight and allow smooth, low-friction wheel rotation", "Adjust toe angle", "Absorb road shock vertical travel"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which fluid is typically used in standard automotive hydraulic brake systems (unless specified otherwise)?",
+      "options": ["DOT-rated brake fluid", "Automatic transmission fluid", "Engine motor oil", "Power steering fluid"],
+      "answer": 0
+    },
+    {
+      "prompt": "What does a flashing Check Engine Light (MIL) typically warn of?",
+      "options": ["Low windshield washer level", "Severe engine misfire that can damage the catalytic converter", "Scheduled oil change reminder", "Trunk ajar"],
+      "answer": 1
+    },
+    {
+      "prompt": "When using jack stands, where must they be placed?",
+      "options": ["On suspension control arms or plastic trim", "On solid vehicle frame/jack stand points on a level, hard surface", "On exhaust pipes", "On oil pan sump"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the main role of a catalytic converter?",
+      "options": ["Increase torque at low rpm", "Reduce harmful exhaust emissions (CO, HC, NOx) via chemical reactions", "Cool transmission fluid", "Store electrical charge"],
+      "answer": 1
+    },
+    {
+      "prompt": "What does a compression test on engine cylinders help diagnose?",
+      "options": ["Tire tread depth", "Worn piston rings, leaking valves, or blown head gasket", "Alternator diode ripple", "Wheel alignment toe error"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which fastener thread direction is standard for most right-hand bolts when tightening?",
+      "options": ["Counter-clockwise", "Clockwise", "Left-hand reverse", "Upward axial only"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the purpose of a fuel filter?",
+      "options": ["Increase fuel octane rating", "Trap dirt, rust, and contaminants before fuel reaches injectors or carburetor", "Return vapor to the atmosphere", "Cool fuel inside the tank"],
+      "answer": 1
+    },
+    {
+      "prompt": "A vehicle pulls to one side when braking. Which issue could cause this?",
+      "options": ["Sticking caliper, contaminated pad, or uneven braking force side-to-side", "Clean air filter", "Properly torqued lug nuts", "Balanced wheels"],
+      "answer": 0
+    },
+    {
+      "prompt": "In Ohm's Law (V = I × R), if voltage is 12V and resistance is 4 ohms, what is the current?",
+      "options": ["3 amps", "8 amps", "16 amps", "48 amps"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is a common symptom of a failing water pump?",
+      "options": ["Coolant leak from the weep hole or engine overheating", "Steering wheel vibration at 60 mph", "Dim headlights at idle", "Slow window motor"],
+      "answer": 0
+    },
+    {
+      "prompt": "Why should lug nuts on a wheel be tightened in a star (crisscross) pattern?",
+      "options": ["To save time", "To seat the wheel evenly against the hub without warping rotors or studs", "To loosen seized threads", "To check tire pressure"],
+      "answer": 1
+    },
+    {
+      "prompt": "What does a crankshaft position sensor tell the engine control module (ECM)?",
+      "options": ["Cabin temperature", "Engine speed (RPM) and crankshaft angular position for spark and fuel timing", "Brake pad thickness", "Coolant freeze point"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which tool is best for removing a rounded-off hex bolt head in a tight space?",
+      "options": ["Bolt extractor / locking pliers (vice grips)", "Feeler gauge", "Timing light", "Vacuum pump"],
+      "answer": 0
+    },
+    {
+      "prompt": "What happens if engine oil is severely overfilled?",
+      "options": ["Engine runs cooler with zero risk", "Crankshaft can whip oil into foam (aeration), causing oil pressure loss and leaks", "Battery charges faster", "Spark plugs self-clean"],
+      "answer": 1
+    },
+    {
+      "prompt": "What is the purpose of a feeler gauge?",
+      "options": ["Measure small gaps such as valve clearance or spark plug gap", "Cut sheet metal", "Test battery specific gravity", "Torque cylinder head bolts"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which component absorbs road shocks and keeps tires in contact with the road surface?",
+      "options": ["Shock absorber / strut and coil spring", "Radiator fan shroud", "Throttle body", "Fuel rail"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the main danger of working around moving belts, pulleys, or cooling fans?",
+      "options": ["Static shock only", "Entanglement, pinch, or amputation hazards—including electric fans turning on automatically", "Paint fading", "Tire deflation"],
+      "answer": 1
+    },
+    {
+      "prompt": "What does 'DTC' stand for in automotive diagnostics?",
+      "options": ["Direct Torque Converter", "Diagnostic Trouble Code", "Dual Timing Chain", "Dynamic Tire Calibration"],
+      "answer": 1
+    },
+    {
+      "prompt": "Before disconnecting a lead-acid battery, which cable is typically removed first?",
+      "options": ["Positive (+) red cable", "Negative (-) ground cable", "Starter cable", "Alternator B+ cable"],
+      "answer": 1
+    },
+    {
+      "prompt": "What does a high-pitched metallic squeal when driving (often stopping when brakes are applied) commonly indicate?",
+      "options": ["Brake pad wear indicator tab contacting the rotor", "Full fuel tank", "New wiper blades", "Balanced tires"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the function of a timing belt or timing chain?",
+      "options": ["Drive the power steering pump", "Synchronize rotation of the crankshaft and camshaft(s)", "Circulate cabin air", "Hold the exhaust manifold"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which gauge is used to measure cylinder head flatness or component warp with a straightedge?",
+      "options": ["Feeler gauge", "Tire pressure gauge", "Compression gauge", "Multimeter"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is a primary cause of engine detonation (knocking) under load?",
+      "options": ["Abnormal/premature combustion or low-octane fuel for the engine's design", "Clean cabin filter", "Properly inflated tires", "New windshield wipers"],
+      "answer": 0
+    },
+    {
+      "prompt": "When using a bench grinder, where should the tool rest be set?",
+      "options": ["About 1/8 inch (3 mm) from the grinding wheel without touching it", "2 inches away", "Pressing firmly against the wheel", "Removed completely"],
+      "answer": 0
+    },
+    {
+      "prompt": "What does an alternator overcharging a battery (e.g., 16V+) typically cause?",
+      "options": ["Battery overheating, fluid boil-off, and blown bulbs or electronics damage", "Hard steering", "Flat tires", "Clogged fuel injectors"],
+      "answer": 0
+    },
+    {
+      "prompt": "What is the purpose of a CV (constant-velocity) boot on a front-wheel-drive axle?",
+      "options": ["Cool the brake caliper", "Retain grease inside the CV joint and keep dirt and moisture out", "Adjust camber", "Support exhaust weight"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which fluid level is normally checked with the engine running and warmed up on many automatic transmissions?",
+      "options": ["Automatic transmission fluid (per manufacturer dipstick procedure)", "Brake fluid", "Windshield washer fluid", "Differential gear oil only"],
+      "answer": 0
+    },
+    {
+      "prompt": "What does 'A/C' refrigerant do as it evaporates inside the evaporator core?",
+      "options": ["Absorbs heat from cabin air, cooling the air entering the interior", "Heats the radiator", "Lubricates wheel bearings", "Charges the battery"],
+      "answer": 0
+    },
+    {
+      "prompt": "What should you do if you spill oil or coolant on the workshop floor?",
+      "options": ["Leave it for the end of the week", "Clean it up immediately with absorbent material to prevent slip hazards", "Cover it with cardboard and ignore it", "Wash it into a storm drain"],
+      "answer": 1
+    },
+    {
+      "prompt": "What does a MAF (Mass Air Flow) sensor measure?",
+      "options": ["Mass/volume of air entering the engine intake", "Fuel tank pressure", "Oil viscosity", "Wheel speed"],
+      "answer": 0
+    },
+    {
+      "prompt": "Why is thread sealant or proper torque critical on oil drain plugs and coolant sensors?",
+      "options": ["To prevent leaks and avoid stripping soft aluminum threads", "To make removal harder next time", "To increase horsepower by 20%", "To stop tire rotation"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which safety check is required before starting an engine in a service bay?",
+      "options": ["Ensure transmission is in Park or Neutral with parking brake set and exhaust ventilation connected", "Raise the vehicle on jack stands with wheels off", "Remove the radiator cap", "Disconnect the battery"],
+      "answer": 0
+    },
+    {
+      "prompt": "What does 'toe' refer to in wheel alignment?",
+      "options": ["Inward or outward angle of the front/rear wheels when viewed from above", "Vertical tilt of the top of the tire", "Backward/forward tilt of the steering axis", "Tire sidewall height"],
+      "answer": 0
+    }
+  ]
+}

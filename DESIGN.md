@@ -96,7 +96,9 @@ Current scale (from `index.css`; measured values are on the reference page):
 
 - Spacing tokens (named by pixel value): `--space-8: 8px`, `--space-14: 14px`, `--space-16: 16px`, `--space-24: 24px`, `--space-32: 32px`, `--space-48: 48px`. Add more to `:root` when needed rather than using raw values.
 - Content max-width: `--container-max: 720px`. The careers home uses `--container-wide: 1152px` for its two-column cards. All signed-in HR pages (dashboard, applications, profile, jobs, exams, staff, statistics, notifications, account) use `--container-full: 1600px` with token-based side padding so every page fills the shell consistently. The HR login stays a centered card; add a larger token only for content that needs more than 1600px.
+- Standard admin dialog width: `--admin-modal-width: 560px` (dialogs remain viewport-constrained with token-based side padding).
 - Radius: `--radius-sm: 4px` (inputs), `--radius-md: 8px` (cards), `--radius-pill: 20px` (buttons, header CTA).
+- Borders and focus: `--border-width: 1px`, `--focus-outline-width: 3px`, and `--focus-outline-offset: 2px`.
 - Elevation is flat: cards use a 1px `--border`, not a shadow. **(proposed)** Shadows only for overlays; add a `--shadow-overlay` token first.
 
 ### 3.4 Breakpoints

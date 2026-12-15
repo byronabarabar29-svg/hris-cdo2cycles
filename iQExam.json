@@ -1,0 +1,257 @@
+{
+  "title": "IQ Exam",
+  "passingPercent": 60,
+  "durationMinutes": 60,
+  "questions": [
+    {
+      "prompt": "What number comes next in the sequence: 2, 6, 12, 20, 30, __?",
+      "options": ["36", "40", "42", "48"],
+      "answer": 2
+    },
+    {
+      "prompt": "Book is to Reading as Fork is to:",
+      "options": ["Drawing", "Eating", "Writing", "Cooking"],
+      "answer": 1
+    },
+    {
+      "prompt": "If all Bloops are Razzies and all Razzies are Lazzies, which statement must be true?",
+      "options": ["All Lazzies are Bloops", "All Bloops are Lazzies", "No Bloops are Lazzies", "Some Lazzies are not Razzies"],
+      "answer": 1
+    },
+    {
+      "prompt": "Find the odd one out: 16, 25, 36, 49, 64, 81, 100, 121.",
+      "options": ["None of them (all are square numbers)", "49", "81", "121"],
+      "answer": 0
+    },
+    {
+      "prompt": "What number completes the series: 1, 1, 2, 3, 5, 8, 13, __?",
+      "options": ["18", "20", "21", "26"],
+      "answer": 2
+    },
+    {
+      "prompt": "If 'CAT' is coded as '3120' (using A=1, B=2, C=3...), how is 'DOG' coded?",
+      "options": ["4157", "3146", "4147", "5157"],
+      "answer": 0
+    },
+    {
+      "prompt": "Which word does not belong with the others?",
+      "options": ["Square", "Triangle", "Circle", "Cube"],
+      "answer": 3
+    },
+    {
+      "prompt": "A train travels 60 miles in 1 hour and 30 minutes. What is its average speed in mph?",
+      "options": ["30 mph", "40 mph", "45 mph", "50 mph"],
+      "answer": 1
+    },
+    {
+      "prompt": "What comes next in the pattern: 3, 9, 27, 81, __?",
+      "options": ["108", "162", "243", "324"],
+      "answer": 2
+    },
+    {
+      "prompt": "Clock is to Time as Thermometer is to:",
+      "options": ["Mercury", "Heat", "Temperature", "Glass"],
+      "answer": 2
+    },
+    {
+      "prompt": "If 5 machines take 5 minutes to make 5 widgets, how long do 100 machines take to make 100 widgets?",
+      "options": ["100 minutes", "20 minutes", "5 minutes", "1 minute"],
+      "answer": 2
+    },
+    {
+      "prompt": "What letter comes next in the sequence: J, F, M, A, M, J, J, __?",
+      "options": ["A", "S", "O", "N"],
+      "answer": 0
+    },
+    {
+      "prompt": "Rearrange the letters 'CIFAIPC' to name a:",
+      "options": ["Country", "Ocean", "River", "Mountain"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which number replaces the question mark: 81, 27, 9, 3, ?",
+      "options": ["0", "1", "1.5", "2"],
+      "answer": 1
+    },
+    {
+      "prompt": "Painter is to Brush as Sculptor is to:",
+      "options": ["Chisel", "Canvas", "Marble", "Frame"],
+      "answer": 0
+    },
+    {
+      "prompt": "Maya is taller than Liam, and Liam is taller than Noah. Who is the shortest?",
+      "options": ["Maya", "Liam", "Noah", "Cannot be determined"],
+      "answer": 2
+    },
+    {
+      "prompt": "What number comes next: 10, 19, 28, 37, __?",
+      "options": ["44", "45", "46", "47"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which pair of words has a relationship most similar to 'Desert : Arid'?",
+      "options": ["Forest : Trees", "Swamp : Marshy", "Ocean : Deep", "Mountain : Snow"],
+      "answer": 1
+    },
+    {
+      "prompt": "If a jacket costs $120 after a 20% discount, what was its original price?",
+      "options": ["$140", "$144", "$150", "$160"],
+      "answer": 2
+    },
+    {
+      "prompt": "Find the missing number: 4, 9, 19, 39, 79, __?",
+      "options": ["118", "139", "158", "159"],
+      "answer": 3
+    },
+    {
+      "prompt": "Which word is an anagram of 'LISTEN'?",
+      "options": ["SILENT", "TENNIS", "INLETS", "Both SILENT and INLETS"],
+      "answer": 3
+    },
+    {
+      "prompt": "What comes next: 1, 4, 9, 16, 25, __?",
+      "options": ["30", "32", "35", "36"],
+      "answer": 3
+    },
+    {
+      "prompt": "If today is Tuesday, what day of the week will it be 100 days from now?",
+      "options": ["Thursday", "Friday", "Saturday", "Sunday"],
+      "answer": 0
+    },
+    {
+      "prompt": "Seed is to Tree as Egg is to:",
+      "options": ["Shell", "Bird", "Nest", "Yolk"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which number does not fit the series: 2, 3, 5, 7, 11, 14, 17?",
+      "options": ["5", "11", "14", "17"],
+      "answer": 2
+    },
+    {
+      "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+      "options": ["$0.10", "$0.05", "$0.15", "$0.01"],
+      "answer": 1
+    },
+    {
+      "prompt": "What comes next in the letter series: Z, X, V, T, __?",
+      "options": ["S", "R", "Q", "P"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which shape has the greatest number of sides?",
+      "options": ["Octagon", "Pentagon", "Decagon", "Heptagon"],
+      "answer": 2
+    },
+    {
+      "prompt": "Complete the analogy: Foot is to Shoe as Hand is to:",
+      "options": ["Finger", "Glove", "Wrist", "Sleeve"],
+      "answer": 1
+    },
+    {
+      "prompt": "What number comes next: 5, 11, 23, 47, __?",
+      "options": ["71", "94", "95", "96"],
+      "answer": 2
+    },
+    {
+      "prompt": "If 'RED' = 27 (R=18, E=5, D=4), what is the sum for 'BLUE' (B=2, L=12, U=21, E=5)?",
+      "options": ["38", "40", "42", "44"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which statement is logically equivalent to 'If it rains, the ground gets wet'?",
+      "options": ["If the ground is wet, it rained", "If the ground is not wet, it did not rain", "If it does not rain, the ground is dry", "The ground is wet only when it rains"],
+      "answer": 1
+    },
+    {
+      "prompt": "What number completes the grid row: 6, 12, 24, __, 96?",
+      "options": ["36", "42", "48", "60"],
+      "answer": 2
+    },
+    {
+      "prompt": "Chapter is to Book as Scene is to:",
+      "options": ["Actor", "Play", "Stage", "Curtain"],
+      "answer": 1
+    },
+    {
+      "prompt": "In a race, you overtake the person in second place. What position are you in now?",
+      "options": ["First place", "Second place", "Third place", "Last place"],
+      "answer": 1
+    },
+    {
+      "prompt": "What comes next: 100, 92, 84, 76, __?",
+      "options": ["66", "68", "70", "72"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which word is most opposite in meaning to 'SCARCITY'?",
+      "options": ["Shortage", "Abundance", "Rarity", "Deficit"],
+      "answer": 1
+    },
+    {
+      "prompt": "If 3x + 7 = 22, what is the value of 6x + 5?",
+      "options": ["25", "30", "35", "40"],
+      "answer": 2
+    },
+    {
+      "prompt": "What comes next in the sequence: 1, 2, 4, 8, 16, __?",
+      "options": ["20", "24", "30", "32"],
+      "answer": 3
+    },
+    {
+      "prompt": "Key is to Lock as Password is to:",
+      "options": ["Computer", "Account", "Security", "Keyboard"],
+      "answer": 1
+    },
+    {
+      "prompt": "Five people shake hands once with every other person. How many handshakes occur in total?",
+      "options": ["5", "10", "15", "20"],
+      "answer": 1
+    },
+    {
+      "prompt": "Which number replaces the question mark: 2, 5, 10, 17, 26, ?",
+      "options": ["35", "36", "37", "38"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which word does not belong with the others?",
+      "options": ["Whisper", "Shout", "Mumble", "Listen"],
+      "answer": 3
+    },
+    {
+      "prompt": "A clock shows 3:15. What is the angle in degrees between the hour and minute hands?",
+      "options": ["0°", "7.5°", "15°", "22.5°"],
+      "answer": 1
+    },
+    {
+      "prompt": "What comes next: 14, 28, 20, 40, 32, __?",
+      "options": ["48", "56", "64", "72"],
+      "answer": 2
+    },
+    {
+      "prompt": "Architect is to Building as Composer is to:",
+      "options": ["Violin", "Symphony", "Sheet", "Conductor"],
+      "answer": 1
+    },
+    {
+      "prompt": "If you have a drawer with 10 black socks and 10 white socks in the dark, how many socks must you pull to guarantee a matching pair?",
+      "options": ["2", "3", "11", "20"],
+      "answer": 1
+    },
+    {
+      "prompt": "What number comes next: 7, 14, 28, 56, __?",
+      "options": ["84", "98", "112", "124"],
+      "answer": 2
+    },
+    {
+      "prompt": "Which letter comes next: A, C, F, J, O, __?",
+      "options": ["S", "T", "U", "V"],
+      "answer": 2
+    },
+    {
+      "prompt": "A lily pad doubles in size every day. If it takes 48 days to cover the entire pond, on what day did it cover half the pond?",
+      "options": ["Day 12", "Day 24", "Day 47", "Day 48"],
+      "answer": 2
+    }
+  ]
+}

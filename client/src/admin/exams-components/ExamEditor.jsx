@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import {
@@ -12,11 +12,14 @@ import {
   LuSave,
   LuSparkles,
   LuTrash2,
+  LuUpload,
+  LuDownload,
 } from 'react-icons/lu'
 import { api } from '../../api.js'
 import { SkeletonList } from '../../components/SkeletonList.jsx'
 import { useSession } from '../../layout/SessionGuard.jsx'
 import { isManager } from '../../utils/roles.js'
+import { downloadExamJson, parseExamJson } from './examJson.js'
 import '../admin-modal.css'
 import './ExamEditor.css'
 
@@ -87,6 +90,7 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
   const [aiForm, setAiForm] = useState({ count: 50, difficulty: 'standard', focus: '' })
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState(null)
+  const importInputRef = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -160,6 +164,57 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
       questions: current.questions.filter((_, position) => position !== index),
     }))
     setNotice(null)
+  }
+
+  const exportJson = () => {
+    downloadExamJson(form, exam?.title || exam?.roleLabel)
+    setNotice({ kind: 'success', text: 'Exam JSON downloaded.' })
+  }
+
+  const handleImportFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      setNotice({ kind: 'error', text: 'The JSON file is too large. Use a file smaller than 2 MB.' })
+      return
+    }
+
+    try {
+      const text = await file.text()
+      const imported = parseExamJson(text)
+      if (form.questions.length > 0) {
+        const { isConfirmed } = await Swal.fire({
+          icon: 'question',
+          title: 'Replace current draft?',
+          text: `Import ${imported.questions.length} question${imported.questions.length === 1 ? '' : 's'} and replace the current draft content?`,
+          showCancelButton: true,
+          confirmButtonText: 'Replace and import',
+          cancelButtonText: 'Cancel',
+          reverseButtons: true,
+        })
+        if (!isConfirmed) return
+      }
+
+      setForm((current) => ({
+        title: imported.title ?? current.title,
+        passingPercent: imported.passingPercent ?? current.passingPercent,
+        durationMinutes: imported.durationMinutes ?? current.durationMinutes,
+        questions: imported.questions,
+      }))
+      setActiveTab('manual')
+      setNotice({
+        kind: 'success',
+        text: imported.questions.length === MAX_QUESTIONS
+          ? 'JSON imported. Review the questions, then save the draft.'
+          : `JSON imported with ${imported.questions.length} questions. Add ${MAX_QUESTIONS - imported.questions.length} more before publishing.`,
+      })
+    } catch (requestError) {
+      setNotice({
+        kind: 'error',
+        text: requestError instanceof Error ? requestError.message : 'We could not read this JSON file.',
+      })
+    }
   }
 
   const payload = () => ({
@@ -326,6 +381,15 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
         </p>
       )}
 
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="exam-editor__file-input"
+        onChange={handleImportFile}
+        aria-label="Import exam JSON"
+      />
+
       {readOnly && mode === 'edit' && (
         <p className="admin-modal__note">
           This exam is {exam.status === 'published' ? 'published' : 'archived'} and cannot be edited. Create a
@@ -394,6 +458,13 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
           )}
 
           <div className="exam-editor__actions">
+            <button
+              type="button"
+              className="exam-editor__btn exam-editor__btn--ghost"
+              onClick={exportJson}
+            >
+              <LuDownload aria-hidden="true" /> Export JSON
+            </button>
             {exam.status !== 'draft' ? (
               <>
                 <p className="exam-editor__action-note">
@@ -514,6 +585,20 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
                   disabled={questionCount >= MAX_QUESTIONS}
                 >
                   Add question
+                </button>
+                <button
+                  type="button"
+                  className="exam-editor__btn exam-editor__btn--ghost"
+                  onClick={() => importInputRef.current?.click()}
+                >
+                  <LuUpload aria-hidden="true" /> Import JSON
+                </button>
+                <button
+                  type="button"
+                  className="exam-editor__btn exam-editor__btn--ghost"
+                  onClick={exportJson}
+                >
+                  <LuDownload aria-hidden="true" /> Export JSON
                 </button>
                 {!complete && (
                   <p className="exam-editor__hint">
