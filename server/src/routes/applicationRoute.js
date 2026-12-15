@@ -13,7 +13,9 @@ import {
   previewAttachment,
   previewResume,
   grantApplicationReapplication,
+  getApplicationRemarks,
   updateApplication,
+  updateApplicationRemarks,
   updateApplicationStatus,
   updateMyPosition,
 } from '../controllers/applicationController.js'
@@ -37,6 +39,8 @@ router.get('/:id/resume', requireAuth, asyncHandler(downloadResume))
 router.get('/:id/resume/preview', requireAuth, asyncHandler(previewResume))
 router.get('/:id/files/:index', requireAuth, asyncHandler(downloadAttachment))
 router.get('/:id/files/:index/preview', requireAuth, asyncHandler(previewAttachment))
+router.get('/:id/remarks', ...adminOnly, asyncHandler(getApplicationRemarks))
+router.patch('/:id/remarks', ...adminOnly, asyncHandler(updateApplicationRemarks))
 router.get('/:id', ...adminOnly, asyncHandler(getApplication))
 router.patch('/:id', ...adminOnly, asyncHandler(updateApplication))
 router.put('/:id', ...adminOnly, asyncHandler(updateApplication))

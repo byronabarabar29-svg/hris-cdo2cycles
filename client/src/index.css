@@ -109,6 +109,8 @@ html { scroll-behavior: smooth; }
   --z-nav: 40;
   --z-overlay: 50;
   --z-popover: 60; /* date picker and other anchored popovers: above nav and overlays */
+  --remarks-panel-width: 28rem;
+  --remarks-panel-height: 36rem;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-sans); }
@@ -184,6 +186,31 @@ body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: va
 .site-header .site-name { display: inline-flex; align-items: center; gap: var(--space-8); min-height: var(--touch-target); }
 .site-header .site-name__logo { width: auto; height: var(--space-32); }
 .nav-toggle__bar { transition-duration: var(--duration-fast); transition-timing-function: var(--ease-out); }
+
+/* HR-only remarks editor: inline in application details and movable on profiles. */
+.admin-remarks { margin-top: var(--space-16); padding-top: var(--space-16); border-top: 1px solid var(--border); }
+.admin-remarks--floating { position: fixed; right: var(--space-16); bottom: max(var(--space-16), env(safe-area-inset-bottom)); z-index: var(--z-popover); width: min(var(--remarks-panel-width), calc(100vw - 2 * var(--space-16))); max-height: min(70dvh, var(--remarks-panel-height)); overflow-y: auto; margin: 0; padding: var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-overlay); }
+.admin-remarks--floating.is-minimized { width: max-content; max-width: calc(100vw - 2 * var(--space-16)); max-height: none; overflow: visible; }
+.admin-remarks__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-16); }
+.admin-remarks--floating .admin-remarks__head { align-items: center; flex-wrap: wrap; }
+.admin-remarks__controls { display: inline-flex; flex: none; gap: var(--space-8); }
+.admin-remarks__title { margin: 0; color: var(--brand); font-size: var(--font-size-heading); font-weight: 800; text-transform: uppercase; }
+.admin-remarks__privacy, .admin-remarks__applicant, .admin-remarks__hint, .admin-remarks__message { margin: var(--space-8) 0 0; color: var(--muted); font-size: var(--font-size-small); line-height: 1.4; }
+.admin-remarks__applicant { margin-top: var(--space-16); color: var(--ink); font-weight: 700; }
+.admin-remarks__form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); margin-top: var(--space-16); }
+.admin-remarks__form label { font-size: var(--font-size-meta); font-weight: 700; }
+.admin-remarks__form textarea { width: 100%; min-height: calc(var(--field-height) * 2); padding: var(--space-8); border: 1px solid var(--field-border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--font-size-body); resize: vertical; }
+.admin-remarks__hint { margin: 0; }
+.admin-remarks__error { margin: 0; color: var(--danger); font-size: var(--font-size-small); }
+.admin-remarks__move, .admin-remarks__minimize { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: var(--touch-target); padding: var(--space-8) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--brand); cursor: pointer; font: inherit; font-size: var(--font-size-button); font-weight: 700; text-transform: uppercase; }
+.admin-remarks__move { cursor: grab; touch-action: none; user-select: none; }
+.admin-remarks__move:hover { background: var(--info-bg); }
+.admin-remarks__minimize:hover { background: var(--info-bg); }
+.admin-remarks.is-dragging .admin-remarks__move { cursor: grabbing; }
+.admin-remarks__save, .admin-remarks__retry { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--touch-target); padding: var(--space-8) var(--space-16); border: 0; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); cursor: pointer; font: inherit; font-size: var(--font-size-button); font-weight: 700; text-transform: uppercase; }
+.admin-remarks__save:not(:disabled):hover, .admin-remarks__retry:hover { background: var(--brand-deep); }
+.admin-remarks__save:disabled { opacity: 0.5; cursor: not-allowed; }
+.admin-remarks__retry { margin-top: var(--space-8); }
 
 /* SweetAlert2, themed with the same tokens as the native dialogs. */
 :root {

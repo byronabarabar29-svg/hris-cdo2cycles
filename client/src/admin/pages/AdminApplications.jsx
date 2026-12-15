@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   IoIosSearch,
   IoIosDownload,
@@ -58,6 +58,245 @@ const applicantKeyOf = (application) => {
   const email = String(application.email || '').trim().toLowerCase()
   if (email) return `email:${email}`
   return `app:${application._id}`
+}
+
+const applicationName = (application) =>
+  application?.name || `${application?.firstName || ''} ${application?.lastName || ''}`.trim()
+
+const formatRemarksDate = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-PH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
+
+export const ApplicationRemarks = ({ application, floating = false }) => {
+  const [text, setText] = useState('')
+  const [savedText, setSavedText] = useState('')
+  const [byName, setByName] = useState('')
+  const [updatedAt, setUpdatedAt] = useState(null)
+  const [loadState, setLoadState] = useState('idle')
+  const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [saveError, setSaveError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [position, setPosition] = useState(null)
+  const [dragging, setDragging] = useState(false)
+  const [minimized, setMinimized] = useState(false)
+  const windowRef = useRef(null)
+  const dragRef = useRef(null)
+
+  const setClampedPosition = (left, top) => {
+    const bounds = windowRef.current?.getBoundingClientRect()
+    if (!bounds) return
+    setPosition({
+      left: Math.max(0, Math.min(left, window.innerWidth - bounds.width)),
+      top: Math.max(0, Math.min(top, window.innerHeight - bounds.height)),
+    })
+  }
+
+  const startMove = (event) => {
+    if (!floating || event.button !== 0 || !windowRef.current) return
+    const bounds = windowRef.current.getBoundingClientRect()
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - bounds.left,
+      offsetY: event.clientY - bounds.top,
+    }
+    setDragging(true)
+  }
+
+  const moveWindow = (event) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    setClampedPosition(event.clientX - drag.offsetX, event.clientY - drag.offsetY)
+  }
+
+  const finishMove = (event) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return
+    dragRef.current = null
+    setDragging(false)
+  }
+
+  const moveByKeyboard = (event) => {
+    if (!floating || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+    const bounds = windowRef.current?.getBoundingClientRect()
+    if (!bounds) return
+    const step = Number.parseFloat(
+      window.getComputedStyle(document.documentElement).getPropertyValue('--space-16')
+    )
+    if (!Number.isFinite(step)) return
+
+    event.preventDefault()
+    const current = position || { left: bounds.left, top: bounds.top }
+    const distance = event.shiftKey ? step * 2 : step
+    const offsets = {
+      ArrowLeft: [-distance, 0],
+      ArrowRight: [distance, 0],
+      ArrowUp: [0, -distance],
+      ArrowDown: [0, distance],
+    }
+    const [dx, dy] = offsets[event.key]
+    setClampedPosition(current.left + dx, current.top + dy)
+  }
+
+  useEffect(() => {
+    if (!floating || minimized || !position) return
+    const bounds = windowRef.current?.getBoundingClientRect()
+    if (!bounds) return
+    const left = Math.max(0, Math.min(position.left, window.innerWidth - bounds.width))
+    const top = Math.max(0, Math.min(position.top, window.innerHeight - bounds.height))
+    if (left !== position.left || top !== position.top) setPosition({ left, top })
+  }, [floating, minimized, position])
+
+  useEffect(() => {
+    if (!application?._id) return undefined
+    let active = true
+    setLoadState('loading')
+    setLoadError('')
+    setText('')
+    setSavedText('')
+    setByName('')
+    setUpdatedAt(null)
+
+    api.getApplicationRemarks(application._id)
+      .then((data) => {
+        if (!active) return
+        setText(data.text || '')
+        setSavedText(data.text || '')
+        setByName(data.byName || '')
+        setUpdatedAt(data.updatedAt || null)
+        setLoadState('ready')
+      })
+      .catch((requestError) => {
+        if (!active) return
+        setLoadError(requestError.message)
+        setLoadState('error')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [application?._id, loadAttempt])
+
+  const saveRemarks = async (event) => {
+    event.preventDefault()
+    if (!application?._id) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      const data = await api.updateApplicationRemarks(application._id, text)
+      setText(data.text || '')
+      setSavedText(data.text || '')
+      setByName(data.byName || '')
+      setUpdatedAt(data.updatedAt || null)
+    } catch (requestError) {
+      setSaveError(requestError.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!application?._id) return null
+
+  return (
+    <section
+      ref={windowRef}
+      className={`admin-remarks${floating ? ' admin-remarks--floating' : ''}${dragging ? ' is-dragging' : ''}${minimized ? ' is-minimized' : ''}`}
+      style={floating && position ? { left: position.left, top: position.top, right: 'auto', bottom: 'auto' } : undefined}
+      role="region"
+      aria-labelledby="application-remarks-title"
+    >
+      <div className="admin-remarks__head">
+        <div>
+          <h2 id="application-remarks-title" className="admin-remarks__title">Application remarks</h2>
+          {!minimized && <p className="admin-remarks__privacy">Private to HR staff</p>}
+        </div>
+        {floating && (
+          <div className="admin-remarks__controls">
+            <button
+              type="button"
+              className="admin-remarks__minimize"
+              aria-label={minimized ? 'Restore remarks window' : 'Minimize remarks window'}
+              aria-expanded={!minimized}
+              aria-controls={!minimized ? 'application-remarks-content' : undefined}
+              title={minimized ? 'Restore remarks window' : 'Minimize remarks window'}
+              onClick={() => setMinimized((value) => !value)}
+            >
+              {minimized ? 'Restore' : 'Minimize'}
+            </button>
+            <button
+              type="button"
+              className="admin-remarks__move"
+              aria-label="Move remarks window. Use arrow keys to reposition."
+              title="Drag or use arrow keys to move this window"
+              onPointerDown={startMove}
+              onPointerMove={moveWindow}
+              onPointerUp={finishMove}
+              onPointerCancel={finishMove}
+              onLostPointerCapture={finishMove}
+              onKeyDown={moveByKeyboard}
+            >
+              Move
+            </button>
+          </div>
+        )}
+      </div>
+      {!minimized && (
+        <div id="application-remarks-content">
+      <p className="admin-remarks__applicant">
+        {applicationName(application) || 'Application'}
+        {application.position ? ` · ${application.position}` : ''}
+      </p>
+      {loadState === 'loading' && (
+        <p className="admin-remarks__message" role="status">Loading remarks…</p>
+      )}
+      {loadState === 'error' && (
+        <div className="admin-remarks__message" role="alert">
+          <p>Remarks could not be loaded. {loadError}</p>
+          <button
+            type="button"
+            className="admin-remarks__retry"
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {loadState === 'ready' && (
+        <form className="admin-remarks__form" onSubmit={saveRemarks}>
+          <label htmlFor="application-remarks-text">Notes for this application</label>
+          <textarea
+            id="application-remarks-text"
+            value={text}
+            maxLength={2000}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Add an internal note for other HR staff."
+          />
+          <p className="admin-remarks__hint">
+            {updatedAt
+              ? `Last saved${byName ? ` by ${byName}` : ''} · ${formatRemarksDate(updatedAt)}`
+              : 'No remarks saved yet.'}
+          </p>
+          {saveError && <p className="admin-remarks__error" role="alert">{saveError}</p>}
+          <button
+            type="submit"
+            className="admin-remarks__save"
+            disabled={saving || text === savedText}
+          >
+            {saving ? 'Saving…' : 'Save remarks'}
+          </button>
+        </form>
+      )}
+        </div>
+      )}
+    </section>
+  )
 }
 
 export const AdminApplications = () => {
@@ -563,6 +802,8 @@ export const AdminApplications = () => {
                 </p>
               </div>
             )}
+
+            <ApplicationRemarks application={selected} />
 
             <div className="mt-5 pt-5 border-t border-(--border)">
               <p className="text-xs font-bold uppercase text-(--muted) mb-3">Progress</p>

@@ -59,6 +59,16 @@ const secondChanceSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const hrRemarksSchema = new mongoose.Schema(
+  {
+    text: { type: String, trim: true, maxlength: 2000 },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+    byName: { type: String, trim: true, maxlength: 160 },
+    updatedAt: { type: Date },
+  },
+  { _id: false }
+)
+
 const reapplicationSchema = new mongoose.Schema(
   {
     granted: { type: Boolean, default: false },
@@ -126,6 +136,7 @@ const applicationSchema = new mongoose.Schema(
     reapplication: { type: reapplicationSchema, default: undefined },
     timeline: { type: [timelineEntrySchema], default: () => [] },
     review: { type: reviewSchema, default: () => ({}) },
+    hrRemarks: { type: hrRemarksSchema, default: undefined, select: false },
     consentGivenAt: { type: Date },
   },
   { timestamps: true }

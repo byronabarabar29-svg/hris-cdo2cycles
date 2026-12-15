@@ -54,6 +54,7 @@
         <li><a href="#credentials">Credential cards</a></li>
         <li><a href="#reject-dialog">Reject dialog</a></li>
         <li><a href="#document-preview">Document preview</a></li>
+        <li><a href="#application-remarks">Application remarks</a></li>
         <li><a href="#exam">Exam states</a></li>
         <li><a href="#exam-review">Exam review</a></li>
         <li><a href="#exam-builder">Exam builder</a></li>
@@ -436,6 +437,35 @@
             <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Download selected</button>
             <button type="button" class="admin-modal__btn admin-modal__btn--ghost">Close</button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APPLICATION REMARKS -->
+    <section id="application-remarks" class="ref-section" data-shot>
+      <h2>Application remarks</h2>
+      <p class="ref-lead">Remarks appear within the selected application details. On the application profile page, HR can move, minimize, and restore the private remarks window.</p>
+      <div class="demo" inert>
+        <div style="position:relative;min-height:var(--remarks-panel-height);padding:var(--space-16);border:1px solid var(--border);border-radius:var(--radius-md)">
+        <section class="admin-remarks admin-remarks--floating" role="region" aria-label="Application remarks specimen" style="position:relative;right:auto;bottom:auto;width:min(100%,var(--remarks-panel-width));max-height:none">
+          <div class="admin-remarks__head">
+            <div>
+              <h3 class="admin-remarks__title">Application remarks</h3>
+              <p class="admin-remarks__privacy">Private to HR staff</p>
+            </div>
+            <div class="admin-remarks__controls">
+              <button type="button" class="admin-remarks__minimize">Minimize</button>
+              <button type="button" class="admin-remarks__move" aria-label="Move remarks window">Move</button>
+            </div>
+          </div>
+          <p class="admin-remarks__applicant">Juan Dela Cruz · Service mechanic</p>
+          <form class="admin-remarks__form">
+            <label for="remarks-spec-text">Notes for this application</label>
+            <textarea id="remarks-spec-text" readonly>Confirm weekend availability and ask about prior motorcycle service experience.</textarea>
+            <p class="admin-remarks__hint">Last saved by Maria Santos · Dec 15, 2026, 2:00 PM</p>
+            <button type="button" class="admin-remarks__save">Save remarks</button>
+          </form>
+        </section>
         </div>
       </div>
     </section>

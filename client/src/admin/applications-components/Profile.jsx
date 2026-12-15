@@ -18,6 +18,7 @@ import {
 } from 'react-icons/io'
 import { ApplicationTimeline, badgeForStatus, nextApplicationStage } from './ApplicationTimeline'
 import { ApplicantCredentials } from './ApplicantCredentials'
+import { ApplicationRemarks } from '../pages/AdminApplications.jsx'
 import '../admin-modal.css'
 
 const extensionOf = (name) => String(name || '').split('.').pop().toLowerCase()
@@ -453,6 +454,8 @@ const Profile = () => {
         </div>
         <span className={`status ${badgeForStatus(application.status)}`}>{application.status}</span>
       </header>
+
+      <ApplicationRemarks application={application} floating />
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-(--space-16) items-start">
         <div className="space-y-(--space-16)">

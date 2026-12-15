@@ -428,6 +428,39 @@ export async function getApplication(req, res) {
   res.json(application.toJSON())
 }
 
+export async function getApplicationRemarks(req, res) {
+  const application = await Application.findById(req.params.id).select('+hrRemarks')
+  if (!application) throw new ApiError(404, 'Application not found.')
+  const remarks = application.hrRemarks || {}
+  res.json({
+    text: remarks.text || '',
+    byName: remarks.byName || '',
+    updatedAt: remarks.updatedAt || null,
+  })
+}
+
+export async function updateApplicationRemarks(req, res) {
+  if (typeof req.body?.text !== 'string') {
+    throw new ApiError(400, 'Enter remarks before saving.')
+  }
+  const application = await Application.findById(req.params.id).select('+hrRemarks')
+  if (!application) throw new ApiError(404, 'Application not found.')
+  const staff = await actingStaff(req)
+  const updatedAt = new Date()
+  application.hrRemarks = {
+    text: cleanString(req.body.text, 2000),
+    by: staff.id,
+    byName: staff.name,
+    updatedAt,
+  }
+  await application.save()
+  res.json({
+    text: application.hrRemarks.text,
+    byName: application.hrRemarks.byName,
+    updatedAt: application.hrRemarks.updatedAt,
+  })
+}
+
 export async function myApplications(req, res) {
   const applications = await Application.find({ user: req.auth.id }).sort({ createdAt: -1 }).limit(100)
   res.json({ applications: applications.map((application) => application.toJSON()) })

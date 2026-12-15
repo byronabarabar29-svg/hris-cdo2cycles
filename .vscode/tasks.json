@@ -18,6 +18,13 @@
 			"problemMatcher": [
 				"$tsc"
 			]
+		},
+		{
+			"label": "Capture design reference screenshots",
+			"type": "shell",
+			"command": "npm run docs:screenshots",
+			"args": [],
+			"isBackground": false
 		}
 	]
 }

@@ -178,6 +178,8 @@ export const api = {
   },
   getApplication: (id) => http.get(`/applications/${id}`),
   updateApplication: (id, patch) => http.patch(`/applications/${id}`, patch),
+  getApplicationRemarks: (id) => http.get(`/applications/${id}/remarks`),
+  updateApplicationRemarks: (id, text) => http.patch(`/applications/${id}/remarks`, { text }),
   updateApplicationStatus: (id, patch) => http.post(`/applications/${id}/status`, patch),
   grantApplicationReapplication: (id) => http.post(`/applications/${id}/reapplication`),
   markApplicationInReview: (id) => http.post(`/applications/${id}/review`),
