@@ -12,6 +12,7 @@ import {
   myApplications,
   previewAttachment,
   previewResume,
+  grantApplicationReapplication,
   updateApplication,
   updateApplicationStatus,
   updateMyPosition,
@@ -40,6 +41,7 @@ router.get('/:id', ...adminOnly, asyncHandler(getApplication))
 router.patch('/:id', ...adminOnly, asyncHandler(updateApplication))
 router.put('/:id', ...adminOnly, asyncHandler(updateApplication))
 router.post('/:id/status', ...adminOnly, sensitiveLimiter, asyncHandler(updateApplicationStatus))
+router.post('/:id/reapplication', ...adminOnly, sensitiveLimiter, asyncHandler(grantApplicationReapplication))
 router.post('/:id/review', ...adminOnly, asyncHandler(markApplicationInReview))
 router.post('/:id/proceed', ...adminOnly, asyncHandler(advanceApplicationStage))
 router.delete('/:id', ...managersOnly, asyncHandler(deleteApplication))

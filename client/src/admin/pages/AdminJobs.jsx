@@ -199,7 +199,15 @@ export const AdminJobs = () => {
       try {
         const data = await api.listApplications(`?job=${encodeURIComponent(expandedJobId)}`)
         if (!active) return
-        setApplicantList(data.items)
+        setApplicantList(
+          Array.isArray(data?.applications)
+            ? data.applications
+            : Array.isArray(data?.items)
+              ? data.items
+              : Array.isArray(data)
+                ? data
+                : []
+        )
         setApplicantState('ready')
       } catch (requestError) {
         if (!active) return

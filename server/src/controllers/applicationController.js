@@ -24,6 +24,11 @@ import {
 } from '../utils/input.js'
 import { isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
+import {
+  clientPage,
+  sendApplicationRejectedEmail,
+  sendReapplicationGrantedEmail,
+} from '../utils/mailer.js'
 
 const MAX_APPLICATIONS_PER_USER = 3
 const roleKey = (value = '') => cleanString(value, 120).toLowerCase()
@@ -216,43 +221,74 @@ export async function createApplication(req, res) {
     )
   }
 
-  const claimed = roles.map((role) => roleKey(role.position))
-  if (user) {
-    const existing = await Application.find({ user: user._id }).select('job position')
-    const taken = existing.filter((application) => {
-      const sameJob = application.job && roles.some((role) => String(role.job) === String(application.job))
-      const sameTitle = claimed.includes(roleKey(application.position))
-      return sameJob || sameTitle
+  const existing = user
+    ? await Application.find({ user: user._id }).select('job position status reapplication')
+    : await Application.find({
+        email,
+        $or: [{ user: { $exists: false } }, { user: null }],
+      }).select('job position status reapplication')
+
+  const reapplicationGrants = []
+  for (const role of roles) {
+    const sameRole = existing.filter((application) => {
+      const sameJob = application.job && String(application.job) === String(role.job)
+      return sameJob || roleKey(application.position) === roleKey(role.position)
     })
-    if (taken.length) {
-      const names = [...new Set(taken.map((item) => item.position))].join(', ')
-      throw new ApiError(409, `You already applied for ${names}. Choose another role.`)
+    if (sameRole.some((application) => application.status !== 'Rejected')) {
+      throw new ApiError(409, `You already applied for ${role.position}. Choose another role.`)
     }
-    const remaining = MAX_APPLICATIONS_PER_USER - existing.length
-    if (roles.length > remaining) {
-      throw new ApiError(
-        409,
-        remaining <= 0
-          ? `This account has already reached the ${MAX_APPLICATIONS_PER_USER}-application limit.`
-          : `You can only add ${remaining} more application${remaining === 1 ? '' : 's'} for this account.`
+
+    if (sameRole.length) {
+      const grant = sameRole.find(
+        (application) =>
+          application.reapplication?.granted && !application.reapplication.usedAt
       )
+      if (!grant) {
+        throw new ApiError(409, `You already applied for ${role.position}. Choose another role.`)
+      }
+      reapplicationGrants.push(grant)
     }
-  } else {
-    const existing = await Application.find({
-      email,
-      $or: [{ user: { $exists: false } }, { user: null }],
-    }).select('job position')
-    const clashes = existing.filter((application) =>
-      roles.some((role) => {
-        const sameJob = application.job && String(application.job) === String(role.job)
-        const sameTitle = roleKey(application.position) === roleKey(role.position)
-        return sameJob || sameTitle
-      })
+  }
+
+  const activeApplications = existing.filter((application) => application.status !== 'Rejected')
+  if (user && roles.length > MAX_APPLICATIONS_PER_USER - activeApplications.length) {
+    const remaining = MAX_APPLICATIONS_PER_USER - activeApplications.length
+    throw new ApiError(
+      409,
+      remaining <= 0
+        ? `This account has already reached the ${MAX_APPLICATIONS_PER_USER}-application limit.`
+        : `You can only add ${remaining} more application${remaining === 1 ? '' : 's'} for this account.`
     )
-    if (clashes.length) {
-      const names = [...new Set(clashes.map((role) => role.position))].join(', ')
-      throw new ApiError(409, `You already applied for ${names}. Choose another role.`)
+  }
+
+  const reservedGrants = []
+  try {
+    for (const grant of reapplicationGrants) {
+      const usedAt = new Date()
+      const result = await Application.updateOne(
+        {
+          _id: grant._id,
+          status: 'Rejected',
+          'reapplication.granted': true,
+          'reapplication.usedAt': { $exists: false },
+        },
+        { $set: { 'reapplication.usedAt': usedAt } }
+      )
+      if (result.modifiedCount !== 1) {
+        throw new ApiError(409, 'This second-chance invitation has already been used.')
+      }
+      reservedGrants.push({ id: grant._id, usedAt })
     }
+  } catch (error) {
+    await Promise.all(
+      reservedGrants.map(({ id, usedAt }) =>
+        Application.updateOne(
+          { _id: id, status: 'Rejected', 'reapplication.usedAt': usedAt },
+          { $unset: { 'reapplication.usedAt': 1 } }
+        )
+      )
+    )
+    throw error
   }
 
   const applicant = linkedUser || user
@@ -271,10 +307,11 @@ export async function createApplication(req, res) {
 
   // Each new application gets its own copy of the uploaded files, otherwise
   // deleting one application would remove files still used by the others.
-  const baseFiles = await filesFrom(req)
   const created = []
   const clonedFiles = []
+  let baseFiles
   try {
+    baseFiles = await filesFrom(req)
     for (let index = 0; index < roles.length; index += 1) {
       let files = baseFiles
       if (index > 0) {
@@ -296,6 +333,14 @@ export async function createApplication(req, res) {
       await Application.deleteMany({ _id: { $in: created.map((item) => item._id) } })
     }
     await removeUploadedFiles(clonedFiles.map((filename) => ({ filename })))
+    await Promise.all(
+      reservedGrants.map(({ id, usedAt }) =>
+        Application.updateOne(
+          { _id: id, status: 'Rejected', 'reapplication.usedAt': usedAt },
+          { $unset: { 'reapplication.usedAt': 1 } }
+        )
+      )
+    )
     throw error
   }
 
@@ -382,13 +427,109 @@ export async function updateApplicationStatus(req, res) {
   const application = await Application.findById(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
 
-  if (application.status === status) return res.json(application.toJSON())
+  if (application.status === status) {
+    return res.json({
+      application: application.toJSON(),
+      emailSent: false,
+      message: `This application is already ${status}.`,
+    })
+  }
 
   const staff = await actingStaff(req)
   moveToStage(application, status, staff, req.body.note)
-
   await application.save()
-  res.json(application.toJSON())
+
+  let emailSent = null
+  let message = `Application moved to ${status}.`
+  if (status === 'Rejected') {
+    emailSent = true
+    try {
+      await sendApplicationRejectedEmail({
+        to: application.email,
+        firstName: application.firstName,
+        position: application.position,
+        dashboardUrl: application.user
+          ? clientPage(`/user/${application.user}/index#application`)
+          : undefined,
+      })
+      message = application.user
+        ? 'Application rejected. The applicant was notified by email and in the portal.'
+        : 'Application rejected. The applicant was notified by email.'
+    } catch (error) {
+      emailSent = false
+      console.error(`Application-rejected email failed: ${error.message}`)
+      message = application.user
+        ? 'Application rejected. The applicant can see the update in the portal, but the email could not be sent.'
+        : 'Application rejected, but the notification email could not be sent.'
+    }
+  }
+
+  res.json({ application: application.toJSON(), emailSent, message })
+}
+
+export async function grantApplicationReapplication(req, res) {
+  const application = await Application.findById(req.params.id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  if (application.status !== 'Rejected') {
+    throw new ApiError(400, 'A second chance can only be granted to a rejected application.')
+  }
+  if (application.reapplication?.granted) {
+    throw new ApiError(409, 'A second chance has already been granted for this application.')
+  }
+  if (!application.job || !(await Job.exists({ _id: application.job, status: 'open' }))) {
+    throw new ApiError(400, 'This role is no longer open. Reopen the role before granting another chance.')
+  }
+
+  const staff = await actingStaff(req)
+  const reapplicationAt = new Date()
+  const grantedApplication = await Application.findOneAndUpdate(
+    {
+      _id: application._id,
+      status: 'Rejected',
+      'reapplication.granted': { $ne: true },
+    },
+    {
+      $set: {
+        'reapplication.granted': true,
+        'reapplication.by': staff.id,
+        'reapplication.byName': staff.name,
+        'reapplication.at': reapplicationAt,
+      },
+    },
+    { new: true, runValidators: true }
+  )
+  if (!grantedApplication) {
+    throw new ApiError(409, 'A second chance has already been granted or the application has changed.')
+  }
+
+  const jobId = String(grantedApplication.job)
+  const applyUrl = grantedApplication.user
+    ? clientPage(`/user/${grantedApplication.user}/apply?job=${encodeURIComponent(jobId)}`)
+    : clientPage(`/apply?job=${encodeURIComponent(jobId)}`)
+  let emailSent = true
+  try {
+    await sendReapplicationGrantedEmail({
+      to: grantedApplication.email,
+      firstName: grantedApplication.firstName,
+      position: grantedApplication.position,
+      applyUrl,
+    })
+  } catch (error) {
+    emailSent = false
+    console.error(`Reapplication invitation email failed: ${error.message}`)
+  }
+
+  res.json({
+    application: grantedApplication.toJSON(),
+    emailSent,
+    message: emailSent
+      ? grantedApplication.user
+        ? 'Second chance granted. The applicant was notified by email and in the portal.'
+        : 'Second chance granted. The applicant was notified by email.'
+      : grantedApplication.user
+        ? 'Second chance granted. The applicant can see the invitation in the portal, but the email could not be sent.'
+        : 'Second chance granted, but the notification email could not be sent.',
+  })
 }
 
 export async function markApplicationInReview(req, res) {

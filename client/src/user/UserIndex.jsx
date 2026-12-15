@@ -99,11 +99,12 @@ const iconForStatus = (status) => {
 
 const toneForStatus = (status) => {
   if (status === 'Interview') return 'is-info'
-  if (status === 'Rejected') return 'is-warning'
+  if (status === 'Rejected') return 'is-danger'
   return 'is-neutral'
 }
 
-const nextStepFor = (status) => {
+const nextStepFor = (application) => {
+  const status = application.status
   if (status === 'New') return 'HR will review your application and update its status here.'
   if (status === 'In review') return 'HR will contact you for an interview once the review is complete.'
   if (status === 'Interview') return 'Keep your phone lines open for a call from our HR team.'
@@ -115,7 +116,11 @@ const nextStepFor = (status) => {
   }
   if (status === 'Offer') return 'HR will email the offer details and next steps.'
   if (status === 'Hired') return 'Welcome to the team! HR will email your onboarding details.'
-  if (status === 'Rejected') return 'You may apply for other open roles on the careers page.'
+  if (status === 'Rejected') {
+    return application.reapplication?.granted && !application.reapplication.usedAt
+      ? 'HR gave you another chance to apply for this role. Use the invitation on the Browse roles page.'
+      : 'You may apply for other open roles. To apply again for this role, HR must give you another chance.'
+  }
   return 'We will email you when your application moves to the next stage.'
 }
 
@@ -262,20 +267,45 @@ export const UserIndex = () => {
   }, [application])
 
   const notifications = useMemo(
-    () =>
-      [...(application?.timeline || [])]
-        .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
-        .slice(0, 3)
-        .map((entry, index) => ({
-          id: entry._id || `${entry.status}-${index}`,
-          label: entry.status === 'New' ? 'Application received' : 'Application update',
-          text: `Your application for ${application.position} is now ${entry.status}.`,
-          time: relativeTime(entry.at),
-          unread: index === 0,
+    () => {
+      const updates = applications.flatMap((item) => [
+        ...(item.timeline || []).map((entry, index) => ({
+          id: `${item._id}:${entry._id || `${entry.status}-${index}`}`,
+          at: entry.at,
+          label:
+            entry.status === 'New'
+              ? 'Application received'
+              : entry.status === 'Rejected'
+                ? 'Application rejected'
+                : 'Application update',
+          text:
+            entry.status === 'Rejected'
+              ? `Your application for ${item.position} was rejected. You may apply for other open roles; HR can grant another chance for this role.`
+              : `Your application for ${item.position} is now ${entry.status}.`,
           icon: iconForStatus(entry.status),
           tone: toneForStatus(entry.status),
         })),
-    [application]
+        ...(item.reapplication?.granted
+          ? [{
+              id: `${item._id}:reapplication`,
+              at: item.reapplication.at,
+              label: 'Another chance granted',
+              text: `HR invited you to apply again for ${item.position}.`,
+              icon: IoIosCheckmarkCircle,
+              tone: 'is-info',
+            }]
+          : []),
+      ])
+      return updates
+        .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0))
+        .slice(0, 3)
+        .map((item, index) => ({
+          ...item,
+          time: relativeTime(item.at),
+          unread: index === 0,
+        }))
+    },
+    [applications]
   )
 
   const openEdit = (event) => {
@@ -542,6 +572,25 @@ export const UserIndex = () => {
             </div>
           ) : (
             <>
+              {applications.length > 1 && (
+                <div className="mt-(--space-16) border-t border-(--border) pt-(--space-16)">
+                  <h3 className="text-xs font-bold uppercase text-(--muted)">Other applications</h3>
+                  <ul className="mt-(--space-8) space-y-(--space-8)">
+                    {applications.slice(1).map((item) => (
+                      <li
+                        key={item._id}
+                        className="flex flex-wrap items-center justify-between gap-(--space-8) text-sm"
+                      >
+                        <span className="text-(--ink)">{item.position}</span>
+                        <span className="flex items-center gap-(--space-8)">
+                          <span className={`status ${badgeForStatus(item.status)}`}>{item.status}</span>
+                          <span className="text-xs text-(--muted)">{formatDate(item.createdAt)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <dl className="user-app__meta">
                 <div>
                   <dt>Position</dt>
@@ -574,8 +623,13 @@ export const UserIndex = () => {
               )}
 
               <p className="user-note">
-                <strong>What happens next:</strong> {nextStepFor(application.status)}
+                <strong>What happens next:</strong> {nextStepFor(application)}
               </p>
+              {application.status === 'Rejected' && (
+                <Link className="user-btn user-btn--ghost mt-(--space-14)" to={`/user/${id}/roles`}>
+                  Browse other roles
+                </Link>
+              )}
             </>
           )}
         </section>

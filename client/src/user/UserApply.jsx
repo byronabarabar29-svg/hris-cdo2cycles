@@ -55,19 +55,21 @@ export const UserApply = () => {
     }
   }, [jobId, reloadKey])
 
-  const appliedJobIds = useMemo(
-    () => new Set(applied.map((item) => item.job).filter(Boolean).map(String)),
-    [applied]
+  const matchingApplications = job
+    ? applied.filter(
+        (item) =>
+          (item.job && String(item.job) === String(job._id)) ||
+          normalizeRole(item.position) === normalizeRole(job.title)
+      )
+    : []
+  const reapplicationAvailable = matchingApplications.some(
+    (item) => item.status === 'Rejected' && item.reapplication?.granted && !item.reapplication.usedAt
   )
-  const appliedTitles = useMemo(
-    () => new Set(applied.map((item) => normalizeRole(item.position)).filter(Boolean)),
-    [applied]
-  )
-
   const alreadyApplied =
-    Boolean(job) &&
-    (appliedJobIds.has(String(job._id)) || appliedTitles.has(normalizeRole(job.title)))
-  const atLimit = applied.length >= MAX_ROLES
+    matchingApplications.some((item) => item.status !== 'Rejected') ||
+    (matchingApplications.length > 0 && !reapplicationAvailable)
+  const activeApplications = applied.filter((item) => item.status !== 'Rejected')
+  const atLimit = activeApplications.length >= MAX_ROLES
   const blocked = atLimit || alreadyApplied
 
   const meta = job
@@ -85,8 +87,8 @@ export const UserApply = () => {
             </h1>
             <p className="user-subtitle">{status === 'loading' ? 'Loading the role…' : meta}</p>
           </div>
-          <span className="user-count" aria-label={`${applied.length} of ${MAX_ROLES} roles applied`}>
-            {applied.length} / {MAX_ROLES} applied
+          <span className="user-count" aria-label={`${activeApplications.length} of ${MAX_ROLES} roles applied`}>
+            {activeApplications.length} / {MAX_ROLES} applied
           </span>
         </div>
         <Link className="user-btn user-btn--ghost" to={rolesTo}>
@@ -139,8 +141,9 @@ export const UserApply = () => {
         <section className="user-panel" aria-labelledby="user-apply-form-title">
           <h2 id="user-apply-form-title">Application form</h2>
           <p className="user-subtitle">
-            We have saved your details from your account. Check them, add a short note if you
-            like, then send the application.
+            {reapplicationAvailable
+              ? 'HR gave you another chance to apply for this role. Submit one new application below.'
+              : 'We have saved your details from your account. Check them, add a short note if you like, then send the application.'}
           </p>
           <ApplicationForm job={job} />
         </section>

@@ -173,6 +173,7 @@ Build each as a small React component in `client/src/components/` with its CSS n
 ### Badge / status chip
 - 12px, 700, `--radius-pill`, tinted background + dark text from the status pair in §3.1, with an icon or text label.
 - Job status: **Open** (success), **Closed** (neutral). Application status: **New** (info), **In review** (warning), **Interview** (info), **Offer** (success), **Rejected** (danger), **Hired** (success).
+- Applicants receive an in-app update and email when rejected. They may apply to other open roles; applying again for the same role requires HR to grant a one-time second chance. Rejected applications do not count toward the active three-role limit.
 
 ### Navigation
 - Public header: logo/wordmark left, links ("Jobs", "About", "Contact"), single "HR login" ghost link right. **Defined today:** at 1024px and wider the nav is inline; below that (tablet and mobile) it collapses behind a 44×44px menu button (three bars, an X when open, `aria-expanded`, Escape closes and returns focus to the button). The open menu is a vertical list of 44px-tall links with the CTA as a full-width pill. Choosing a link, changing page, or tapping outside closes it; it opens with a short fade-and-drop (`--duration-base`, off under reduced motion). Implemented in `components/Navbar.jsx` as `.site-header.site-header--fixed`: fixed, exactly `--site-header-height` (64px) tall when closed, so public pages pad their top by that token; the open menu grows down over the page.

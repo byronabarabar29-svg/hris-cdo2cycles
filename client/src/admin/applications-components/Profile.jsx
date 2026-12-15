@@ -95,6 +95,8 @@ const Profile = () => {
   const [statusNote, setStatusNote] = useState('')
   const [statusBusy, setStatusBusy] = useState(false)
   const [statusError, setStatusError] = useState('')
+  const [reapplicationBusy, setReapplicationBusy] = useState(false)
+  const [reapplicationError, setReapplicationError] = useState('')
   const [rejectNote, setRejectNote] = useState('')
   const [rejectBusy, setRejectBusy] = useState(false)
   const [rejectError, setRejectError] = useState('')
@@ -351,14 +353,30 @@ const Profile = () => {
         status: 'Rejected',
         note: rejectNote,
       })
-      setApplication(data)
-      setMessage('Application rejected.')
-      notify('success', 'Application rejected', `${nameOf(data)} was moved out of the pipeline.`)
+      setApplication(data.application)
+      setMessage(data.message)
+      notify('success', 'Application rejected', data.message)
       rejectDialogRef.current?.close()
     } catch (requestError) {
       setRejectError(requestError.message)
     } finally {
       setRejectBusy(false)
+    }
+  }
+
+  const grantReapplication = async () => {
+    setReapplicationBusy(true)
+    setReapplicationError('')
+    try {
+      const data = await api.grantApplicationReapplication(id)
+      setApplication(data.application)
+      setMessage(data.message)
+      notify('success', 'Second chance granted', data.message)
+    } catch (requestError) {
+      setReapplicationError(requestError.message)
+      notify('error', 'Could not grant another chance', requestError.message)
+    } finally {
+      setReapplicationBusy(false)
     }
   }
 
@@ -505,6 +523,43 @@ const Profile = () => {
               </div>
             )}
           </section>
+
+          {application.status === 'Rejected' && (
+            <section
+              aria-labelledby="reapplication-heading"
+              className="mt-(--space-16) border-t border-(--border) pt-(--space-16)"
+            >
+              <h4 id="reapplication-heading" className="text-xs font-bold uppercase text-(--muted)">
+                Another chance for this role
+              </h4>
+              {application.reapplication?.granted ? (
+                <p className="mt-(--space-8) text-sm text-(--muted)">
+                  {application.reapplication.usedAt
+                    ? 'The applicant has used the one-time invitation to apply again.'
+                    : `A one-time invitation was granted${application.reapplication.byName ? ` by ${application.reapplication.byName}` : ''}.`}
+                </p>
+              ) : (
+                <>
+                  <p className="mt-(--space-8) text-sm text-(--muted)">
+                    Granting this lets the applicant submit one new application for this role.
+                  </p>
+                  <button
+                    type="button"
+                    className={`${primaryButtonClass} mt-(--space-14)`}
+                    onClick={grantReapplication}
+                    disabled={reapplicationBusy}
+                  >
+                    {reapplicationBusy ? 'Granting…' : 'Give one more chance'}
+                  </button>
+                </>
+              )}
+              {reapplicationError && (
+                <p role="alert" className="mt-(--space-8) text-sm text-(--danger)">
+                  {reapplicationError}
+                </p>
+              )}
+            </section>
+          )}
 
           <section
             aria-labelledby="application-progress-heading"

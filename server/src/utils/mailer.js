@@ -203,3 +203,36 @@ export function sendRetakeGrantedEmail({ to, firstName, position, examUrl }) {
     footnote: 'Only one retake is available. HR will decide the next step after your second attempt.',
   })
 }
+
+export function sendApplicationRejectedEmail({ to, firstName, position, dashboardUrl }) {
+  return send({
+    to,
+    subject: 'An update on your CDO 2 Cycles application',
+    preheader: `There is an update about your application for ${position || 'a role'}.`,
+    heading: `Hi ${firstName || 'there'},`,
+    paragraphs: [
+      `Thank you for applying for ${position || 'this role'} at CDO 2 Cycles. After review, we will not be moving your application forward for this role.`,
+      'You may apply for other open roles. To apply again for this role, HR must grant you another chance.',
+      'You can check your application status in your applicant account.',
+    ],
+    details: [{ label: 'Application status', value: 'Rejected' }, { label: 'Role', value: position || 'Applied role' }],
+    action: dashboardUrl ? { label: 'View application', url: dashboardUrl } : undefined,
+    footnote: 'Thank you for your interest in joining CDO 2 Cycles.',
+  })
+}
+
+export function sendReapplicationGrantedEmail({ to, firstName, position, applyUrl }) {
+  return send({
+    to,
+    subject: 'HR has invited you to apply again',
+    preheader: `HR gave you another chance to apply for ${position || 'your role'}.`,
+    heading: `Hi ${firstName || 'there'},`,
+    paragraphs: [
+      `HR has given you one more chance to apply for ${position || 'your previous role'}.`,
+      'This invitation is for one application to this role. You may also apply for other open roles.',
+    ],
+    details: [{ label: 'Your next step', value: 'Submit a new application' }, { label: 'Role', value: position || 'Applied role' }],
+    action: applyUrl ? { label: 'Apply again', url: applyUrl } : undefined,
+    footnote: 'This invitation can only be used once.',
+  })
+}

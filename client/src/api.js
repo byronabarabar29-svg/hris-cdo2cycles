@@ -172,10 +172,14 @@ export const api = {
   // Applications
   createApplication: (formData) => http.post('/applications', formData),
   listApplications: (params = '') => http.get(`/applications${params}`),
-  myApplications: () => http.get('/applications/mine'),
+  myApplications: async () => {
+    const data = await http.get('/applications/mine')
+    return Array.isArray(data) ? data : Array.isArray(data?.applications) ? data.applications : []
+  },
   getApplication: (id) => http.get(`/applications/${id}`),
   updateApplication: (id, patch) => http.patch(`/applications/${id}`, patch),
   updateApplicationStatus: (id, patch) => http.post(`/applications/${id}/status`, patch),
+  grantApplicationReapplication: (id) => http.post(`/applications/${id}/reapplication`),
   markApplicationInReview: (id) => http.post(`/applications/${id}/review`),
   proceedApplication: (id, payload = {}) => http.post(`/applications/${id}/proceed`, payload),
   deleteApplication: (id) => http.delete(`/applications/${id}`),

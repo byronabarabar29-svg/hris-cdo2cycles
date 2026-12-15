@@ -505,6 +505,10 @@
   background: var(--warning-bg);
   color: var(--warning);
 }
+.user-notif__icon.is-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
 .user-notif__body {
   display: block;
   min-width: 0;

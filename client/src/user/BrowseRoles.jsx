@@ -51,24 +51,25 @@ export const BrowseRoles = () => {
     }
   }, [reloadKey])
 
-  const appliedJobIds = useMemo(
-    () => new Set(applied.map((item) => item.job).filter(Boolean).map(String)),
-    [applied]
-  )
-  const appliedTitles = useMemo(
-    () => new Set(applied.map((item) => normalizeRole(item.position)).filter(Boolean)),
-    [applied]
-  )
   const availableJobs = useMemo(
-    () =>
-      jobs.filter(
-        (job) =>
-          !appliedJobIds.has(String(job._id)) && !appliedTitles.has(normalizeRole(job.title))
-      ),
-    [jobs, appliedJobIds, appliedTitles]
+    () => jobs.filter((job) => {
+      const matchingApplications = applied.filter(
+        (item) =>
+          (item.job && String(item.job) === String(job._id)) ||
+          normalizeRole(item.position) === normalizeRole(job.title)
+      )
+      if (matchingApplications.some((item) => item.status !== 'Rejected')) return false
+      return (
+        matchingApplications.length === 0 ||
+        matchingApplications.some(
+          (item) => item.reapplication?.granted && !item.reapplication.usedAt
+        )
+      )
+    }),
+    [jobs, applied]
   )
 
-  const appliedCount = applied.length
+  const appliedCount = applied.filter((item) => item.status !== 'Rejected').length
   const remaining = Math.max(0, MAX_ROLES - appliedCount)
   const atLimit = appliedCount >= MAX_ROLES
   const roleWord = (count) => `${count === 1 ? 'role' : 'roles'}`
@@ -81,7 +82,7 @@ export const BrowseRoles = () => {
             <p className="user-eyebrow">My applications</p>
             <h1 className="user-title" id="browse-roles-title">Browse roles</h1>
             <p className="user-subtitle">
-              Find another role at CDO 2 Cycles. We hide roles you have already applied for.
+              Find another role at CDO 2 Cycles. Roles you already applied for stay hidden unless HR gives you another chance.
             </p>
           </div>
           <span className="user-count" aria-label={`${appliedCount} of ${MAX_ROLES} roles applied`}>
@@ -96,7 +97,7 @@ export const BrowseRoles = () => {
           </strong>{' '}
           {atLimit
             ? 'Contact HR if you need to change an application.'
-            : 'Each role can be applied for once.'}
+            : 'Rejected applications do not use a role slot. To apply again for the same role, HR must give you another chance.'}
         </p>
       </section>
 
@@ -142,34 +143,49 @@ export const BrowseRoles = () => {
 
         {state.status === 'ready' && availableJobs.length > 0 && (
           <ul className="user-role-list">
-            {availableJobs.map((job) => (
-              <li className="user-role-card" key={job._id}>
-                <div className="user-role-card__head">
-                  <h3 className="user-role-card__title">{job.title}</h3>
-                  <span className="status status--success">Open</span>
-                </div>
-                <p className="user-role-card__meta">
-                  <span>{job.department || 'General'}</span>
-                  <span>{job.location || 'Cagayan de Oro City'}</span>
-                  <span>{typeLabel(job.type)}</span>
-                  {job.createdAt && <span>Posted {formatDate(job.createdAt)}</span>}
-                </p>
-                <p className="user-role-card__summary">{summaryOf(job.description)}</p>
-                {atLimit ? (
-                  <button type="button" className="user-btn" disabled>
-                    Apply for this role
-                  </button>
-                ) : (
-                  <Link
-                    className="user-btn"
-                    to={`/user/${id}/apply?job=${encodeURIComponent(job._id)}`}
-                    aria-label={`Apply for ${job.title}`}
-                  >
-                    Apply for this role
-                  </Link>
-                )}
-              </li>
-            ))}
+            {availableJobs.map((job) => {
+              const reapplicationAvailable = applied.some(
+                (item) =>
+                  item.status === 'Rejected' &&
+                  item.reapplication?.granted &&
+                  !item.reapplication.usedAt &&
+                  ((item.job && String(item.job) === String(job._id)) ||
+                    normalizeRole(item.position) === normalizeRole(job.title))
+              )
+              return (
+                <li className="user-role-card" key={job._id}>
+                  <div className="user-role-card__head">
+                    <h3 className="user-role-card__title">{job.title}</h3>
+                    <span className="status status--success">Open</span>
+                  </div>
+                  <p className="user-role-card__meta">
+                    <span>{job.department || 'General'}</span>
+                    <span>{job.location || 'Cagayan de Oro City'}</span>
+                    <span>{typeLabel(job.type)}</span>
+                    {job.createdAt && <span>Posted {formatDate(job.createdAt)}</span>}
+                  </p>
+                  <p className="user-role-card__summary">{summaryOf(job.description)}</p>
+                  {reapplicationAvailable && (
+                    <p className="user-note user-note--warning">
+                      HR invited you to apply again for this role.
+                    </p>
+                  )}
+                  {atLimit ? (
+                    <button type="button" className="user-btn" disabled>
+                      Apply for this role
+                    </button>
+                  ) : (
+                    <Link
+                      className="user-btn"
+                      to={`/user/${id}/apply?job=${encodeURIComponent(job._id)}`}
+                      aria-label={`${reapplicationAvailable ? 'Apply again' : 'Apply'} for ${job.title}`}
+                    >
+                      {reapplicationAvailable ? 'Apply again' : 'Apply for this role'}
+                    </Link>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>

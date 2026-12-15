@@ -59,6 +59,17 @@ const secondChanceSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const reapplicationSchema = new mongoose.Schema(
+  {
+    granted: { type: Boolean, default: false },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+    byName: { type: String, trim: true, maxlength: 160 },
+    at: { type: Date },
+    usedAt: { type: Date },
+  },
+  { _id: false }
+)
+
 const examStateSchema = new mongoose.Schema(
   {
     status: {
@@ -112,6 +123,7 @@ const applicationSchema = new mongoose.Schema(
       default: 'New',
       index: true,
     },
+    reapplication: { type: reapplicationSchema, default: undefined },
     timeline: { type: [timelineEntrySchema], default: () => [] },
     review: { type: reviewSchema, default: () => ({}) },
     consentGivenAt: { type: Date },

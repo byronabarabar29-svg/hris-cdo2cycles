@@ -36,22 +36,32 @@ export const ApplicationForm = ({ job, error }) => {
   const positionOptions =
     job && !jobs.some((item) => item._id === job._id) ? [job, ...jobs] : jobs;
 
-  const appliedJobIds = new Set(
-    myApplications.map((item) => item.job).filter(Boolean).map(String),
-  );
-  const appliedTitles = new Set(
-    myApplications.map((item) => normalizeRole(item.position)).filter(Boolean),
-  );
   const seenTitles = new Set();
   const availableForPick = positionOptions.filter((item) => {
     const key = normalizeRole(item.title);
     if (!key || seenTitles.has(key)) return false;
-    if (appliedJobIds.has(String(item._id))) return false;
-    if (appliedTitles.has(key)) return false;
+    const matchingApplications = myApplications.filter(
+      (application) =>
+        (application.job && String(application.job) === String(item._id)) ||
+        normalizeRole(application.position) === key,
+    );
+    if (matchingApplications.some((application) => application.status !== "Rejected")) {
+      return false;
+    }
+    if (
+      matchingApplications.length &&
+      !matchingApplications.some(
+        (application) =>
+          application.reapplication?.granted && !application.reapplication.usedAt,
+      )
+    ) {
+      return false;
+    }
     seenTitles.add(key);
     return true;
   });
-  const remainingRoles = Math.max(0, MAX_ROLES - myApplications.length);
+  const activeApplications = myApplications.filter((item) => item.status !== "Rejected");
+  const remainingRoles = Math.max(0, MAX_ROLES - activeApplications.length);
   const maxSelectable = Math.min(MAX_ROLES, remainingRoles, availableForPick.length);
 
   useEffect(() => {
