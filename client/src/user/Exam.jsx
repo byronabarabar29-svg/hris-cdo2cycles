@@ -78,13 +78,8 @@ export const Exam = () => {
     try {
       const submitted = await api.submitExam(application._id, values)
       setResult(submitted)
-      setExam((previous) => ({
-        ...previous,
-        examStatus: submitted.passed ? 'passed' : 'failed',
-        attemptsUsed: (previous?.attemptsUsed || 0) + 1,
-        latestResult: submitted,
-        activeAttempt: null,
-      }))
+      const refreshed = await api.getMyExam(application._id)
+      setExam(refreshed)
       setPhase('result')
       setMessage('')
     } catch (requestError) {
@@ -114,14 +109,16 @@ export const Exam = () => {
         const state = await api.getMyExam(currentApplication._id)
         if (!active) return
         setExam(state)
-
-        if (state.activeAttempt) {
-          const started = await api.startExam(currentApplication._id)
+        const currentStep = state.steps?.find((step) => step.status === 'in_progress') ||
+          state.steps?.find((step) => step.status === 'ready')
+        if (currentStep?.activeAttempt) {
+          const started = await api.startExam(currentApplication._id, currentStep.key)
           if (!active) return
           applyStarted(started)
           setPhase('taking')
-        } else if (state.latestResult) {
-          setResult(state.latestResult)
+        } else if (state.steps?.some((step) => step.latestSubmission)) {
+          const latest = [...state.steps].reverse().find((step) => step.latestSubmission)
+          setResult(latest.latestSubmission)
           setPhase('result')
         } else {
           setPhase('intro')
@@ -155,7 +152,7 @@ export const Exam = () => {
     setBusy(true)
     setMessage('')
     try {
-      const started = await api.startExam(application._id)
+      const started = await api.startExam(application._id, exam?.currentStep)
       applyStarted(started)
       setPhase('taking')
     } catch (requestError) {
@@ -213,17 +210,19 @@ export const Exam = () => {
     )
   }
 
-  const questionCount = exam?.questionCount || EXPECTED_QUESTIONS
-  const durationMinutes = exam?.durationMinutes || 60
-  const passingPercent = exam?.passingPercent || 60
-  const attemptsUsed = exam?.attemptsUsed || 0
+  const steps = exam?.steps || []
+  const currentStep = steps.find((step) => step.key === exam?.currentStep) ||
+    steps.find((step) => ['ready', 'in_progress'].includes(step.status)) ||
+    null
+  const questionCount = currentStep?.questionCount || EXPECTED_QUESTIONS
+  const durationMinutes = currentStep?.durationMinutes || 60
+  const attemptsUsed = currentStep?.attemptsUsed || 0
   const canTakeExam = Boolean(exam?.credentialsApproved) &&
-    ['ready', 'in_progress'].includes(exam?.examStatus) &&
-    !exam?.activeAttempt &&
+    ['ready', 'in_progress'].includes(currentStep?.status) &&
+    !currentStep?.activeAttempt &&
     attemptsUsed < MAX_ATTEMPTS
-  const awaitingReview = Boolean(exam?.latestResult) && !exam?.secondChanceGranted
-  const canUseSecondChance = Boolean(exam?.secondChanceGranted) &&
-    !exam?.latestResult?.passed &&
+  const awaitingReview = Boolean(currentStep?.latestSubmission) && !currentStep?.secondChanceGranted
+  const canUseSecondChance = Boolean(currentStep?.secondChanceGranted) &&
     attemptsUsed < MAX_ATTEMPTS
 
   if (phase === 'intro') {
@@ -246,7 +245,7 @@ export const Exam = () => {
                 ? 'Your exam opens after HR approves your credentials and allows you to take it.'
                 : waitingForExam
                   ? 'Your credentials are approved. HR will allow the exam next.'
-                  : 'One exam for the role you applied for. Your score is saved for HR review.'}
+                  : 'Complete General, IQ, then Role-based exams in order. Scores are for HR review only.'}
             </p>
           </div>
           <span className={`status ${gated ? 'status--warning' : 'status--info'}`}>
@@ -296,6 +295,31 @@ export const Exam = () => {
           )}
         </section>
 
+        <section className="user-panel" aria-labelledby="exam-stepper-heading">
+          <h2 id="exam-stepper-heading" className="exam-section-heading">Exam sequence</h2>
+          <ol className="exam-stepper">
+            {(steps.length ? steps : [
+              { key: 'general', label: 'General', status: 'locked' },
+              { key: 'iq', label: 'IQ', status: 'locked' },
+              { key: 'role', label: 'Role-based', status: 'locked' },
+            ]).map((step, index) => (
+              <li key={step.key} className={`exam-stepper__step is-${step.status}`}>
+                <span className="exam-stepper__number">{index + 1}</span>
+                <div>
+                  <strong>{step.label}</strong>
+                  <span>
+                    {step.status === 'passed' ? 'Completed' :
+                      step.status === 'in_progress' ? 'In progress' :
+                      step.status === 'ready' ? 'Ready' :
+                      step.status === 'failed' ? 'Retake review' :
+                      step.status === 'submitted' ? 'Submitted' : 'Locked'}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
         <section className="user-panel" aria-labelledby="exam-rules-heading">
           <div className="creds-section__head">
             <h2 id="exam-rules-heading" className="exam-section-heading">
@@ -305,10 +329,10 @@ export const Exam = () => {
           <ul className="exam-rules">
             <li><strong>{questionCount}</strong><span>multiple-choice questions</span></li>
             <li><strong>{durationMinutes} min</strong><span>time limit</span></li>
-            <li><strong>{passingPercent}%</strong><span>passing score</span></li>
+            <li><strong>{currentStep?.label || 'Current exam'}</strong><span>current step</span></li>
           </ul>
           <p className="user-subtitle">
-            You can flag questions to review before submitting. Your answers and score are saved on the server;
+            You can flag questions to review before submitting. Your answers are saved on the server;
             HR will review them after you submit.
           </p>
           {exam?.usingPlaceholder && (
@@ -462,42 +486,30 @@ export const Exam = () => {
     )
   }
 
-  const total = result?.total || questionCount
-  const score = result?.score || 0
-  const percent = total ? Math.round((score / total) * 100) : 0
-  const passingScore = Math.ceil((total * passingPercent) / 100)
-
   return (
     <div className="user-page exam-page">
       <header className="exam-header">
         <div>
           <p className="user-eyebrow">My account</p>
-          <h1 className="user-title">Exam result</h1>
-          <p className="user-subtitle">Your score is saved. HR reviews the answers before the next step.</p>
+          <h1 className="user-title">Exam submitted</h1>
+          <p className="user-subtitle">Your answers are saved for HR review.</p>
         </div>
-        <span className={`status ${result?.passed ? 'status--success' : 'status--danger'}`}>
-          {result?.passed ? 'Passed' : 'Not passed'}
+        <span className="status status--info">
+          Submitted
         </span>
       </header>
 
       <section className="user-panel" aria-labelledby="exam-result-heading">
         <div className="exam-result">
-          <span className="exam-result__score">{percent}%</span>
           <div className="exam-result__text">
-            <h2 id="exam-result-heading">You answered {score} of {total} correctly</h2>
+            <h2 id="exam-result-heading">{result?.stepLabel || result?.step || 'Exam'} exam submitted</h2>
             <p>
-              Passing score is {passingScore} of {total} ({passingPercent}%).
-              {' '}Attempt {result?.attempt || 1} of {MAX_ATTEMPTS}, submitted {formatDate(result?.submittedAt)}.
+              Submitted {formatDate(result?.submittedAt)}. Your score is not shown.
             </p>
           </div>
-          {result?.passed ? (
-            <IoIosCheckmarkCircle size={40} className="exam-result__icon is-pass" aria-hidden="true" />
-          ) : (
-            <IoIosCloseCircle size={40} className="exam-result__icon is-fail" aria-hidden="true" />
-          )}
         </div>
         {result?.late && (
-          <p className="exam-note">This attempt was submitted after the 1-hour time limit.</p>
+          <p className="exam-note">This attempt was submitted after the time limit.</p>
         )}
       </section>
 
@@ -506,8 +518,8 @@ export const Exam = () => {
           <h2 id="exam-next-heading" className="exam-section-heading">What happens next</h2>
         </div>
         <p className="user-subtitle">
-          {result?.passed
-            ? 'HR will review your answers and move your application forward when ready.'
+          {result?.nextStepUnlocked
+            ? 'The next exam step is ready. Continue when you are prepared.'
             : canUseSecondChance
               ? 'HR has granted your second chance. You can take the exam one more time.'
               : 'HR will review your answers and decide the next step. A second chance is only offered after a failed attempt.'}
@@ -517,6 +529,11 @@ export const Exam = () => {
           <Link to={homeTo} className="user-btn user-btn--ghost">
             Back to dashboard
           </Link>
+          {result?.nextStepUnlocked && (
+            <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
+              {busy ? 'Opening exam…' : 'Start next exam'}
+            </button>
+          )}
           {canUseSecondChance && (
             <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
               {busy ? 'Opening exam…' : 'Use second chance'}

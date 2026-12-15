@@ -174,26 +174,26 @@ export function sendExamReadyEmail({ to, firstName, position, examUrl }) {
     heading: `Hi ${firstName || 'there'},`,
     paragraphs: [
       `HR has approved your details and allowed you to take the exam for ${position || 'your applied role'}.`,
-      'Open your applicant account to begin. The 1-hour timer starts only when you press Start exam.',
+      'Open your applicant account to begin the General exam, followed by the IQ and role-based exams in order.',
     ],
     details: [
       { label: 'Your next step', value: 'Take the exam' },
-      { label: 'Time limit', value: '1 hour' },
+      { label: 'Your exams', value: 'General → IQ → Role-based' },
     ],
     action: { label: 'Open my exam', url: examUrl },
     footnote: 'You can also open the Exam tab in your applicant dashboard at any time.',
   })
 }
 
-export function sendRetakeGrantedEmail({ to, firstName, position, examUrl }) {
+export function sendRetakeGrantedEmail({ to, firstName, position, examUrl, stepLabel = 'exam' }) {
   return send({
     to,
     subject: 'You have one more chance at your exam — CDO 2 Cycles',
     preheader: `HR gave you a second chance for ${position || 'your applied role'}.`,
     heading: `Hi ${firstName || 'there'},`,
     paragraphs: [
-      `HR reviewed your exam for ${position || 'your applied role'} and has given you one more chance.`,
-      'Open your applicant account to take the exam again. The 1-hour timer starts when you begin.',
+      `HR reviewed your ${stepLabel} exam for ${position || 'your applied role'} and has given you one more chance.`,
+      'Open your applicant account to take that exam step again.',
     ],
     details: [
       { label: 'Your next step', value: 'Retake the exam' },

@@ -823,7 +823,7 @@ const Profile = () => {
                       </p>
                     ) : examAllowed ? (
                       <p className="mt-(--space-8) text-sm text-(--muted)">
-                        The applicant can take the exam. {credentialReview.attemptsUsed} of 2 attempts used.
+                        3-step sequence: General → IQ → Role-based. {credentialReview.attemptsUsed} total attempt(s) used.
                       </p>
                     ) : (
                       <>

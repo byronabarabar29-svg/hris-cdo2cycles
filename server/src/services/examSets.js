@@ -18,6 +18,31 @@ export async function findPublishedExam(position) {
   return Exam.findOne({ roleKey, status: 'published' }).sort({ version: -1 })
 }
 
+/** Find the one reusable published General or IQ exam. */
+export async function findPublishedExamByKind(kind) {
+  if (!['general', 'iq'].includes(kind)) return null
+  return Exam.findOne({ kind, status: 'published' }).sort({ version: -1 })
+}
+
+/** Resolve all three required published exam definitions for an application. */
+export async function resolveExamPipelineForApplication(application) {
+  const [general, iq, role] = await Promise.all([
+    findPublishedExamByKind('general'),
+    findPublishedExamByKind('iq'),
+    findPublishedExam(application.position),
+  ])
+  return {
+    general,
+    iq,
+    role,
+    missing: [
+      !general ? 'General' : null,
+      !iq ? 'IQ' : null,
+      !role ? 'Role-based' : null,
+    ].filter(Boolean),
+  }
+}
+
 /** Resolve the exact question set pinned to an application or an attempt. */
 export async function setForApplication(application) {
   const state = application.review?.exam || {}

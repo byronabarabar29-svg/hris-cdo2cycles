@@ -100,6 +100,38 @@ const examStateSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const examStepSchema = new mongoose.Schema(
+  {
+    key: {
+      type: String,
+      enum: ['general', 'iq', 'role'],
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: ['locked', 'ready', 'in_progress', 'submitted', 'passed', 'failed'],
+      default: 'locked',
+    },
+    exam: { type: mongoose.Schema.Types.ObjectId, ref: 'Exam' },
+    examVersion: { type: Number, min: 1 },
+    setKey: { type: String, trim: true },
+    setVersion: { type: String, trim: true },
+    attempts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ExamAttempt' }],
+    submittedAt: { type: Date },
+    secondChance: { type: secondChanceSchema, default: () => ({}) },
+  },
+  { _id: false }
+)
+
+examStateSchema.add({
+  currentStep: {
+    type: String,
+    enum: ['general', 'iq', 'role', null],
+    default: null,
+  },
+  steps: { type: [examStepSchema], default: () => [] },
+})
+
 const reviewSchema = new mongoose.Schema(
   {
     credentials: { type: credentialsReviewSchema, default: () => ({}) },

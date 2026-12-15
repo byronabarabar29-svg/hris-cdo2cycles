@@ -479,6 +479,7 @@ export const AdminExams = () => {
               <thead>
                 <tr>
                   <th scope="col">Role</th>
+                  <th scope="col">Type</th>
                   <th scope="col">Title</th>
                   <th scope="col">Version</th>
                   <th scope="col">Questions</th>
@@ -496,6 +497,9 @@ export const AdminExams = () => {
                       <td data-label="Role" className="exam-admin-table__applicant">
                         <span className="block font-bold text-(--ink)">{exam.roleLabel}</span>
                         <span className="block text-sm text-(--muted)">{exam.roleKey}</span>
+                      </td>
+                      <td data-label="Type">
+                        <span className="status status--info">{exam.kind === 'general' ? 'General' : exam.kind === 'iq' ? 'IQ' : 'Role-based'}</span>
                       </td>
                       <td data-label="Title">{exam.title}</td>
                       <td data-label="Version">v{exam.version}</td>
@@ -654,6 +658,7 @@ export const AdminExams = () => {
               <thead>
                 <tr>
                   <th scope="col">Applicant</th>
+                  <th scope="col">Step</th>
                   <th scope="col">Attempt</th>
                   <th scope="col">Score</th>
                   <th scope="col">Result</th>
@@ -684,6 +689,9 @@ export const AdminExams = () => {
                             <span className="block text-sm text-(--muted)">{item.position}</span>
                           </span>
                         </span>
+                      </td>
+                      <td data-label="Step">
+                        <span className="status status--info">{item.stepLabel}</span>
                       </td>
                       <td data-label="Attempt">{item.attempt} of 2</td>
                       <td data-label="Score" className="exam-admin-table__score">
@@ -731,7 +739,7 @@ export const AdminExams = () => {
               <h2 id="exam-review-title">Review exam</h2>
               <p className="admin-modal__intro">
                 {detail
-                  ? `${detail.applicant} · ${detail.position} · ${detail.setKey} v${detail.setVersion}`
+                  ? `${detail.applicant} · ${detail.position} · ${detail.stepLabel || 'Exam'} · ${detail.setKey} v${detail.setVersion}`
                   : 'Loading attempt…'}
               </p>
             </div>

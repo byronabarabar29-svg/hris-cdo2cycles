@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 // document never changes, so attempts can always load the exact questions the
 // applicant saw. Publishing archives the previous published version.
 export const EXAM_STATUSES = ['draft', 'published', 'archived']
+export const EXAM_KINDS = ['general', 'iq', 'role']
 export const EXAM_OPTION_COUNT = 4
 export const EXAM_MAX_QUESTIONS = 50
 export const EXAM_MIN_PASSING_PERCENT = 1
@@ -13,6 +14,12 @@ export const EXAM_MAX_DURATION_MINUTES = 600
 
 const questionSchema = new mongoose.Schema(
   {
+    kind: {
+      type: String,
+      enum: EXAM_KINDS,
+      default: 'role',
+      index: true,
+    },
     id: { type: String, required: true, trim: true, maxlength: 80 },
     prompt: { type: String, required: true, trim: true, maxlength: 2000 },
     options: {

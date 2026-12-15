@@ -6,6 +6,12 @@ const examAttemptSchema = new mongoose.Schema(
   {
     application: { type: mongoose.Schema.Types.ObjectId, ref: 'Application', required: true, index: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    step: {
+      type: String,
+      enum: ['general', 'iq', 'role', 'legacy'],
+      default: 'legacy',
+      index: true,
+    },
     attempt: { type: Number, required: true, min: 1, max: 2 },
     // Published database exam pinned when the attempt starts. The legacy
     // setKey/setVersion pair still resolves old attempts from exams.json.
@@ -30,6 +36,7 @@ const examAttemptSchema = new mongoose.Schema(
 )
 
 examAttemptSchema.index({ application: 1, attempt: 1 }, { unique: true })
+examAttemptSchema.index({ application: 1, step: 1, attempt: 1 }, { unique: true })
 
 examAttemptSchema.set('toJSON', {
   virtuals: true,

@@ -27,6 +27,7 @@ async function findExam(param) {
 }
 
 const summaryOf = (exam) => ({  id: String(exam._id),
+  kind: exam.kind || 'role',
   roleKey: exam.roleKey,
   roleLabel: exam.roleLabel,
   title: exam.title,
@@ -147,18 +148,38 @@ export async function getExam(req, res) {
 }
 
 export async function createExam(req, res) {
-  const roleLabel = cleanString(req.body?.roleLabel, 120)
-  const roleKey = normalizeKey(roleLabel)
-  if (!roleKey) throw new ApiError(400, 'Choose a role for the exam.')
-
-  const existingDraft = await Exam.findOne({ roleKey, status: 'draft' })
-  if (existingDraft) {
-    throw new ApiError(409, 'A draft already exists for this role. Open it instead of creating another.')
+  const kind = cleanString(req.body?.kind, 20).toLowerCase() || 'role'
+  if (!['general', 'iq', 'role'].includes(kind)) {
+    throw new ApiError(400, 'Exam type must be General, IQ, or Role-based.')
   }
 
-  const latest = await Exam.findOne({ roleKey }).sort({ version: -1 }).select('version').lean()
+  let roleLabel
+  let roleKey
+  if (kind === 'general') {
+    roleLabel = 'General'
+    roleKey = '__general__'
+  } else if (kind === 'iq') {
+    roleLabel = 'IQ'
+    roleKey = '__iq__'
+  } else {
+    roleLabel = cleanString(req.body?.roleLabel, 120)
+    roleKey = normalizeKey(roleLabel)
+    if (!roleKey) throw new ApiError(400, 'Choose a role for the exam.')
+  }
+
+  const existingDraft = await Exam.findOne(
+    kind === 'role' ? { roleKey, status: 'draft' } : { kind, status: 'draft' }
+  )
+  if (existingDraft) {
+    throw new ApiError(409, `A draft already exists for ${roleLabel}. Open it instead of creating another.`)
+  }
+
+  const latest = kind === 'role'
+    ? await Exam.findOne({ roleKey }).sort({ version: -1 }).select('version').lean()
+    : await Exam.findOne({ kind }).sort({ version: -1 }).select('version').lean()
   const settings = examSettings()
   const exam = await Exam.create({
+    kind,
     roleKey,
     roleLabel,
     title: cleanString(req.body?.title, 160) || `${roleLabel} exam`,
@@ -224,8 +245,11 @@ export async function publishExam(req, res) {
   const problem = publishProblem(exam.questions)
   if (problem) throw new ApiError(400, problem)
 
+  const sameExamLine = exam.kind === 'role'
+    ? { roleKey: exam.roleKey }
+    : { kind: exam.kind }
   await Exam.updateMany(
-    { roleKey: exam.roleKey, status: 'published', _id: { $ne: exam._id } },
+    { ...sameExamLine, status: 'published', _id: { $ne: exam._id } },
     { $set: { status: 'archived' } }
   )
 

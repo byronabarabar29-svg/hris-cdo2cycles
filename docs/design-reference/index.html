@@ -473,7 +473,7 @@
     <!-- EXAM STATES -->
     <section id="exam" class="ref-section" data-shot>
       <h2>Exam states</h2>
-      <p class="ref-lead">Applicant exam screens rendered with <code>User.css</code> and <code>Exam.css</code>. Credential approval and exam access are two separate HR steps, each with its own status and copy.</p>
+      <p class="ref-lead">Applicant exam screens rendered with <code>User.css</code> and <code>Exam.css</code>. Credential approval and exam access are separate HR steps, followed by the strict General → IQ → Role-based sequence. Applicant screens never display scores or pass/fail results.</p>
       <div class="demo container" inert>
         <section class="user-panel" aria-label="Locked exam">
           <div class="exam-access">
@@ -504,23 +504,28 @@
             </div>
             <span class="status status--success">Unlocked</span>
           </div>
-          <h3 class="exam-section-heading">Before you begin</h3>
+          <h3 class="exam-section-heading">Exam sequence</h3>
+          <ol class="exam-stepper">
+            <li class="exam-stepper__step is-ready"><span class="exam-stepper__number">1</span><div><strong>General</strong><span>Ready</span></div></li>
+            <li class="exam-stepper__step is-locked"><span class="exam-stepper__number">2</span><div><strong>IQ</strong><span>Locked</span></div></li>
+            <li class="exam-stepper__step is-locked"><span class="exam-stepper__number">3</span><div><strong>Role-based</strong><span>Locked</span></div></li>
+          </ol>
+          <h3 class="exam-section-heading mt-(--space-16)">Before you begin</h3>
           <ul class="exam-rules">
             <li><strong>50</strong><span>multiple-choice questions</span></li>
             <li><strong>60 min</strong><span>time limit</span></li>
-            <li><strong>60%</strong><span>passing score</span></li>
+            <li><strong>General</strong><span>current step</span></li>
           </ul>
           <div class="exam-intro__actions"><button type="button" class="user-btn">Start exam</button></div>
         </section>
         <section class="user-panel" aria-label="Exam result">
           <div class="exam-result">
-            <span class="exam-result__score">84%</span>
             <div class="exam-result__text">
-              <h3>You answered 42 of 50 correctly</h3>
-              <p>Passing score is 30 of 50 (60%). Your score is saved for HR review.</p>
+              <h3>General exam submitted</h3>
+              <p>Submitted Nov 26, 2026. Your score is not shown.</p>
             </div>
           </div>
-          <p class="exam-note">Submitted Nov 26, 2026 · Attempt 1 of 2</p>
+          <p class="exam-note">Awaiting HR review. The next step may open automatically if the server result passes.</p>
         </section>
       </div>
     </section>

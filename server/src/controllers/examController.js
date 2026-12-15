@@ -12,7 +12,12 @@ import {
   publicQuestions,
   answerKey,
 } from '../config/exams.js'
-import { findPublishedExam, setForApplication, setForAttempt } from '../services/examSets.js'
+import {
+  findPublishedExam,
+  resolveExamPipelineForApplication,
+  setForApplication,
+  setForAttempt,
+} from '../services/examSets.js'
 import {
   clientPage,
   sendCredentialsApprovedEmail,
@@ -40,6 +45,54 @@ const ensureApplicantOwner = (req, application) => {
 }
 
 const examUrlFor = (application) => clientPage(`/user/${application.user}/exams`)
+
+const STEP_LABELS = { general: 'General', iq: 'IQ', role: 'Role-based' }
+const STEP_KEYS = ['general', 'iq', 'role']
+
+const stepFromPipeline = (application, key) =>
+  (application.review?.exam?.steps || []).find((step) => step.key === key) || null
+
+const legacyPipeline = (application) => {
+  const exam = application.review?.exam || {}
+  return [{
+    key: 'role',
+    label: 'Role-based',
+    status: exam.status || 'locked',
+    exam: exam.exam,
+    examVersion: exam.examVersion,
+    setKey: exam.setKey,
+    setVersion: exam.setVersion,
+    attempts: exam.attempts || [],
+    submittedAt: exam.submittedAt,
+    secondChance: exam.secondChance || {},
+  }]
+}
+
+const pipelineSteps = (application) => {
+  const exam = application.review?.exam || {}
+  if (Array.isArray(exam.steps) && exam.steps.length) {
+    return exam.steps.map((step) => ({
+      key: step.key,
+      label: STEP_LABELS[step.key] || 'Exam',
+      status: step.status || 'locked',
+      exam: step.exam,
+      examVersion: step.examVersion,
+      setKey: step.setKey,
+      setVersion: step.setVersion,
+      attempts: step.attempts || [],
+      submittedAt: step.submittedAt,
+      secondChance: step.secondChance || {},
+    }))
+  }
+  return legacyPipeline(application)
+}
+
+const currentPipelineStep = (application) => {
+  const steps = pipelineSteps(application)
+  return steps.find((step) => ['ready', 'in_progress'].includes(step.status)) ||
+    steps.find((step) => step.status === 'submitted' || step.status === 'failed') ||
+    null
+}
 
 const ensureApplicationOpen = (application) => {
   if (['Rejected', 'Hired'].includes(application.status)) {
@@ -112,37 +165,54 @@ export async function allowExam(req, res) {
   if (!application.review) application.review = {}
   if (!application.review.exam) application.review.exam = {}
   const exam = application.review.exam
-  if (['ready', 'in_progress'].includes(exam.status) || exam.attempts?.length) {
+  if (Array.isArray(exam.steps) && exam.steps.length) {
+    const hasStarted = exam.steps.some((step) =>
+      ['in_progress', 'submitted', 'passed', 'failed'].includes(step.status) ||
+      step.attempts?.length
+    )
+    if (hasStarted || exam.status === 'ready') {
+      return res.json({
+        application: application.toJSON(),
+        emailSent: false,
+        message: 'This applicant already has exam access.',
+      })
+    }
+  } else if (['ready', 'in_progress'].includes(exam.status) || exam.attempts?.length) {
     return res.json({
       application: application.toJSON(),
       emailSent: false,
       message: 'This applicant already has exam access.',
     })
   }
-  if (['passed', 'failed'].includes(exam.status)) {
+  if (['passed', 'failed'].includes(exam.status) && (!exam.steps || !exam.steps.length)) {
     throw new ApiError(400, 'This applicant has already submitted an exam. Use the retake review instead.')
   }
 
-  const settings = examSettings()
-  const published = await findPublishedExam(application.position)
+  const resolved = await resolveExamPipelineForApplication(application)
+  if (resolved.missing.length) {
+    throw new ApiError(400, `Cannot allow the exam. Missing published exam: ${resolved.missing.join(', ')}.`)
+  }
   const byName = await actorName(req)
   const at = new Date()
 
   exam.status = 'ready'
-  if (published) {
-    exam.exam = published._id
-    exam.examVersion = published.version
-    exam.setKey = published.roleKey
-    exam.setVersion = String(published.version)
-  } else {
-    exam.exam = undefined
-    exam.examVersion = undefined
-    exam.setKey = findSetKey(application.position) || defaultSetKey()
-    exam.setVersion = String(settings.version)
-  }
+  exam.currentStep = 'general'
+  exam.steps = STEP_KEYS.map((key, index) => {
+    const published = resolved[key]
+    return {
+      key,
+      status: index === 0 ? 'ready' : 'locked',
+      exam: published._id,
+      examVersion: published.version,
+      setKey: published.roleKey,
+      setVersion: String(published.version),
+      attempts: [],
+      secondChance: {},
+    }
+  })
   application.timeline.push({
     status: application.status,
-    note: 'Exam access allowed.',
+    note: 'Exam access allowed: General, IQ, and Role-based exams.',
     at,
     by: req.auth.id,
     byName,
@@ -177,43 +247,57 @@ export async function getCredentialsReview(req, res) {
   const userExists = await User.exists({ _id: application.user })
   if (!userExists) throw new ApiError(404, 'Applicant account not found.')
 
-  const set = await setForApplication(application)
   const exam = application.review?.exam || {}
+  const steps = pipelineSteps(application)
+  const attemptsUsed = steps.reduce((sum, step) => sum + (step.attempts?.length || 0), 0)
   res.json({
     status: application.review?.credentials?.status || 'pending',
     byName: application.review?.credentials?.byName || '',
     at: application.review?.credentials?.at || null,
     examStatus: exam.status || 'locked',
-    examAllowed: ['ready', 'in_progress'].includes(exam.status) || Boolean(exam.attempts?.length),
-    attemptsUsed: exam.attempts?.length || 0,
-    examSetKey: set?.setKey || exam.setKey || findSetKey(application.position) || defaultSetKey(),
-    examSetTitle: set?.title || '',
-    examSetVersion: set?.version || exam.setVersion || '',
-    usingDefaultSet: !exam.exam && (set?.setKey || exam.setKey) === defaultSetKey(),
+    examAllowed: ['ready', 'in_progress'].includes(exam.status) || steps.some((step) =>
+      ['ready', 'in_progress'].includes(step.status) || step.attempts?.length
+    ),
+    attemptsUsed,
+    steps: steps.map((step) => ({
+      key: step.key,
+      label: step.label,
+      status: step.status,
+      examSetKey: step.setKey || '',
+      examSetVersion: step.examVersion || step.setVersion || '',
+      attemptsUsed: step.attempts?.length || 0,
+      secondChanceGranted: Boolean(step.secondChance?.granted),
+    })),
   })
 }
 
 /** HR list of exam attempts for one application. No answer data here. */
 export async function listAttempts(req, res) {
   const application = await findApplication(req.params.id)
-  const secondChanceGranted = Boolean(application.review?.exam?.secondChance?.granted)
+  const steps = pipelineSteps(application)
   const attempts = await ExamAttempt.find({ application: application._id })
-    .sort({ attempt: 1 })
-    .select('attempt submittedAt score total passed late reviewedAt')
+    .sort({ step: 1, attempt: 1 })
+    .select('step attempt submittedAt score total passed late reviewedAt')
     .lean()
 
   res.json(
-    attempts.map((item) => ({
-      id: String(item._id),
-      attempt: item.attempt,
-      submittedAt: item.submittedAt || null,
-      score: item.score,
-      total: item.total,
-      passed: Boolean(item.passed),
-      late: Boolean(item.late),
-      reviewedAt: item.reviewedAt || null,
-      secondChanceGranted,
-    }))
+    attempts.map((item) => {
+      const stepKey = item.step === 'legacy' ? 'role' : item.step
+      const step = steps.find((candidate) => candidate.key === stepKey)
+      return {
+        id: String(item._id),
+        step: stepKey,
+        stepLabel: STEP_LABELS[stepKey] || 'Role-based',
+        attempt: item.attempt,
+        submittedAt: item.submittedAt || null,
+        score: item.score,
+        total: item.total,
+        passed: Boolean(item.passed),
+        late: Boolean(item.late),
+        reviewedAt: item.reviewedAt || null,
+        secondChanceGranted: Boolean(step?.secondChance?.granted),
+      }
+    })
   )
 }
 
@@ -231,6 +315,8 @@ export async function listAllAttempts(req, res) {
       applicationId: String(attempt.application._id),
       applicant: `${attempt.application.firstName} ${attempt.application.lastName}`.trim(),
       position: attempt.application.position,
+      step: attempt.step === 'legacy' ? 'role' : (attempt.step || 'role'),
+      stepLabel: STEP_LABELS[attempt.step === 'legacy' ? 'role' : (attempt.step || 'role')] || 'Role-based',
       attempt: attempt.attempt,
       setKey: attempt.setKey,
       setVersion: attempt.setVersion,
@@ -259,48 +345,64 @@ export async function listAllAttempts(req, res) {
 export async function getApplicantExam(req, res) {
   const application = await findApplication(req.params.id)
   ensureApplicantOwner(req, application)
+  ensureApplicationOpen(application)
 
-  const exam = application.review?.exam || {}
+  const pipeline = pipelineSteps(application)
   const attempts = await ExamAttempt.find({ application: application._id })
-    .sort({ attempt: -1 })
-    .select('attempt startedAt expiresAt submittedAt score total passed late')
+    .sort({ step: 1, attempt: -1 })
+    .select('step attempt startedAt expiresAt submittedAt late answers')
     .lean()
-  const active = attempts.find((item) => !item.submittedAt)
-  const latest = attempts.find((item) => item.submittedAt)
-  const settings = examSettings()
-  const set = await setForApplication(application)
-  const passingPercent = set?.passingPercent || settings.passingPercent
-  const durationMinutes = set?.durationMinutes || settings.durationMinutes
 
+  const steps = await Promise.all(pipeline.map(async (step) => {
+    const stepKey = step.key
+    const stepAttempts = attempts.filter((attempt) =>
+      (attempt.step === 'legacy' ? 'role' : attempt.step) === stepKey
+    )
+    const active = stepAttempts.find((attempt) => !attempt.submittedAt)
+    const latest = stepAttempts.find((attempt) => attempt.submittedAt)
+    let durationMinutes = examSettings().durationMinutes
+    let questionCount = null
+    if (step.exam || step.setKey) {
+      const set = step.exam
+        ? await setForAttempt({ exam: step.exam, setKey: step.setKey, setVersion: step.setVersion })
+        : await setForApplication(application)
+      durationMinutes = set?.durationMinutes || durationMinutes
+      questionCount = set?.questions?.length || null
+    }
+    return {
+      key: stepKey,
+      label: step.label,
+      status: step.status,
+      durationMinutes,
+      questionCount,
+      attemptsUsed: stepAttempts.length,
+      secondChanceGranted: Boolean(step.secondChance?.granted),
+      submittedAt: latest?.submittedAt || step.submittedAt || null,
+      activeAttempt: active
+        ? {
+            id: String(active._id),
+            attempt: active.attempt,
+            expiresAt: active.expiresAt,
+            answers: active.answers || [],
+          }
+        : null,
+      latestSubmission: latest
+        ? { submittedAt: latest.submittedAt, late: Boolean(latest.late), attempt: latest.attempt }
+        : null,
+    }
+  }))
+
+  const current = steps.find((step) => ['ready', 'in_progress'].includes(step.status)) || null
   res.json({
     credentialsApproved: application.review?.credentials?.status === 'approved',
-    examStatus: exam.status || 'locked',
-    setKey: exam.setKey || set?.setKey || '',
-    setTitle: set?.title || '',
-    usingPlaceholder: !exam.exam && (exam.setKey || set?.setKey) === defaultSetKey(),
-    questionCount: set?.questions.length || null,
-    secondChanceGranted: Boolean(exam.secondChance?.granted),
-    attemptsUsed: attempts.length,
-    passingPercent,
-    durationMinutes,
-    activeAttempt: active
-      ? {
-          id: String(active._id),
-          attempt: active.attempt,
-          expiresAt: active.expiresAt,
-          answers: active.answers || [],
-        }
-      : null,
-    latestResult: latest
-      ? {
-          attempt: latest.attempt,
-          score: latest.score,
-          total: latest.total,
-          passed: latest.passed,
-          submittedAt: latest.submittedAt,
-          late: Boolean(latest.late),
-        }
-      : null,
+    examStatus: application.review?.exam?.status || 'locked',
+    pipelineStatus: steps.every((step) => step.status === 'passed')
+      ? 'passed'
+      : steps.some((step) => ['ready', 'in_progress'].includes(step.status))
+        ? 'in_progress'
+        : 'locked',
+    currentStep: current?.key || null,
+    steps,
   })
 }
 
@@ -311,20 +413,41 @@ export async function startExam(req, res) {
   ensureApplicationOpen(application)
 
   const exam = application.review?.exam || {}
-  if (application.review?.credentials?.status !== 'approved' || !['ready', 'in_progress'].includes(exam.status)) {
+  if (application.review?.credentials?.status !== 'approved') {
     throw new ApiError(403, 'Your exam is not open yet. Wait for HR to approve your credentials.')
   }
 
-  let attempt = await ExamAttempt.findOne({ application: application._id, submittedAt: null }).sort({ attempt: -1 })
+  const steps = pipelineSteps(application)
+  const step = steps.find((candidate) => ['ready', 'in_progress'].includes(candidate.status))
+  if (!step) throw new ApiError(403, 'The next exam step is not ready yet.')
+  const requestedStep = req.body?.step
+  if (requestedStep && requestedStep !== step.key) {
+    throw new ApiError(403, `Complete the ${step.label} exam before this step.`)
+  }
+
+  const stepQuery = step.key === 'role'
+    ? { $in: ['role', 'legacy'] }
+    : step.key
+  let attempt = await ExamAttempt.findOne({
+    application: application._id,
+    step: stepQuery,
+    submittedAt: null,
+  }).sort({ attempt: -1 })
   if (!attempt) {
-    if ((exam.attempts?.length || 0) >= MAX_ATTEMPTS) {
-      throw new ApiError(403, 'You have used both exam attempts. HR will decide the next step.')
+    const stepAttempts = await ExamAttempt.countDocuments({
+      application: application._id,
+      step: stepQuery,
+    })
+    if (stepAttempts >= MAX_ATTEMPTS) {
+      throw new ApiError(403, `You have used both attempts for the ${step.label} exam.`)
     }
-    if (exam.attempts?.length === 1 && !exam.secondChance?.granted) {
-      throw new ApiError(403, 'Your exam was submitted. HR will review it before any retake is offered.')
+    if (stepAttempts === 1 && !step.secondChance?.granted) {
+      throw new ApiError(403, 'This step was submitted. HR will review it before a retake is offered.')
     }
 
-    const set = await setForApplication(application)
+    const set = step.exam
+      ? await setForAttempt({ exam: step.exam, setKey: step.setKey, setVersion: step.setVersion })
+      : await setForApplication(application)
     if (!set) throw new ApiError(500, 'The question set for this exam is no longer available.')
     const now = new Date()
     const settings = examSettings()
@@ -333,9 +456,10 @@ export async function startExam(req, res) {
     attempt = await ExamAttempt.create({
       application: application._id,
       user: application.user,
-      attempt: (exam.attempts?.length || 0) + 1,
-      exam: exam.exam || undefined,
-      examVersion: exam.examVersion || undefined,
+      step: step.key,
+      attempt: stepAttempts + 1,
+      exam: step.exam || undefined,
+      examVersion: step.examVersion || undefined,
       setKey: set.setKey,
       setVersion: set.version,
       startedAt: now,
@@ -343,8 +467,16 @@ export async function startExam(req, res) {
       answers: Array(set.questions.length).fill(-1),
       total: set.questions.length,
     })
-    exam.attempts.push(attempt._id)
-    exam.status = 'in_progress'
+    if (exam.steps?.length) {
+      const liveStep = exam.steps.find((candidate) => candidate.key === step.key)
+      liveStep.attempts.push(attempt._id)
+      liveStep.status = 'in_progress'
+      exam.status = 'in_progress'
+      exam.currentStep = step.key
+    } else {
+      exam.attempts.push(attempt._id)
+      exam.status = 'in_progress'
+    }
     await application.save()
   }
 
@@ -354,9 +486,10 @@ export async function startExam(req, res) {
   res.json({
     attemptId: String(attempt._id),
     attempt: attempt.attempt,
+    step: step.key,
+    stepLabel: step.label,
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
-    passingPercent: set.passingPercent || examSettings().passingPercent,
     durationMinutes: set.durationMinutes || examSettings().durationMinutes,
     questions: publicQuestions(set),
     answers: attempt.answers || [],
@@ -369,10 +502,17 @@ export async function submitExam(req, res) {
   ensureApplicantOwner(req, application)
   ensureApplicationOpen(application)
 
-  const attempt = await ExamAttempt.findOne({
+  const attempts = await ExamAttempt.find({
     application: application._id,
     submittedAt: null,
   }).sort({ attempt: -1 })
+  const pipeline = pipelineSteps(application)
+  const currentKey = pipeline.find((step) => ['ready', 'in_progress'].includes(step.status))?.key
+  const attempt = attempts.find((item) =>
+    currentKey === 'role'
+      ? ['role', 'legacy'].includes(item.step)
+      : item.step === currentKey
+  ) || null
   if (!attempt) throw new ApiError(400, 'There is no exam in progress to submit.')
 
   const set = await setForAttempt(attempt)
@@ -397,20 +537,46 @@ export async function submitExam(req, res) {
   attempt.late = now > new Date(attempt.expiresAt)
   await attempt.save()
 
-  application.review.exam.status = result.passed ? 'passed' : 'failed'
-  application.review.exam.submittedAt = now
+  const liveExam = application.review.exam
+  if (liveExam.steps?.length) {
+    const liveStep = liveExam.steps.find((step) => step.key === attempt.step || (attempt.step === 'legacy' && step.key === 'role'))
+    if (liveStep) {
+      liveStep.status = result.passed ? 'passed' : 'failed'
+      liveStep.submittedAt = now
+    }
+    if (result.passed) {
+      const stepIndex = STEP_KEYS.indexOf(liveStep?.key)
+      const next = liveExam.steps.find((step) => step.key === STEP_KEYS[stepIndex + 1])
+      if (next) {
+        next.status = 'ready'
+        liveExam.currentStep = next.key
+        liveExam.status = 'in_progress'
+      } else {
+        liveExam.status = 'passed'
+        liveExam.currentStep = null
+      }
+    } else {
+      liveExam.status = 'failed'
+      liveExam.currentStep = liveStep?.key || liveExam.currentStep
+    }
+  } else {
+    liveExam.status = result.passed ? 'passed' : 'failed'
+    liveExam.submittedAt = now
+  }
   application.timeline.push({
     status: application.status,
-    note: `Exam submitted: ${result.score}/${result.total}${result.passed ? ' (passed)' : ' (not passed)'}.`,
+    note: `${STEP_LABELS[currentKey] || 'Exam'} exam submitted.`,
     at: now,
   })
   await application.save()
 
   res.json({
+    submitted: true,
+    step: currentKey,
+    stepLabel: STEP_LABELS[currentKey] || 'Exam',
     attempt: attempt.attempt,
-    score: result.score,
-    total: result.total,
-    passed: result.passed,
+    nextStepUnlocked: Boolean(result.passed && currentKey !== 'role'),
+    pipelineStatus: liveExam.status,
     submittedAt: attempt.submittedAt,
     late: attempt.late,
   })
@@ -429,7 +595,9 @@ export async function reviewAttempt(req, res) {
   const reviewer = attempt.reviewedBy
     ? await Admin.findById(attempt.reviewedBy).select('firstName lastName')
     : null
-  const secondChance = application.review?.exam?.secondChance || {}
+  const stepKey = attempt.step === 'legacy' ? 'role' : (attempt.step || 'role')
+  const step = pipelineSteps(application).find((candidate) => candidate.key === stepKey)
+  const secondChance = step?.secondChance || application.review?.exam?.secondChance || {}
   const settings = examSettings()
 
   res.json({
@@ -438,6 +606,8 @@ export async function reviewAttempt(req, res) {
     applicant: `${application.firstName} ${application.lastName}`.trim(),
     position: application.position,
     applicationStatus: application.status,
+    step: stepKey,
+    stepLabel: STEP_LABELS[stepKey] || 'Role-based',
     attempt: attempt.attempt,
     setKey: attempt.setKey,
     setVersion: attempt.setVersion,
@@ -486,23 +656,33 @@ export async function grantRetake(req, res) {
   const application = await Application.findById(attempt.application)
   if (!application) throw new ApiError(404, 'Application not found.')
   ensureApplicationOpen(application)
-  if (application.review?.exam?.secondChance?.granted) {
-    throw new ApiError(400, 'A second chance has already been granted.')
+  const stepKey = attempt.step === 'legacy' ? 'role' : (attempt.step || 'role')
+  const liveExam = application.review.exam
+  const liveStep = liveExam.steps?.find((step) => step.key === stepKey)
+  if (liveStep?.secondChance?.granted || (!liveStep && liveExam.secondChance?.granted)) {
+    throw new ApiError(400, 'A second chance has already been granted for this step.')
   }
 
   const byName = await actorName(req)
   const at = new Date()
-  application.review.exam.secondChance = {
+  const secondChance = {
     granted: true,
     by: req.auth.id,
     byName,
     at,
     note: cleanString(req.body?.note, 2000),
   }
-  application.review.exam.status = 'ready'
+  if (liveStep) {
+    liveStep.secondChance = secondChance
+    liveStep.status = 'ready'
+  } else {
+    liveExam.secondChance = secondChance
+  }
+  liveExam.status = 'ready'
+  liveExam.currentStep = stepKey
   application.timeline.push({
     status: application.status,
-    note: 'Second chance granted after a failed exam.',
+    note: `Second chance granted for the ${STEP_LABELS[stepKey]} exam.`,
     at,
     by: req.auth.id,
     byName,
@@ -521,6 +701,7 @@ export async function grantRetake(req, res) {
       firstName: application.firstName,
       position: application.position,
       examUrl: examUrlFor(application),
+      stepLabel: STEP_LABELS[stepKey],
     })
   } catch (error) {
     emailSent = false

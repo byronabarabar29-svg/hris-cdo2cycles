@@ -34,6 +34,20 @@ export async function ensureDatabase(models = []) {
 
   await Promise.all(models.map((Model) => Model.createIndexes()))
 
+  // The original attempt index allowed only one attempt number per application.
+  // The three-step pipeline needs attempt numbers to be unique per step.
+  const ExamAttempt = models.find((Model) => Model.collection.name === 'examattempts')
+  if (ExamAttempt) {
+    const indexes = await ExamAttempt.collection.indexes()
+    if (indexes.some((index) => index.name === 'application_1_attempt_1')) {
+      await ExamAttempt.collection.dropIndex('application_1_attempt_1')
+    }
+    await ExamAttempt.updateMany(
+      { step: { $exists: false } },
+      { $set: { step: 'legacy' } }
+    )
+  }
+
   return { database: mongoose.connection.name, created }
 }
 

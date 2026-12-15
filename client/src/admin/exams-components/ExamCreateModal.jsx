@@ -11,6 +11,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
   const [roles, setRoles] = useState([])
   const [ai, setAi] = useState({ configured: false })
   const [selectedKey, setSelectedKey] = useState('')
+  const [kind, setKind] = useState('role')
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -61,12 +62,13 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
   const hasDraft = Boolean(selected?.draftId)
 
   const create = async () => {
-    if (!selected || hasDraft) return
+    if (kind === 'role' && (!selected || hasDraft)) return
     setBusy(true)
     setError('')
     try {
       const exam = await api.createExam({
-        roleLabel: selected.roleLabel,
+        kind,
+        roleLabel: kind === 'role' ? selected?.roleLabel : undefined,
         title: title.trim() || undefined,
       })
       onCreated(exam)
@@ -104,6 +106,21 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
       </div>
 
       <div className="admin-modal__form">
+        <div className="admin-modal__field">
+          <label htmlFor="exam-create-kind">Exam type (required)</label>
+          <select
+            id="exam-create-kind"
+            value={kind}
+            onChange={(event) => {
+              setKind(event.target.value)
+              setError('')
+            }}
+          >
+            <option value="general">General exam</option>
+            <option value="iq">IQ exam</option>
+            <option value="role">Role-based exam</option>
+          </select>
+        </div>
         {rolesState === 'loading' && <p className="admin-modal__intro">Loading roles…</p>}
 
         {rolesState === 'error' && (
@@ -116,11 +133,35 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
           </div>
         )}
 
-        {rolesState === 'ready' && roles.length === 0 && (
+        {kind !== 'role' && rolesState !== 'error' && (
+          <>
+            <div className="admin-modal__field">
+              <label htmlFor="exam-create-title-global">Exam title (optional)</label>
+              <input
+                id="exam-create-title-global"
+                type="text"
+                value={title}
+                maxLength={160}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder={kind === 'general' ? 'General exam' : 'IQ exam'}
+              />
+            </div>
+            {error && <p role="alert" className="m-0 text-sm text-(--danger)">{error}</p>}
+            <div className="admin-modal__actions">
+              <button type="button" className="admin-modal__btn admin-modal__btn--ghost" onClick={close}>Cancel</button>
+              <button type="button" className="admin-modal__btn" onClick={create} disabled={busy}>
+                <LuPlus aria-hidden="true" />
+                {busy ? 'Creating…' : `Create ${kind === 'general' ? 'General' : 'IQ'} exam`}
+              </button>
+            </div>
+          </>
+        )}
+
+        {kind === 'role' && rolesState === 'ready' && roles.length === 0 && (
           <p className="admin-modal__intro">No roles are available yet. Post a job first, then create its exam.</p>
         )}
 
-        {rolesState === 'ready' && roles.length > 0 && (
+        {kind === 'role' && rolesState === 'ready' && roles.length > 0 && (
           <>
             <div className="admin-modal__field">
               <label htmlFor="exam-create-role">Role (required)</label>
