@@ -19,6 +19,12 @@ import {
   badgeForStatus,
   nextApplicationStage,
 } from '../applications-components/ApplicationTimeline'
+import { FaMinimize } from "react-icons/fa6";
+import { FaHandPaper } from "react-icons/fa";
+import { FaExpandAlt } from "react-icons/fa";
+
+
+
 
 const statuses = [
   'All',
@@ -213,23 +219,10 @@ export const ApplicationRemarks = ({ application, floating = false }) => {
       aria-labelledby="application-remarks-title"
     >
       <div className="admin-remarks__head">
-        <div>
+        <div className='flex items-center justify-evenly gap-15'>
           <h2 id="application-remarks-title" className="admin-remarks__title">Application remarks</h2>
-          {!minimized && <p className="admin-remarks__privacy">Private to HR staff</p>}
-        </div>
-        {floating && (
+          {floating && (
           <div className="admin-remarks__controls">
-            <button
-              type="button"
-              className="admin-remarks__minimize"
-              aria-label={minimized ? 'Restore remarks window' : 'Minimize remarks window'}
-              aria-expanded={!minimized}
-              aria-controls={!minimized ? 'application-remarks-content' : undefined}
-              title={minimized ? 'Restore remarks window' : 'Minimize remarks window'}
-              onClick={() => setMinimized((value) => !value)}
-            >
-              {minimized ? 'Restore' : 'Minimize'}
-            </button>
             <button
               type="button"
               className="admin-remarks__move"
@@ -242,10 +235,22 @@ export const ApplicationRemarks = ({ application, floating = false }) => {
               onLostPointerCapture={finishMove}
               onKeyDown={moveByKeyboard}
             >
-              Move
+              <FaHandPaper />
+            </button>
+            <button
+              type="button"
+              className="admin-remarks__minimize"
+              aria-label={minimized ? 'Restore remarks window' : 'Minimize remarks window'}
+              aria-expanded={!minimized}
+              aria-controls={!minimized ? 'application-remarks-content' : undefined}
+              title={minimized ? 'Restore remarks window' : 'Minimize remarks window'}
+              onClick={() => setMinimized((value) => !value)}
+            >
+              {minimized ? <FaExpandAlt /> : <FaMinimize />}
             </button>
           </div>
         )}
+        </div>
       </div>
       {!minimized && (
         <div id="application-remarks-content">
