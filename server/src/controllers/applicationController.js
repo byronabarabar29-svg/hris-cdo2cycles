@@ -130,35 +130,68 @@ export async function createApplication(req, res) {
     throw new ApiError(400, 'Please confirm that you agree to the privacy notice before applying.')
   }
 
-  const selected = Array.isArray(body.positions) ? body.positions : []
-  const roleNames = (selected.length ? selected : [body.position])
-    .map((value) => cleanString(value, 120))
-    .filter(Boolean)
-  const uniqueRoles = [...new Set(roleNames.map(roleKey))]
-  if (!uniqueRoles.length) throw new ApiError(400, 'Please choose at least one position to apply for.')
-  if (uniqueRoles.length > MAX_APPLICATIONS_PER_USER) {
-    throw new ApiError(400, `You can apply for up to ${MAX_APPLICATIONS_PER_USER} roles at a time.`)
-  }
-
-  // Public apply uses real open job postings, not free-text roles. A job may
-  // appear more than once (different listings/locations), so duplicate picks
-  // are rejected by title and never create duplicate applications.
+  const submittedJobs = Array.isArray(body.jobs)
+    ? body.jobs
+    : body.jobs
+      ? [body.jobs]
+      : body.job
+        ? [body.job]
+        : []
+  const jobIds = submittedJobs.map((value) => cleanString(value, 40)).filter(Boolean)
   const roles = []
-  for (const key of uniqueRoles) {
+
+  if (jobIds.length) {
+    if (jobIds.length > MAX_APPLICATIONS_PER_USER) {
+      throw new ApiError(400, `You can apply for up to ${MAX_APPLICATIONS_PER_USER} roles at a time.`)
+    }
+    if (jobIds.some((id) => !mongoose.isValidObjectId(id))) {
+      throw new ApiError(400, 'One of the selected roles is invalid.')
+    }
+
+    const uniqueJobIds = [...new Set(jobIds)]
+    if (uniqueJobIds.length > MAX_APPLICATIONS_PER_USER) {
+      throw new ApiError(400, `You can apply for up to ${MAX_APPLICATIONS_PER_USER} roles at a time.`)
+    }
     const matches = await Job.find({
-      status: 'Open',
-      position: { $regex: new RegExp(`^${escapeRegex(key)}$`, 'i') },
-    })
-      .sort({ title: 1, _id: 1 })
-      .limit(2)
-      .select('_id title')
-    if (!matches.length) {
-      throw new ApiError(400, `"${key}" is not open for applications right now.`)
+      _id: { $in: uniqueJobIds },
+      status: 'open',
+    }).select('_id title')
+
+    if (matches.length !== uniqueJobIds.length) {
+      throw new ApiError(400, 'One or more selected roles are no longer open for applications.')
     }
-    if (matches.length > 1) {
-      throw new ApiError(400, `There is more than one open listing for "${key}". Please contact HR.`)
+    for (const match of matches) {
+      roles.push({ job: match._id, position: match.title })
     }
-    roles.push({ job: matches[0]._id, position: matches[0].title })
+  } else {
+    const selected = Array.isArray(body.positions) ? body.positions : []
+    const roleNames = (selected.length ? selected : [body.position])
+      .map((value) => cleanString(value, 120))
+      .filter(Boolean)
+    const uniqueRoles = [...new Set(roleNames.map(roleKey))]
+    if (!uniqueRoles.length) throw new ApiError(400, 'Please choose at least one position to apply for.')
+    if (uniqueRoles.length > MAX_APPLICATIONS_PER_USER) {
+      throw new ApiError(400, `You can apply for up to ${MAX_APPLICATIONS_PER_USER} roles at a time.`)
+    }
+
+    // Public apply also accepts role titles for API and legacy form callers.
+    // Duplicate listings are rejected by title instead of creating duplicates.
+    for (const key of uniqueRoles) {
+      const matches = await Job.find({
+        status: 'open',
+        title: { $regex: new RegExp(`^${escapeRegex(key)}$`, 'i') },
+      })
+        .sort({ title: 1, _id: 1 })
+        .limit(2)
+        .select('_id title')
+      if (!matches.length) {
+        throw new ApiError(400, `"${key}" is not open for applications right now.`)
+      }
+      if (matches.length > 1) {
+        throw new ApiError(400, `There is more than one open listing for "${key}". Please contact HR.`)
+      }
+      roles.push({ job: matches[0]._id, position: matches[0].title })
+    }
   }
 
   // Signed-in applicants use their own account; public applicants get a
@@ -371,26 +404,28 @@ export async function markApplicationInReview(req, res) {
 }
 
 export async function advanceApplicationStage(req, res) {
-  const status = cleanString(req.body.status, 40)
-  const allowed = ['Interview', 'Offer', 'Hired']
-  if (!allowed.includes(status)) {
-    throw new ApiError(400, 'Choose a valid next hiring step.')
-  }
-
   const application = await Application.findById(req.params.id)
   if (!application) throw new ApiError(404, 'Application not found.')
 
   const current = APPLICATION_PIPELINE.indexOf(application.status)
-  const next = APPLICATION_PIPELINE.indexOf(status)
-  if (current === -1 || next !== current + 1) {
-    throw new ApiError(400, `This application cannot move to ${status} from ${application.status}.`)
+  if (current === -1) {
+    throw new ApiError(400, `This application cannot proceed from ${application.status}.`)
+  }
+  if (current === APPLICATION_PIPELINE.length - 1) {
+    throw new ApiError(400, 'This application is already at the final hiring stage.')
+  }
+
+  const nextStatus = APPLICATION_PIPELINE[current + 1]
+  const requestedStatus = cleanString(req.body.status, 40)
+  const status = requestedStatus || nextStatus
+  if (status !== nextStatus) {
+    throw new ApiError(
+      400,
+      `This application can only proceed to ${nextStatus} from ${application.status}.`
+    )
   }
 
   const note = cleanString(req.body.note, 2000)
-  if (status === 'Hired' && !note) {
-    throw new ApiError(400, 'Add a short note before marking this applicant as hired.')
-  }
-
   const staff = await actingStaff(req)
   moveToStage(application, status, staff, note)
   await application.save()
@@ -515,8 +550,8 @@ export async function updateMyPosition(req, res) {
   if (!position) throw new ApiError(400, 'Choose a position.')
 
   const job = await Job.findOne({
-    status: 'Open',
-    position: { $regex: new RegExp(`^${escapeRegex(position)}$`, 'i') },
+    status: 'open',
+    title: { $regex: new RegExp(`^${escapeRegex(position)}$`, 'i') },
   }).select('_id title')
   if (!job) throw new ApiError(400, `"${position}" is not open for applications right now.`)
 

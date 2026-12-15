@@ -6,7 +6,7 @@ export const applicationStages = [
   'New',
   'In review',
   'Interview',
-  'BG Checking',
+  'Background checking',
   'Requirements',
   'Offer',
   'Hired',

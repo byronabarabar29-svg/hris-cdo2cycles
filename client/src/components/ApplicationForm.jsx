@@ -312,7 +312,6 @@ export const ApplicationForm = ({ job, error }) => {
                 {item.title}
               </option>
             ))}
-            <option value="General application">General application</option>
           </select>
         </div>
       ) : (
