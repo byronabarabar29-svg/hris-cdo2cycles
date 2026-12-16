@@ -121,6 +121,7 @@ export const AdminExams = () => {
   const { user } = useSession()
   const canManageExams = isManager(user)
   const attemptParam = searchParams.get('attempt')
+  const activeTab = attemptParam || searchParams.get('tab') === 'attempts' ? 'attempts' : 'exams'
   const dialogRef = useRef(null)
   const triggerRef = useRef(null)
 
@@ -287,7 +288,21 @@ export const AdminExams = () => {
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
+        next.set('tab', 'attempts')
         next.set('attempt', attemptId)
+        return next
+      },
+      { replace: true }
+    )
+  }
+
+  const setActiveTab = (tab) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('attempt')
+        if (tab === 'attempts') next.set('tab', 'attempts')
+        else next.delete('tab')
         return next
       },
       { replace: true }
@@ -447,7 +462,7 @@ export const AdminExams = () => {
               <span>{settings.durationMinutes}-minute time limit</span>
             </div>
           )}
-          <div className="exam-page__actions">
+          {activeTab === 'exams' && <div className="exam-page__actions">
             <button type="button" className={primaryButtonClass} onClick={() => setCreateOpen(true)}>
               <LuPlus aria-hidden="true" /> Create exam
             </button>
@@ -458,10 +473,34 @@ export const AdminExams = () => {
             >
               <LuFileJson aria-hidden="true" /> Import exam
             </button>
-          </div>
+          </div>}
         </div>
       </div>
 
+      <nav className="exam-tabs" aria-label="Exam page sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'attempts'}
+          className={activeTab === 'attempts' ? 'is-active' : ''}
+          onClick={() => setActiveTab('attempts')}
+        >
+          Attempts
+          {loadState === 'ready' && <span>{counts.total}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'exams'}
+          className={activeTab === 'exams' ? 'is-active' : ''}
+          onClick={() => setActiveTab('exams')}
+        >
+          Exams
+          {examSetsState === 'ready' && <span>{examSets.length}</span>}
+        </button>
+      </nav>
+
+      {activeTab === 'exams' && (
       <section aria-labelledby="exam-sets-heading" className="exam-page__sets">
         <div className="exam-page__toolbar">
           <div className="exam-page__toolbar-head">
@@ -635,6 +674,7 @@ export const AdminExams = () => {
           </div>
         )}
       </section>
+      )}
 
       <ExamCreateModal
         open={createOpen}
@@ -664,6 +704,8 @@ export const AdminExams = () => {
         }}
       />
 
+      {activeTab === 'attempts' && (
+        <>
       <section aria-label="Exam summary" className="exam-page__stats">
         {summary.map((item) => (
           <div key={item.label} className="exam-page__stat">
@@ -814,6 +856,8 @@ export const AdminExams = () => {
           </div>
         )}
       </section>
+        </>
+      )}
 
       {attemptParam && (
         <dialog
