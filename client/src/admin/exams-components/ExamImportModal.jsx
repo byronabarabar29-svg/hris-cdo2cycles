@@ -12,7 +12,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
   const [rolesState, setRolesState] = useState('loading')
   const [roles, setRoles] = useState(EMPTY_ROLES)
   const [selectedKey, setSelectedKey] = useState('')
-  const [kind, setKind] = useState('role')
+  const [kind, setKind] = useState('general')
   const [title, setTitle] = useState('')
   const [format, setFormat] = useState('')
   const [fileName, setFileName] = useState('')
@@ -26,6 +26,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
   useEffect(() => {
     if (!open || !dialogRef.current) return undefined
     if (!dialogRef.current.open) dialogRef.current.showModal()
+    setKind('general')
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     setFormat('')

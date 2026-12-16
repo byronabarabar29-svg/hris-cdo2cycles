@@ -11,7 +11,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
   const [roles, setRoles] = useState([])
   const [ai, setAi] = useState({ configured: false })
   const [selectedKey, setSelectedKey] = useState('')
-  const [kind, setKind] = useState('role')
+  const [kind, setKind] = useState('general')
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -19,6 +19,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
 
   useEffect(() => {
     if (!open || !dialogRef.current) return undefined
+    setKind('general')
     if (!dialogRef.current.open) dialogRef.current.showModal()
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'

@@ -123,6 +123,21 @@ const examStepSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const roleExamAccessSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ['locked', 'pending_review', 'approved'],
+      default: 'locked',
+    },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+    byName: { type: String, trim: true, maxlength: 160 },
+    at: { type: Date },
+    note: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: false }
+)
+
 examStateSchema.add({
   currentStep: {
     type: String,
@@ -130,6 +145,7 @@ examStateSchema.add({
     default: null,
   },
   steps: { type: [examStepSchema], default: () => [] },
+  roleExamAccess: { type: roleExamAccessSchema, default: () => ({ status: 'locked' }) },
 })
 
 const reviewSchema = new mongoose.Schema(

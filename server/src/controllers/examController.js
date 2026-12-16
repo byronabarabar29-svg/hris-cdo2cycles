@@ -197,6 +197,7 @@ export async function allowExam(req, res) {
 
   exam.status = 'ready'
   exam.currentStep = 'general'
+  exam.roleExamAccess = { status: 'locked' }
   exam.steps = STEP_KEYS.map((key, index) => {
     const published = resolved[key]
     return {
@@ -238,6 +239,87 @@ export async function allowExam(req, res) {
     message: emailSent
       ? 'Exam access allowed. The applicant was notified by email.'
       : 'Exam access allowed. The email could not be sent, but the exam is open in the portal.',
+  })
+}
+
+/** HR unlocks the Role-based step only after the IQ exam has passed. */
+export async function allowRoleExam(req, res) {
+  const application = await findApplication(req.params.id)
+  ensureApplicationOpen(application)
+
+  if (application.review?.credentials?.status !== 'approved') {
+    throw new ApiError(400, 'Approve the credentials before allowing the Role-based exam.')
+  }
+
+  const exam = application.review?.exam
+  if (!exam) throw new ApiError(400, 'The applicant has not been allowed to take exams yet.')
+  const steps = pipelineSteps(application)
+  const general = steps.find((step) => step.key === 'general')
+  const iq = steps.find((step) => step.key === 'iq')
+  const role = steps.find((step) => step.key === 'role')
+  if (general?.status !== 'passed') {
+    throw new ApiError(400, 'The applicant must pass the General exam first.')
+  }
+
+  const iqAttempt = await ExamAttempt.findOne({
+    application: application._id,
+    step: 'iq',
+    submittedAt: { $ne: null },
+  }).sort({ attempt: -1 })
+  if (!iqAttempt?.passed && iq?.status !== 'passed') {
+    throw new ApiError(400, 'The applicant must pass the IQ exam before Role-based access can be approved.')
+  }
+
+  if (exam.roleExamAccess?.status === 'approved' ||
+      ['ready', 'in_progress', 'submitted', 'passed', 'failed'].includes(role?.status)) {
+    return res.json({
+      application: application.toJSON(),
+      emailSent: false,
+      message: 'The Role-based exam is already unlocked.',
+    })
+  }
+
+  const byName = await actorName(req)
+  const at = new Date()
+  exam.roleExamAccess = {
+    status: 'approved',
+    by: req.auth.id,
+    byName,
+    at,
+    note: cleanString(req.body?.note, 2000),
+  }
+  const liveRole = exam.steps?.find((step) => step.key === 'role')
+  if (liveRole) liveRole.status = 'ready'
+  exam.status = 'in_progress'
+  exam.currentStep = 'role'
+  application.timeline.push({
+    status: application.status,
+    note: 'Role-based exam approved and unlocked by HR.',
+    at,
+    by: req.auth.id,
+    byName,
+  })
+  await application.save()
+
+  let emailSent = true
+  try {
+    await sendExamReadyEmail({
+      to: application.email,
+      firstName: application.firstName,
+      position: application.position,
+      examUrl: examUrlFor(application),
+    })
+  } catch (error) {
+    emailSent = false
+    console.error(`Role-exam-ready email failed: ${error.message}`)
+  }
+
+  res.json({
+    application: application.toJSON(),
+    emailSent,
+    message: emailSent
+      ? 'Role-based exam approved. The applicant was notified by email.'
+      : 'Role-based exam approved. The email could not be sent, but it is open in the portal.',
   })
 }
 
@@ -393,6 +475,28 @@ export async function getApplicantExam(req, res) {
   }))
 
   const current = steps.find((step) => ['ready', 'in_progress'].includes(step.status)) || null
+  const roleAccess = application.review?.exam?.roleExamAccess || {}
+  const general = steps.find((step) => step.key === 'general')
+  const iq = steps.find((step) => step.key === 'iq')
+  const role = steps.find((step) => step.key === 'role')
+  const roleAlreadyUnlocked = role && ['ready', 'in_progress', 'submitted', 'passed', 'failed'].includes(role.status)
+  const awaitingRoleApproval = Boolean(
+    iq?.status === 'passed' &&
+    role?.status === 'locked' &&
+    roleAccess.status !== 'approved'
+  )
+  const awaitingHrReviewForStep = iq?.submittedAt && iq.status === 'passed' && awaitingRoleApproval
+    ? 'iq'
+    : null
+  const canStartGeneral = Boolean(
+    general?.status === 'ready' || general?.status === 'in_progress'
+  )
+  const canStartIq = Boolean(iq?.status === 'ready' || iq?.status === 'in_progress')
+  const canStartRole = Boolean(
+    roleAccess.status === 'approved' &&
+    (role?.status === 'ready' || role?.status === 'in_progress')
+  )
+  const next = steps.find((step) => ['ready', 'in_progress'].includes(step.status))
   res.json({
     credentialsApproved: application.review?.credentials?.status === 'approved',
     examStatus: application.review?.exam?.status || 'locked',
@@ -402,6 +506,20 @@ export async function getApplicantExam(req, res) {
         ? 'in_progress'
         : 'locked',
     currentStep: current?.key || null,
+    nextStep: next?.key || (awaitingRoleApproval ? 'role' : null),
+    roleExamAccess: {
+      status: roleAlreadyUnlocked && roleAccess.status === 'locked'
+        ? 'approved'
+        : roleAccess.status || 'locked',
+      byName: roleAccess.byName || '',
+      at: roleAccess.at || null,
+      note: roleAccess.note || '',
+    },
+    canStartGeneral,
+    canStartIq,
+    canStartRole,
+    awaitingRoleApproval,
+    awaitingHrReviewForStep,
     steps,
   })
 }
@@ -420,6 +538,14 @@ export async function startExam(req, res) {
   const steps = pipelineSteps(application)
   const step = steps.find((candidate) => ['ready', 'in_progress'].includes(candidate.status))
   if (!step) throw new ApiError(403, 'The next exam step is not ready yet.')
+  if (step.key === 'role') {
+    const roleAccess = exam.roleExamAccess
+    const roleWasPreserved = step.status === 'ready' ||
+      step.status === 'in_progress'
+    if (roleAccess?.status !== 'approved' && !roleWasPreserved) {
+      throw new ApiError(403, 'The Role-based exam is locked until HR approves it.')
+    }
+  }
   const requestedStep = req.body?.step
   if (requestedStep && requestedStep !== step.key) {
     throw new ApiError(403, `Complete the ${step.label} exam before this step.`)
@@ -547,7 +673,19 @@ export async function submitExam(req, res) {
     if (result.passed) {
       const stepIndex = STEP_KEYS.indexOf(liveStep?.key)
       const next = liveExam.steps.find((step) => step.key === STEP_KEYS[stepIndex + 1])
-      if (next) {
+      if (liveStep?.key === 'iq' && next?.key === 'role') {
+        const roleWasAlreadyUnlocked = ['ready', 'in_progress', 'submitted', 'passed', 'failed'].includes(next.status)
+        if (!roleWasAlreadyUnlocked) {
+          next.status = 'locked'
+          liveExam.roleExamAccess = liveExam.roleExamAccess || {}
+          liveExam.roleExamAccess.status = 'pending_review'
+          liveExam.currentStep = 'role'
+          liveExam.status = 'in_progress'
+        } else {
+          liveExam.currentStep = 'role'
+          liveExam.status = 'in_progress'
+        }
+      } else if (next) {
         next.status = 'ready'
         liveExam.currentStep = next.key
         liveExam.status = 'in_progress'
@@ -575,7 +713,14 @@ export async function submitExam(req, res) {
     step: currentKey,
     stepLabel: STEP_LABELS[currentKey] || 'Exam',
     attempt: attempt.attempt,
-    nextStepUnlocked: Boolean(result.passed && currentKey !== 'role'),
+    nextStepUnlocked: Boolean(
+      result.passed &&
+      currentKey === 'general'
+    ),
+    nextStep: result.passed
+      ? (currentKey === 'general' ? 'iq' : currentKey === 'iq' ? 'role' : null)
+      : null,
+    awaitingHrReview: Boolean(result.passed && currentKey === 'iq'),
     pipelineStatus: liveExam.status,
     submittedAt: attempt.submittedAt,
     late: attempt.late,
@@ -599,6 +744,7 @@ export async function reviewAttempt(req, res) {
   const step = pipelineSteps(application).find((candidate) => candidate.key === stepKey)
   const secondChance = step?.secondChance || application.review?.exam?.secondChance || {}
   const settings = examSettings()
+  const roleExamAccess = application.review?.exam?.roleExamAccess || { status: 'locked' }
 
   res.json({
     id: String(attempt._id),
@@ -627,6 +773,18 @@ export async function reviewAttempt(req, res) {
     secondChance: secondChance.granted
       ? { byName: secondChance.byName || 'HR', at: secondChance.at || null }
       : null,
+    roleExamAccess: {
+      status: roleExamAccess.status || 'locked',
+      byName: roleExamAccess.byName || '',
+      at: roleExamAccess.at || null,
+      note: roleExamAccess.note || '',
+    },
+    canApproveRoleExam: Boolean(
+      stepKey === 'iq' &&
+      attempt.submittedAt &&
+      attempt.passed &&
+      roleExamAccess.status !== 'approved'
+    ),
     canGrantRetake: Boolean(
       attempt.submittedAt &&
         !attempt.passed &&

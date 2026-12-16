@@ -108,7 +108,7 @@ export async function listExamRoles(req, res) {
 /** All exam definitions, newest version per role first. */
 export async function listExams(req, res) {
   const [exams, attemptRefs, pinnedRefs] = await Promise.all([
-    Exam.find().sort({ roleLabel: 1, version: -1 }).lean(),
+    Exam.find().lean(),
     ExamAttempt.distinct('exam'),
     Application.distinct('review.exam.exam'),
   ])
@@ -123,11 +123,18 @@ export async function listExams(req, res) {
     [...attemptRefs, ...pinnedRefs].filter(Boolean).map((id) => String(id))
   )
 
-  const items = exams.map((exam) => ({
-    ...summaryOf(exam),
-    roleDraftId: draftByRole.get(exam.roleKey) || null,
-    inUse: usedIds.has(String(exam._id)),
-  }))
+  const kindOrder = { general: 0, iq: 1, role: 2 }
+  const items = exams
+    .map((exam) => ({
+      ...summaryOf(exam),
+      roleDraftId: draftByRole.get(exam.roleKey) || null,
+      inUse: usedIds.has(String(exam._id)),
+    }))
+    .sort((a, b) =>
+      (kindOrder[a.kind] ?? 2) - (kindOrder[b.kind] ?? 2)
+      || String(a.roleLabel || '').localeCompare(String(b.roleLabel || ''))
+      || b.version - a.version
+    )
 
   res.json({
     ai: aiStatus(),
@@ -306,6 +313,7 @@ export async function createExamVersion(req, res) {
     .lean()
 
   const exam = await Exam.create({
+    kind: source.kind || 'role',
     roleKey: source.roleKey,
     roleLabel: source.roleLabel,
     title: source.title,

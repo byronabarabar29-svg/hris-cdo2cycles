@@ -19,6 +19,8 @@ import {
 import { ApplicationTimeline, badgeForStatus, nextApplicationStage } from './ApplicationTimeline'
 import { ApplicantCredentials } from './ApplicantCredentials'
 import { ApplicationRemarks } from '../pages/AdminApplications.jsx'
+import { useSession } from '../../layout/SessionGuard.jsx'
+import { isManager } from '../../utils/roles.js'
 import '../admin-modal.css'
 
 const extensionOf = (name) => String(name || '').split('.').pop().toLowerCase()
@@ -83,6 +85,8 @@ const ghostButtonClass =
 const Profile = () => {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { user } = useSession()
+  const canReviewExams = isManager(user)
   const [application, setApplication] = useState(null)
   const [applicant, setApplicant] = useState(null)
   const [credentialsLoading, setCredentialsLoading] = useState(false)
@@ -181,10 +185,10 @@ const Profile = () => {
   }, [activeDocumentKey, documents])
 
   const refreshReviewData = async (applicationId) => {
-    const [credentials, examAttempts] = await Promise.all([
-      api.getCredentialsReview(applicationId),
-      api.getExamAttempts(applicationId),
-    ])
+    const credentials = await api.getCredentialsReview(applicationId)
+    const examAttempts = canReviewExams
+      ? await api.getExamAttempts(applicationId)
+      : []
     setCredentialReview(credentials)
     setAttempts(examAttempts)
   }
@@ -864,6 +868,7 @@ const Profile = () => {
         />
       </div>
 
+      {canReviewExams && (
       <section
         aria-labelledby="exam-results-heading"
         className="mt-(--space-16) bg-(--surface) border border-(--border) rounded-(--radius-md) p-(--space-16) sm:p-(--space-24)"
@@ -943,6 +948,7 @@ const Profile = () => {
           </ul>
         )}
       </section>
+      )}
 
       <dialog
         ref={rejectDialogRef}

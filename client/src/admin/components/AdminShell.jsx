@@ -31,7 +31,9 @@ const navGroups = (user) => [
     label: 'Hiring',
     items: [
       { to: '/admin/applications', label: 'Applications', icon: LuUsers },
-      { to: '/admin/exams', label: 'Exams', icon: LuClipboardCheck },
+      ...(isManager(user)
+        ? [{ to: '/admin/exams', label: 'Exams', icon: LuClipboardCheck }]
+        : []),
       { to: '/admin/jobs', label: 'Jobs', icon: LuBriefcase },
     ],
   },

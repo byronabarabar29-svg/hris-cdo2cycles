@@ -116,6 +116,10 @@
   border-color: var(--success);
   background: var(--success-bg);
 }
+.exam-stepper__step.is-waiting {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
 .exam-stepper__step.is-locked {
   color: var(--muted);
   background: var(--surface-muted);
@@ -155,6 +159,29 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-16);
+}
+
+.exam-next-action {
+  display: grid;
+  flex: 1 1 280px;
+  gap: var(--space-8);
+  margin: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.exam-next-action strong {
+  color: var(--warning);
+  text-transform: uppercase;
+}
+
+.exam-next-action span {
+  color: var(--muted);
 }
 
 .exam-bar {

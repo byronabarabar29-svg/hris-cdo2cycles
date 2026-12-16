@@ -103,15 +103,15 @@ const router = createBrowserRouter([
               },
               {
                 path : 'exams',
-                lazy : lazyPage(() => import('./admin/pages/AdminExams.jsx'), 'AdminExams')
+                lazy : lazyPage(() => import('./admin/pages/AdminExams.jsx'), 'AdminExams', (page) => <SessionGuard allow="manager">{page}</SessionGuard>)
               },
               {
                 path : 'exams/:id/edit',
-                lazy : lazyPage(() => import('./admin/exams-components/ExamEditor.jsx'), 'ExamEditor')
+                lazy : lazyPage(() => import('./admin/exams-components/ExamEditor.jsx'), 'ExamEditor', (page) => <SessionGuard allow="manager">{page}</SessionGuard>)
               },
               {
                 path : 'exams/:id/review',
-                lazy : lazyPage(() => import('./admin/exams-components/ExamEditor.jsx'), 'ExamEditor')
+                lazy : lazyPage(() => import('./admin/exams-components/ExamEditor.jsx'), 'ExamEditor', (page) => <SessionGuard allow="manager">{page}</SessionGuard>)
               },
               {
                 path : 'jobs',

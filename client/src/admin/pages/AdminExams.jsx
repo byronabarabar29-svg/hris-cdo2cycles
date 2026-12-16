@@ -26,6 +26,12 @@ import '../admin-modal.css'
 import './AdminExams.css'
 
 const resultOptions = ['All', 'In progress', 'Passed', 'Not passed', 'Retake granted']
+const EXAM_KIND_ORDER = { general: 0, iq: 1, role: 2 }
+const EXAM_KIND_LABELS = {
+  general: 'General exam',
+  iq: 'IQ exam',
+  role: 'Role-based exams',
+}
 
 const formatDate = (value) =>
   value
@@ -249,10 +255,26 @@ export const AdminExams = () => {
     })
   }, [items, query, resultFilter])
 
-  const filteredExams = useMemo(
-    () => examSets.filter((exam) => examFilter === 'all' || exam.status === examFilter),
-    [examSets, examFilter]
-  )
+  const filteredExams = useMemo(() => {
+    const filtered = examSets.filter((exam) => examFilter === 'all' || exam.status === examFilter)
+    return [...filtered].sort((a, b) =>
+      (EXAM_KIND_ORDER[a.kind] ?? 2) - (EXAM_KIND_ORDER[b.kind] ?? 2)
+      || String(a.roleLabel || '').localeCompare(String(b.roleLabel || ''))
+      || b.version - a.version
+    )
+  }, [examSets, examFilter])
+
+  const groupedExams = useMemo(() => {
+    const groups = new Map()
+    for (const exam of filteredExams) {
+      const kind = exam.kind || 'role'
+      if (!groups.has(kind)) groups.set(kind, [])
+      groups.get(kind).push(exam)
+    }
+    return ['general', 'iq', 'role']
+      .filter((kind) => groups.has(kind))
+      .map((kind) => ({ kind, label: EXAM_KIND_LABELS[kind], exams: groups.get(kind) }))
+  }, [filteredExams])
 
   const summary = [
     { label: 'Attempts', value: counts.total, hint: 'Started or submitted' },
@@ -384,6 +406,23 @@ export const AdminExams = () => {
     }
   }
 
+  const approveRoleExam = async () => {
+    if (!detail?.canApproveRoleExam) return
+    setDetailBusy(true)
+    setDetailNotice(null)
+    try {
+      const data = await api.allowRoleExam(detail.applicationId)
+      const updated = await api.getExamReview(detail.id)
+      setDetail(updated)
+      setDetailNotice({ kind: 'success', text: data.message })
+      setReloadKey((key) => key + 1)
+    } catch (requestError) {
+      setDetailNotice({ kind: 'error', text: requestError.message })
+    } finally {
+      setDetailBusy(false)
+    }
+  }
+
   const submitted = Boolean(detail?.submittedAt)
   const stats = answerStats(detail)
   const percent = submitted && detail.total ? Math.round((detail.score / detail.total) * 100) : 0
@@ -426,7 +465,7 @@ export const AdminExams = () => {
       <section aria-labelledby="exam-sets-heading" className="exam-page__sets">
         <div className="exam-page__toolbar">
           <div className="exam-page__toolbar-head">
-            <h2 id="exam-sets-heading">Role exams</h2>
+            <h2 id="exam-sets-heading">Exam library</h2>
             <p className="exam-page__count">
               {examSetsState === 'ready'
                 ? `${filteredExams.length} of ${examSets.length} exam${examSets.length === 1 ? '' : 's'}`
@@ -486,92 +525,113 @@ export const AdminExams = () => {
         )}
 
         {examSetsState === 'ready' && filteredExams.length > 0 && (
-          <div className="exam-admin-table-wrap">
-            <table className="exam-admin-table exam-admin-table--exams">
-              <thead>
-                <tr>
-                  <th scope="col">Role</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Title</th>
-                  <th scope="col">Version</th>
-                  <th scope="col">Questions</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className="exam-admin-table__action">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredExams.map((exam) => {
-                  const isDraft = exam.status === 'draft'
-                  const canDelete = isDraft || canManageExams
-                  const deleteBlocked = !isDraft && exam.inUse
-                  return (
-                    <tr key={exam.id}>
-                      <td data-label="Role" className="exam-admin-table__applicant">
-                        <span className="block font-bold text-(--ink)">{exam.roleLabel}</span>
-                        <span className="block text-sm text-(--muted)">{exam.roleKey}</span>
-                      </td>
-                      <td data-label="Type">
-                        <span className="status status--info">{exam.kind === 'general' ? 'General' : exam.kind === 'iq' ? 'IQ' : 'Role-based'}</span>
-                      </td>
-                      <td data-label="Title">{exam.title}</td>
-                      <td data-label="Version">v{exam.version}</td>
-                      <td data-label="Questions">{exam.questionCount} of 50</td>
-                      <td data-label="Status">
-                        <span className={`status ${statusClassOf(exam.status)}`}>
-                          {examStatusLabel(exam.status)}
-                        </span>
-                      </td>
-                      <td className="exam-admin-table__action">
-                        <div className="exam-admin-table__actions">
-                          <Link
-                            to={isDraft ? `/admin/exams/${exam.id}/edit` : `/admin/exams/${exam.id}/review`}
-                            className={reviewButtonClass}
-                          >
-                            {isDraft ? 'Edit draft' : 'View'}
-                          </Link>
-                          {!isDraft &&
-                            (exam.roleDraftId ? (
-                              <Link
-                                to={`/admin/exams/${exam.roleDraftId}/edit`}
-                                className={reviewButtonClass}
-                                title="A draft for this role is already open."
-                              >
-                                Open draft
-                              </Link>
-                            ) : (
-                              <button
-                                type="button"
-                                className={reviewButtonClass}
-                                onClick={() => startNewVersion(exam)}
-                                disabled={examBusy === exam.id}
-                                aria-label={`Create a new draft version of ${exam.title} v${exam.version}`}
-                              >
-                                {examBusy === exam.id ? 'Creating…' : 'New version'}
-                              </button>
-                            ))}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              className={dangerButtonClass}
-                              onClick={() => removeExam(exam)}
-                              disabled={examBusy === exam.id || deleteBlocked}
-                              title={
-                                deleteBlocked
-                                  ? 'Linked to applicant records; keep it so past attempts and exam access stay reviewable.'
-                                  : undefined
-                              }
-                              aria-label={`Delete ${exam.title} v${exam.version}`}
-                            >
-                              <FaTrash  aria-hidden="true" /> {examBusy === exam.id ? 'Deleting…' : 'Delete'}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <div className="exam-library">
+            {groupedExams.map((group) => (
+              <section key={group.kind} className="exam-library__section" aria-labelledby={`exam-${group.kind}-heading`}>
+                <div className="exam-library__head">
+                  <h3 id={`exam-${group.kind}-heading`}>{group.label}</h3>
+                  <p>{group.exams.length} exam{group.exams.length === 1 ? '' : 's'}</p>
+                </div>
+                <div className="exam-admin-table-wrap">
+                  <table className="exam-admin-table exam-admin-table--exams">
+                    <thead>
+                      <tr>
+                        <th scope="col">{group.kind === 'role' ? 'Role' : 'Title'}</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Title</th>
+                        <th scope="col">Version</th>
+                        <th scope="col">Questions</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" className="exam-admin-table__action">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.exams.map((exam) => {
+                        const isDraft = exam.status === 'draft'
+                        const canDelete = isDraft || canManageExams
+                        const deleteBlocked = !isDraft && exam.inUse
+                        return (
+                          <tr key={exam.id}>
+                            <td data-label={group.kind === 'role' ? 'Role' : 'Exam'} className="exam-admin-table__applicant">
+                              <span className="block font-bold text-(--ink)">
+                                {group.kind === 'role' ? exam.roleLabel : exam.title}
+                              </span>
+                              {group.kind === 'role' && (
+                                <span className="block text-sm text-(--muted)">{exam.roleKey}</span>
+                              )}
+                            </td>
+                            <td data-label="Type">
+                              <span className="status status--info">
+                                {exam.kind === 'general' ? 'General exam' : exam.kind === 'iq' ? 'IQ exam' : 'Role-based exam'}
+                              </span>
+                            </td>
+                            <td data-label="Title">
+                              <span className="exam-admin-table__meta">
+                                <strong>{exam.title}</strong>
+                                <span>{exam.passingPercent}% pass · {exam.durationMinutes} min</span>
+                                <span>Updated {formatDate(exam.updatedAt || exam.createdAt)}</span>
+                              </span>
+                            </td>
+                            <td data-label="Version">v{exam.version}</td>
+                            <td data-label="Questions">{exam.questionCount} / 50</td>
+                            <td data-label="Status">
+                              <span className={`status ${statusClassOf(exam.status)}`}>{examStatusLabel(exam.status)}</span>
+                            </td>
+                            <td className="exam-admin-table__action">
+                              <div className="exam-admin-table__actions">
+                                <Link
+                                  to={isDraft ? `/admin/exams/${exam.id}/edit` : `/admin/exams/${exam.id}/review`}
+                                  className={reviewButtonClass}
+                                >
+                                  {isDraft ? 'Edit draft' : 'View'}
+                                </Link>
+                                {!isDraft &&
+                                  (exam.roleDraftId ? (
+                                    <Link
+                                      to={`/admin/exams/${exam.roleDraftId}/edit`}
+                                      className={reviewButtonClass}
+                                      title="A draft for this exam is already open."
+                                    >
+                                      Open draft
+                                    </Link>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className={reviewButtonClass}
+                                      onClick={() => startNewVersion(exam)}
+                                      disabled={examBusy === exam.id}
+                                      aria-label={`Create a new draft version of ${exam.title} v${exam.version}`}
+                                    >
+                                      {examBusy === exam.id ? 'Creating…' : 'New version'}
+                                    </button>
+                                  ))}
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    className={dangerButtonClass}
+                                    onClick={() => removeExam(exam)}
+                                    disabled={examBusy === exam.id || deleteBlocked}
+                                    title={deleteBlocked ? 'Linked to applicant records; keep it for review history.' : 'Delete this exam'}
+                                    aria-label={`Delete ${exam.title} v${exam.version}`}
+                                  >
+                                    <FaTrash aria-hidden="true" /> {examBusy === exam.id ? 'Deleting…' : 'Delete'}
+                                  </button>
+                                )}
+                              </div>
+                              {deleteBlocked && (
+                                <p className="exam-admin-table__blocked">
+                                  Cannot delete: linked to applicant records.
+                                </p>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ))}
           </div>
         )}
       </section>
@@ -630,7 +690,7 @@ export const AdminExams = () => {
       <section aria-labelledby="exam-attempts-heading">
         <div className="exam-page__toolbar">
           <div className="exam-page__toolbar-head">
-            <h2 id="exam-attempts-heading">Attempts</h2>
+            <h2 id="exam-attempts-heading">Attempts / results</h2>
             <p className="exam-page__count">{filtered.length} of {items.length} attempts</p>
           </div>
           <div className="exam-page__filters">
@@ -733,16 +793,18 @@ export const AdminExams = () => {
                       <td data-label="Submitted" className="exam-admin-table__date">
                         {formatDateTime(item.submittedAt)}
                       </td>
-                      <td className="exam-admin-table__action">
-                        <button
-                          type="button"
-                          data-attempt-id={item.id}
-                          className={reviewButtonClass}
-                          onClick={(event) => openAttempt(event, item.id)}
-                          aria-label={`Review exam attempt ${item.attempt} for ${item.applicant}`}
-                        >
-                          Review
-                        </button>
+                      <td className="exam-admin-table__action exam-attempt-table__action" data-label="Review">
+                        <div className="exam-admin-table__actions">
+                          <button
+                            type="button"
+                            data-attempt-id={item.id}
+                            className={reviewButtonClass}
+                            onClick={(event) => openAttempt(event, item.id)}
+                            aria-label={`Review exam attempt ${item.attempt} for ${item.applicant}`}
+                          >
+                            Review
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -956,6 +1018,29 @@ export const AdminExams = () => {
                       >
                         <LuClipboardCheck size={16} aria-hidden="true" />
                         {detailBusy ? 'Granting…' : 'Grant second chance'}
+                      </button>
+                    )}
+                    {detail.step === 'iq' && detail.roleExamAccess?.status === 'pending_review' && (
+                      <p className="exam-review-modal__approval-note">
+                        IQ is submitted and waiting for your role-exam approval decision.
+                      </p>
+                    )}
+                    {detail.step === 'iq' && detail.roleExamAccess?.status === 'approved' && (
+                      <p className="exam-review-modal__approval-note">
+                        Role-based exam unlocked
+                        {detail.roleExamAccess.at ? ` ${formatDateTime(detail.roleExamAccess.at)}` : ''}
+                        {detail.roleExamAccess.byName ? ` by ${detail.roleExamAccess.byName}` : ''}.
+                      </p>
+                    )}
+                    {detail.canApproveRoleExam && (
+                      <button
+                        type="button"
+                        className={primaryButtonClass}
+                        onClick={approveRoleExam}
+                        disabled={detailBusy}
+                      >
+                        <LuClipboardCheck size={16} aria-hidden="true" />
+                        {detailBusy ? 'Approving…' : 'Approve Role-based exam'}
                       </button>
                     )}
                   </div>

@@ -147,12 +147,12 @@ export const Exam = () => {
     if (phase === 'taking' && timeLeft === 0 && !busy) submitAnswers(answers, true)
   }, [phase, timeLeft, busy, answers])
 
-  const beginExam = async () => {
+  const beginExam = async (requestedStep) => {
     if (!application) return
     setBusy(true)
     setMessage('')
     try {
-      const started = await api.startExam(application._id, exam?.currentStep)
+      const started = await api.startExam(application._id, requestedStep || exam?.currentStep)
       applyStarted(started)
       setPhase('taking')
     } catch (requestError) {
@@ -224,6 +224,10 @@ export const Exam = () => {
   const awaitingReview = Boolean(currentStep?.latestSubmission) && !currentStep?.secondChanceGranted
   const canUseSecondChance = Boolean(currentStep?.secondChanceGranted) &&
     attemptsUsed < MAX_ATTEMPTS
+  const generalStep = steps.find((step) => step.key === 'general')
+  const iqStep = steps.find((step) => step.key === 'iq')
+  const roleStep = steps.find((step) => step.key === 'role')
+  const waitingForRoleApproval = Boolean(exam?.awaitingRoleApproval)
 
   if (phase === 'intro') {
     const locked = !exam?.credentialsApproved
@@ -303,12 +307,20 @@ export const Exam = () => {
               { key: 'iq', label: 'IQ', status: 'locked' },
               { key: 'role', label: 'Role-based', status: 'locked' },
             ]).map((step, index) => (
-              <li key={step.key} className={`exam-stepper__step is-${step.status}`}>
+              <li
+                key={step.key}
+                className={`exam-stepper__step ${
+                  step.key === 'role' && waitingForRoleApproval
+                    ? 'is-waiting'
+                    : `is-${step.status}`
+                }`}
+              >
                 <span className="exam-stepper__number">{index + 1}</span>
                 <div>
                   <strong>{step.label}</strong>
                   <span>
-                    {step.status === 'passed' ? 'Completed' :
+                    {step.key === 'role' && waitingForRoleApproval ? 'Waiting for HR approval' :
+                      step.status === 'passed' ? 'Completed' :
                       step.status === 'in_progress' ? 'In progress' :
                       step.status === 'ready' ? 'Ready' :
                       step.status === 'failed' ? 'Retake review' :
@@ -343,9 +355,22 @@ export const Exam = () => {
           {message && <p className="exam-message" role="status">{message}</p>}
           <div className="exam-intro__actions">
             {canTakeExam ? (
-              <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
-                {busy ? 'Opening exam…' : exam?.secondChanceGranted ? 'Use second chance' : 'Start exam'}
+              <button type="button" className="user-btn" onClick={() => beginExam(currentStep?.key)} disabled={busy}>
+                {busy
+                  ? 'Opening exam…'
+                  : exam?.secondChanceGranted
+                    ? `Use second chance (${currentStep?.label} exam)`
+                    : currentStep?.key === 'general'
+                      ? 'Start General exam'
+                      : currentStep?.key === 'iq'
+                        ? 'Start IQ exam'
+                        : 'Start Role-based exam'}
               </button>
+            ) : waitingForRoleApproval ? (
+              <p className="exam-next-action" role="status">
+                <strong>Waiting for HR review</strong>
+                <span>HR will review your IQ exam. The Role-based exam unlocks after HR approval.</span>
+              </p>
             ) : (
               <Link to={credentialsTo(id)} className="user-btn user-btn--ghost">
                 Review my credentials
@@ -518,8 +543,10 @@ export const Exam = () => {
           <h2 id="exam-next-heading" className="exam-section-heading">What happens next</h2>
         </div>
         <p className="user-subtitle">
-          {result?.nextStepUnlocked
-            ? 'The next exam step is ready. Continue when you are prepared.'
+          {result?.nextStepUnlocked && result?.nextStep === 'iq'
+            ? 'General exam complete. Your IQ exam is ready.'
+            : result?.awaitingHrReview
+              ? 'IQ exam submitted. Waiting for HR review before the Role-based exam can unlock.'
             : canUseSecondChance
               ? 'HR has granted your second chance. You can take the exam one more time.'
               : 'HR will review your answers and decide the next step. A second chance is only offered after a failed attempt.'}
@@ -530,8 +557,14 @@ export const Exam = () => {
             Back to dashboard
           </Link>
           {result?.nextStepUnlocked && (
-            <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
-              {busy ? 'Opening exam…' : 'Start next exam'}
+            <button type="button" className="user-btn" onClick={() => beginExam(result.nextStep)} disabled={busy}>
+              {busy
+                ? 'Opening exam…'
+                : result.nextStep === 'iq'
+                  ? 'Take IQ exam'
+                  : result.nextStep === 'role'
+                    ? 'Start Role-based exam'
+                    : 'Start next exam'}
             </button>
           )}
           {canUseSecondChance && (

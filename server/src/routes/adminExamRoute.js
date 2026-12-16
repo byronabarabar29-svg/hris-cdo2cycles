@@ -19,6 +19,7 @@ const router = Router()
 const managers = requireRole(...MANAGER_ROLES)
 
 router.use(requireAuth, requireStaff)
+router.use(managers)
 
 router.get('/roles', asyncHandler(listExamRoles))
 router.get('/exams', asyncHandler(listExams))

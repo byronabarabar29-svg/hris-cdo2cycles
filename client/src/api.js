@@ -202,6 +202,7 @@ export const api = {
   // Exam review (server-owned question sets; answers are graded on the API)
   approveCredentials: (id) => http.post(`/exams/applications/${id}/approve-credentials`),
   allowExam: (id) => http.post(`/exams/applications/${id}/allow-exam`),
+  allowRoleExam: (id) => http.post(`/exams/applications/${id}/allow-role-exam`),
   getCredentialsReview: (id) => http.get(`/exams/applications/${id}/credentials-review`),
   getExamAttempts: (id) => http.get(`/exams/applications/${id}/attempts`),
   listExamAttempts: () => http.get('/exams/attempts'),

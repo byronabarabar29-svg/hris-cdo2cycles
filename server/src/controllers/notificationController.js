@@ -77,13 +77,14 @@ async function buildNotifications(auth) {
 
   for (const attempt of exams) {
     const item = attempt.application
-    if (!item || !attempt.submittedAt) continue
-    const result = attempt.passed ? 'Passed' : 'Not passed'
+    if (!manager || !item || !attempt.submittedAt) continue
+    const step = attempt.step === 'legacy' ? 'role' : attempt.step
+    if (step !== 'role') continue
     items.push({
       id: `exam:${attempt._id}`,
       type: 'exam',
-      kind: 'Exam result',
-      text: `${nameOf(item)} scored ${attempt.score}/${attempt.total} (${result}) for ${item.position}.`,
+      kind: 'Role-based exam',
+      text: `${nameOf(item)} completed the Role-based exam for ${item.position}.`,
       at: attempt.submittedAt,
       to: `/admin/exams?attempt=${attempt._id}`,
     })

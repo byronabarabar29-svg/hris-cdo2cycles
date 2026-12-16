@@ -190,6 +190,36 @@
   margin-top: 0;
 }
 
+.exam-library {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.exam-library__section {
+  min-width: 0;
+}
+
+.exam-library__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-8);
+}
+
+.exam-library__head h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-heading);
+  font-weight: 800;
+}
+
+.exam-library__head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+}
+
 .exam-page__settings span {
   padding: var(--space-8) var(--space-14);
   border: var(--border-width) solid var(--border);
@@ -454,6 +484,71 @@
   gap: var(--space-8);
 }
 
+.exam-attempt-table__action {
+  justify-content: flex-end;
+}
+
+.exam-attempt-table__action::before {
+  content: 'Review';
+}
+
+.exam-attempt-table__action .exam-admin-table__actions {
+  width: auto;
+}
+
+.exam-attempt-table__action button {
+  min-width: 96px;
+  min-height: var(--touch-target);
+  flex: 0 0 auto;
+}
+
+.exam-admin-table__blocked {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+  text-align: right;
+}
+
+.exam-admin-table__meta {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.exam-admin-table__meta span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 1279px) {
+  .exam-admin-table--exams .exam-admin-table__action {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .exam-admin-table--exams .exam-admin-table__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .exam-admin-table--exams .exam-admin-table__actions > * {
+    flex: 0 0 auto;
+  }
+
+  .exam-admin-table__blocked {
+    text-align: left;
+  }
+
+  .exam-attempt-table__action {
+    align-items: center;
+  }
+
+  .exam-attempt-table__action .exam-admin-table__actions {
+    width: auto;
+  }
+}
+
 .exam-admin-table tbody tr.is-selected {
   background: var(--info-bg);
 }
@@ -578,6 +673,14 @@
   flex-wrap: wrap;
   gap: var(--space-14);
   margin-top: var(--space-16);
+}
+
+.exam-review-modal__approval-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
 }
 
 .exam-review-modal__note {
@@ -798,14 +901,23 @@
   .exam-admin-table thead th:nth-child(5) { width: 21%; }
   .exam-admin-table thead th:nth-child(6) { width: 11%; }
 
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(1) { width: 18%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(2) { width: 10%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(3) { width: 8%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(4) { width: 10%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(5) { width: 14%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(6) { width: 16%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(7) { width: 24%; }
+
   /* Role exams carry up to three actions per row, so give them their own
      column widths instead of reusing the attempt table proportions. */
-  .exam-admin-table.exam-admin-table--exams thead th:nth-child(1) { width: 22%; }
-  .exam-admin-table.exam-admin-table--exams thead th:nth-child(2) { width: 24%; }
-  .exam-admin-table.exam-admin-table--exams thead th:nth-child(3) { width: 8%; }
-  .exam-admin-table.exam-admin-table--exams thead th:nth-child(4) { width: 10%; }
-  .exam-admin-table.exam-admin-table--exams thead th:nth-child(5) { width: 12%; }
-  .exam-admin-table.exam-admin-table--exams thead th:nth-child(6) { width: 24%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(1) { width: 16%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(2) { width: 12%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(3) { width: 16%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(4) { width: 8%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(5) { width: 10%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(6) { width: 12%; }
+  .exam-admin-table.exam-admin-table--exams thead th:nth-child(7) { width: 26%; }
 
   .exam-admin-table.exam-admin-table--exams .exam-admin-table__actions {
     justify-content: flex-start;
