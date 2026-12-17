@@ -564,7 +564,7 @@ export const Exam = () => {
         <div className="exam-result">
           <div className="exam-result__text">
             <h2 id="exam-result-heading" className="exam-heading">
-              {result?.stepLabel || result?.step || 'Exam'} exam submitted
+              Exam Submitted
             </h2>
             <p className="exam-text">
               Submitted {formatDate(result?.submittedAt)}. Your score is not shown.

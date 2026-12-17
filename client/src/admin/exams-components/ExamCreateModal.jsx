@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { LuPlus, LuRefreshCw, LuX } from 'react-icons/lu'
 import { CiCircleAlert } from "react-icons/ci";
 import { api } from '../../api.js'
 import '../admin-modal.css'
 
-/** Step 1 of the exam builder: choose the role the exam belongs to. */
+/** Step 1 of the exam builder: choose the exam type and role (for role-based). */
 export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
   const dialogRef = useRef(null)
   const [rolesState, setRolesState] = useState('loading')
   const [roles, setRoles] = useState([])
   const [ai, setAi] = useState({ configured: false })
   const [selectedKey, setSelectedKey] = useState('')
-  const [kind, setKind] = useState('general')
+  const [type, setType] = useState('general')
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -19,7 +19,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
 
   useEffect(() => {
     if (!open || !dialogRef.current) return undefined
-    setKind('general')
+    setType('general')
     if (!dialogRef.current.open) dialogRef.current.showModal()
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -63,13 +63,15 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
   const hasDraft = Boolean(selected?.draftId)
 
   const create = async () => {
-    if (kind === 'role' && (!selected || hasDraft)) return
+    if (type === 'role' && (!selected || hasDraft)) return
     setBusy(true)
     setError('')
     try {
       const exam = await api.createExam({
-        kind,
-        roleLabel: kind === 'role' ? selected?.roleLabel : undefined,
+        type,
+        kind: type,
+        role: type === 'role' ? selected?.roleLabel : null,
+        roleLabel: type === 'role' ? selected?.roleLabel : undefined,
         title: title.trim() || undefined,
       })
       onCreated(exam)
@@ -111,9 +113,9 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
           <label htmlFor="exam-create-kind">Exam type (required)</label>
           <select
             id="exam-create-kind"
-            value={kind}
+            value={type}
             onChange={(event) => {
-              setKind(event.target.value)
+              setType(event.target.value)
               setError('')
             }}
           >
@@ -122,7 +124,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
             <option value="role">Role-based exam</option>
           </select>
         </div>
-        {rolesState === 'loading' && <p className="admin-modal__intro">Loading roles…</p>}
+        {rolesState === 'loading' && <p className="admin-modal__intro">Loading rolesâ€¦</p>}
 
         {rolesState === 'error' && (
           <div role="alert" className="exam-editor__notice exam-editor__notice--error">
@@ -144,7 +146,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
                 value={title}
                 maxLength={160}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder={kind === 'general' ? 'General exam' : 'IQ exam'}
+                placeholder={type === 'general' ? 'General exam' : 'IQ exam'}
               />
             </div>
             {error && <p role="alert" className="m-0 text-sm text-(--danger)">{error}</p>}
@@ -152,17 +154,17 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
               <button type="button" className="admin-modal__btn admin-modal__btn--ghost" onClick={close}>Cancel</button>
               <button type="button" className="admin-modal__btn" onClick={create} disabled={busy}>
                 <LuPlus aria-hidden="true" />
-                {busy ? 'Creating…' : `Create ${kind === 'general' ? 'General' : 'IQ'} exam`}
+                {busy ? 'Creatingâ€¦' : `Create ${type === 'general' ? 'General' : 'IQ'} exam`}
               </button>
             </div>
           </>
         )}
 
-        {kind === 'role' && rolesState === 'ready' && roles.length === 0 && (
+        {type === 'role' && rolesState === 'ready' && roles.length === 0 && (
           <p className="admin-modal__intro">No roles are available yet. Post a job first, then create its exam.</p>
         )}
 
-        {kind === 'role' && rolesState === 'ready' && roles.length > 0 && (
+        {type === 'role' && rolesState === 'ready' && roles.length > 0 && (
           <>
             <div className="admin-modal__field">
               <label htmlFor="exam-create-role">Role (required)</label>
@@ -178,8 +180,8 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
                 {roles.map((role) => (
                   <option key={role.roleKey} value={role.roleKey}>
                     {role.roleLabel}
-                    {role.hasPublished ? ` — published v${role.publishedVersion}` : ''}
-                    {role.draftId ? ' — draft' : ''}
+                    {role.hasPublished ? ` â€” published v${role.publishedVersion}` : ''}
+                    {role.draftId ? ' â€” draft' : ''}
                   </option>
                 ))}
               </select>
@@ -240,7 +242,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
                   </button>
                   <button type="button" className="admin-modal__btn" onClick={create} disabled={busy || !selected}>
                     <LuPlus aria-hidden="true" />
-                    {busy ? 'Creating…' : 'Create exam'}
+                    {busy ? 'Creatingâ€¦' : 'Create exam'}
                   </button>
                 </div>
               </>
@@ -251,3 +253,4 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
     </dialog>
   )
 }
+

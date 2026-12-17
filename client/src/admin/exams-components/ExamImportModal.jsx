@@ -12,7 +12,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
   const [rolesState, setRolesState] = useState('loading')
   const [roles, setRoles] = useState(EMPTY_ROLES)
   const [selectedKey, setSelectedKey] = useState('')
-  const [kind, setKind] = useState('general')
+  const [type, setType] = useState('general')
   const [title, setTitle] = useState('')
   const [format, setFormat] = useState('')
   const [fileName, setFileName] = useState('')
@@ -26,7 +26,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
   useEffect(() => {
     if (!open || !dialogRef.current) return undefined
     if (!dialogRef.current.open) dialogRef.current.showModal()
-    setKind('general')
+    setType('general')
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     setFormat('')
@@ -73,7 +73,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
   }
 
   const selected = roles.find((role) => role.roleKey === selectedKey)
-  const hasDraft = kind === 'role' && Boolean(selected?.draftId)
+  const hasDraft = type === 'role' && Boolean(selected?.draftId)
 
   const readFile = async (event) => {
     const file = event.target.files?.[0]
@@ -106,7 +106,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
 
   const createAndImport = async (event) => {
     event.preventDefault()
-    if (!imported || busy || reading || hasDraft || (kind === 'role' && (!selected || rolesState !== 'ready'))) return
+    if (!imported || busy || reading || hasDraft || (type === 'role' && (!selected || rolesState !== 'ready'))) return
 
     setBusy(true)
     setError('')
@@ -115,9 +115,11 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
       let draft = createdDraft
       if (!draft) {
         draft = await api.createExam({
-          kind,
-          roleLabel: kind === 'role' ? selected?.roleLabel : undefined,
-          title: title.trim() || imported.title || (kind === 'role' ? `${selected?.roleLabel} exam` : undefined),
+          type,
+          kind: type,
+          role: type === 'role' ? selected?.roleLabel : null,
+          roleLabel: type === 'role' ? selected?.roleLabel : undefined,
+          title: title.trim() || imported.title || (type === 'role' ? `${selected?.roleLabel} exam` : undefined),
         })
         setCreatedDraft(draft)
         didCreateDraft = true
@@ -188,11 +190,11 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
               <span><strong>JSON</strong><small>Available</small></span>
             </button>
             <button type="button" className="exam-import__format" disabled aria-label="First TBA format unavailable">
-              <span className="exam-import__format-mark" aria-hidden="true">—</span>
+              <span className="exam-import__format-mark" aria-hidden="true">â€”</span>
               <span><strong>TBA</strong><small>Unavailable</small></span>
             </button>
             <button type="button" className="exam-import__format" disabled aria-label="Second TBA format unavailable">
-              <span className="exam-import__format-mark" aria-hidden="true">—</span>
+              <span className="exam-import__format-mark" aria-hidden="true">â€”</span>
               <span><strong>TBA</strong><small>Unavailable</small></span>
             </button>
           </div>
@@ -211,13 +213,13 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
                 aria-describedby="exam-import-file-hint"
               />
               <p id="exam-import-file-hint" className="hint">
-                Choose a .json file smaller than 2 MB. It must contain 1–50 questions with four options each.
+                Choose a .json file smaller than 2 MB. It must contain 1â€“50 questions with four options each.
               </p>
             </div>
 
             {fileName && (
               <p className="exam-import__file-status" role={imported ? 'status' : 'note'}>
-                {fileName}{imported ? ` · ${imported.questions.length} question${imported.questions.length === 1 ? '' : 's'} ready` : ''}
+                {fileName}{imported ? ` Â· ${imported.questions.length} question${imported.questions.length === 1 ? '' : 's'} ready` : ''}
               </p>
             )}
 
@@ -225,10 +227,10 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
               <label htmlFor="exam-import-kind">Exam type (required)</label>
               <select
                 id="exam-import-kind"
-                value={kind}
+                value={type}
                 disabled={busy || Boolean(createdDraft)}
                 onChange={(event) => {
-                  setKind(event.target.value)
+                  setType(event.target.value)
                   setError('')
                 }}
               >
@@ -238,11 +240,11 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
               </select>
             </div>
 
-            {kind === 'role' && rolesState === 'loading' && (
-              <p className="admin-modal__intro" role="status">Loading roles…</p>
+            {type === 'role' && rolesState === 'loading' && (
+              <p className="admin-modal__intro" role="status">Loading rolesâ€¦</p>
             )}
 
-            {kind === 'role' && rolesState === 'error' && (
+            {type === 'role' && rolesState === 'error' && (
               <div role="alert" className="exam-editor__notice exam-editor__notice--error">
                 <span>We could not load roles. Try again before creating a role-based exam.</span>
                 <button
@@ -256,11 +258,11 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
               </div>
             )}
 
-            {kind === 'role' && rolesState === 'ready' && roles.length === 0 && (
+            {type === 'role' && rolesState === 'ready' && roles.length === 0 && (
               <p className="admin-modal__intro">No roles are available yet. Post a job first, then import its exam.</p>
             )}
 
-            {kind === 'role' && rolesState === 'ready' && roles.length > 0 && (
+            {type === 'role' && rolesState === 'ready' && roles.length > 0 && (
               <div className="admin-modal__field">
                 <label htmlFor="exam-import-role">Role (required)</label>
                 <select
@@ -276,8 +278,8 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
                   {roles.map((role) => (
                     <option key={role.roleKey} value={role.roleKey}>
                       {role.roleLabel}
-                      {role.hasPublished ? ` — published v${role.publishedVersion}` : ''}
-                      {role.draftId ? ' — draft' : ''}
+                      {role.hasPublished ? ` â€” published v${role.publishedVersion}` : ''}
+                      {role.draftId ? ' â€” draft' : ''}
                     </option>
                   ))}
                 </select>
@@ -310,7 +312,7 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
                 maxLength={160}
                 disabled={busy || Boolean(createdDraft)}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder={kind === 'role' ? `${selected?.roleLabel || 'Role'} exam` : `${kind === 'general' ? 'General' : 'IQ'} exam`}
+                placeholder={type === 'role' ? `${selected?.roleLabel || 'Role'} exam` : `${type === 'general' ? 'General' : 'IQ'} exam`}
               />
               {imported?.title && <p className="hint">Imported title: {imported.title}</p>}
             </div>
@@ -329,14 +331,14 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
                   reading ||
                   !imported ||
                   hasDraft ||
-                  (kind === 'role' && (!selected || rolesState !== 'ready'))
+                  (type === 'role' && (!selected || rolesState !== 'ready'))
                 }
               >
                 <LuPlus aria-hidden="true" />
                 {busy
-                  ? createdDraft ? 'Importing…' : 'Creating…'
+                  ? createdDraft ? 'Importingâ€¦' : 'Creatingâ€¦'
                   : reading
-                    ? 'Reading…'
+                    ? 'Readingâ€¦'
                   : createdDraft ? 'Retry import' : 'Create draft and import'}
               </button>
             </div>
@@ -346,3 +348,8 @@ export const ExamImportModal = ({ open, onClose, onImported, onOpenDraft }) => {
     </dialog>
   )
 }
+
+
+
+
+

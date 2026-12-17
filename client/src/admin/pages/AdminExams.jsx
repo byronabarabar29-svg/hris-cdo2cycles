@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import {
@@ -268,7 +268,7 @@ export const AdminExams = () => {
   const groupedExams = useMemo(() => {
     const groups = new Map()
     for (const exam of filteredExams) {
-      const kind = exam.kind || 'role'
+      const kind = exam.type || exam.kind || 'role'
       if (!groups.has(kind)) groups.set(kind, [])
       groups.get(kind).push(exam)
     }
@@ -590,16 +590,16 @@ export const AdminExams = () => {
         {examSetsState === 'ready' && filteredExams.length > 0 && (
           <div className="exam-library">
             {groupedExams.map((group) => (
-              <section key={group.kind} className="exam-library__section" aria-labelledby={`exam-${group.kind}-heading`}>
+              <section key={(group.type || group.kind)} className="exam-library__section" aria-labelledby={`exam-${(group.type || group.kind)}-heading`}>
                 <div className="exam-library__head">
-                  <h3 id={`exam-${group.kind}-heading`}>{group.label}</h3>
+                  <h3 id={`exam-${(group.type || group.kind)}-heading`}>{group.label}</h3>
                   <p>{group.exams.length} exam{group.exams.length === 1 ? '' : 's'}</p>
                 </div>
                 <div className="exam-admin-table-wrap">
                   <table className="exam-admin-table exam-admin-table--exams">
                     <thead>
                       <tr>
-                        <th scope="col">{group.kind === 'role' ? 'Role' : 'Title'}</th>
+                        <th scope="col">{(group.type || group.kind) === 'role' ? 'Role' : 'Title'}</th>
                         <th scope="col">Type</th>
                         <th scope="col">Title</th>
                         <th scope="col">Version</th>
@@ -615,23 +615,23 @@ export const AdminExams = () => {
                         const deleteBlocked = !isDraft && exam.inUse
                         return (
                           <tr key={exam.id}>
-                            <td data-label={group.kind === 'role' ? 'Role' : 'Exam'} className="exam-admin-table__applicant">
+                            <td data-label={(group.type || group.kind) === 'role' ? 'Role' : 'Exam'} className="exam-admin-table__applicant">
                               <span className="block font-bold text-(--ink)">
-                                {group.kind === 'role' ? exam.roleLabel : exam.title}
+                                {(group.type || group.kind) === 'role' ? exam.roleLabel : exam.title}
                               </span>
-                              {group.kind === 'role' && (
+                              {(group.type || group.kind) === 'role' && (
                                 <span className="block text-sm text-(--muted)">{exam.roleKey}</span>
                               )}
                             </td>
                             <td data-label="Type">
                               <span className="status status--info">
-                                {exam.kind === 'general' ? 'General exam' : exam.kind === 'iq' ? 'IQ exam' : 'Role-based exam'}
+                                {(exam.type || exam.kind) === 'general' ? 'General exam' : (exam.type || exam.kind) === 'iq' ? 'IQ exam' : `Role-based exam${exam.role ? ` (${exam.role})` : ''}`}
                               </span>
                             </td>
                             <td data-label="Title">
                               <span className="exam-admin-table__meta">
                                 <strong>{exam.title}</strong>
-                                <span>{exam.passingPercent}% pass Â· {exam.durationMinutes} min</span>
+                                <span>{exam.passingPercent}% pass Ã‚Â· {exam.durationMinutes} min</span>
                                 <span>Updated {formatDate(exam.updatedAt || exam.createdAt)}</span>
                               </span>
                             </td>
@@ -863,7 +863,7 @@ export const AdminExams = () => {
                       <td data-label="Attempt">{item.attempt} of 2</td>
                       <td data-label="Score" className="exam-admin-table__score">
                         {item.submittedAt
-                          ? `${item.score}/${item.total} Â· ${Math.round((item.score / item.total) * 100)}%`
+                          ? `${item.score}/${item.total} Ã‚Â· ${Math.round((item.score / item.total) * 100)}%`
                           : '-'}
                       </td>
                       <td data-label="Result" className="exam-admin-table__result">
@@ -910,7 +910,7 @@ export const AdminExams = () => {
               <h2 id="exam-review-title">Review exam</h2>
               <p className="admin-modal__intro">
                 {detail
-                  ? `${detail.applicant} Â· ${detail.position} Â· ${detail.stepLabel || 'Exam'} Â· ${detail.setKey} v${detail.setVersion}`
+                  ? `${detail.applicant} Ã‚Â· ${detail.position} Ã‚Â· ${detail.stepLabel || 'Exam'} Ã‚Â· ${detail.setKey} v${detail.setVersion}`
                   : 'Loading attempt...'}
               </p>
             </div>
@@ -930,17 +930,17 @@ export const AdminExams = () => {
                   <span className={`status ${outcomeClass(outcomeOf(detail))}`}>{outcomeOf(detail)}</span>
                   {submitted ? (
                     <>
-                      <p><strong>{detail.score}/{detail.total}</strong> Â· {percent}% correct</p>
+                      <p><strong>{detail.score}/{detail.total}</strong> Ã‚Â· {percent}% correct</p>
                       <p className="text-(--muted)">
-                        Attempt {detail.attempt} of 2 Â· submitted {formatDateTime(detail.submittedAt)}
-                        {detail.late ? ' Â· after the time limit' : ''}
+                        Attempt {detail.attempt} of 2 Ã‚Â· submitted {formatDateTime(detail.submittedAt)}
+                        {detail.late ? ' Ã‚Â· after the time limit' : ''}
                       </p>
                     </>
                   ) : (
                     <>
                       <p><strong>In progress</strong></p>
                       <p className="text-(--muted)">
-                        Attempt {detail.attempt} of 2 Â· started {formatDateTime(detail.startedAt)}
+                        Attempt {detail.attempt} of 2 Ã‚Â· started {formatDateTime(detail.startedAt)}
                       </p>
                     </>
                   )}
@@ -1005,7 +1005,7 @@ export const AdminExams = () => {
                         <span style={{ width: `${percent}%` }} />
                       </div>
                       <p className="mt-(--space-14) text-sm text-(--muted)">
-                        {stats.correct} correct Â· {stats.wrong} wrong Â· {stats.blank} unanswered
+                        {stats.correct} correct Ã‚Â· {stats.wrong} wrong Ã‚Â· {stats.blank} unanswered
                       </p>
                       {detail.passed ? (
                         <LuCircleCheck size={28} className="mt-(--space-14) text-(--success)" aria-label="Passed" />
@@ -1043,19 +1043,19 @@ export const AdminExams = () => {
                       <dd>
                         <LuClock size={16} aria-hidden="true" />
                         {submitted
-                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? ' Â· after the time limit' : ''}`
+                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? ' Ã‚Â· after the time limit' : ''}`
                           : 'In progress'}
                       </dd>
                     </div>
                     <div>
                       <dt>Question set</dt>
-                      <dd>{detail.setKey} Â· v{detail.setVersion}</dd>
+                      <dd>{detail.setKey} Ã‚Â· v{detail.setVersion}</dd>
                     </div>
                     <div>
                       <dt>Reviewed</dt>
                       <dd>
                         {detail.reviewedAt
-                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` Â· ${detail.reviewedByName}` : ''}`
+                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` Ã‚Â· ${detail.reviewedByName}` : ''}`
                           : 'Needs review'}
                       </dd>
                     </div>
@@ -1133,7 +1133,7 @@ export const AdminExams = () => {
             {detailState === 'ready' && detail && view === 'answers' && (
               <>
                 <p className="exam-review-modal__note">
-                  <span>{stats.correct} correct Â· {stats.wrong} wrong Â· {stats.blank} unanswered</span>
+                  <span>{stats.correct} correct Ã‚Â· {stats.wrong} wrong Ã‚Â· {stats.blank} unanswered</span>
                   <span>Correct answers are shown to HR only.</span>
                 </p>
                 <ol className="exam-admin-answers">
@@ -1178,3 +1178,4 @@ export const AdminExams = () => {
     </div>
   )
 }
+

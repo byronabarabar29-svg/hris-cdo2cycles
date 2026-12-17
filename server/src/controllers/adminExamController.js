@@ -10,6 +10,7 @@ import {
   EXAM_MIN_DURATION_MINUTES,
   EXAM_MIN_PASSING_PERCENT,
   EXAM_MAX_QUESTIONS,
+  resolveExamIdentity,
 } from '../models/Exam.js'
 import { examSettings } from '../config/exams.js'
 import { isManager } from '../config/roles.js'
@@ -28,7 +29,9 @@ async function findExam(param) {
 
 const summaryOf = (exam) => ({
   id: String(exam._id),
-  kind: exam.kind || 'role',
+  type: exam.type || exam.kind || 'role',
+  kind: exam.kind || exam.type || 'role',
+  role: (exam.type || exam.kind) === 'role' ? (exam.role || exam.roleLabel || null) : null,
   roleKey: exam.roleKey,
   roleLabel: exam.roleLabel,
   title: exam.title,
@@ -43,8 +46,11 @@ const summaryOf = (exam) => ({
   updatedAt: exam.updatedAt || null,
 })
 
-const sameExamLine = (exam) =>
-  exam.kind === 'role' || !exam.kind ? { roleKey: exam.roleKey } : { kind: exam.kind }
+const sameExamLine = (exam) => {
+  const type = exam.type || exam.kind || 'role'
+  if (type === 'role') return { roleKey: exam.roleKey }
+  return { $or: [{ type }, { kind: type }, { roleKey: type === 'general' ? '__general__' : '__iq__' }] }
+}
 
 /** Roles to choose from: current job titles plus roles that already have exams. */
 export async function listExamRoles(req, res) {
@@ -170,41 +176,37 @@ export async function getExam(req, res) {
 }
 
 export async function createExam(req, res) {
-  const kind = cleanString(req.body?.kind, 20).toLowerCase() || 'role'
-  if (!['general', 'iq', 'role'].includes(kind)) {
+  const requestedType = cleanString(req.body?.type ?? req.body?.kind, 20).toLowerCase() || 'role'
+  if (!['general', 'iq', 'role'].includes(requestedType)) {
     throw new ApiError(400, 'Exam type must be General, IQ, or Role-based.')
   }
 
-  let roleLabel
-  let roleKey
-  if (kind === 'general') {
-    roleLabel = 'General'
-    roleKey = '__general__'
-  } else if (kind === 'iq') {
-    roleLabel = 'IQ'
-    roleKey = '__iq__'
-  } else {
-    roleLabel = cleanString(req.body?.roleLabel, 120)
-    roleKey = normalizeKey(roleLabel)
-    if (!roleKey) throw new ApiError(400, 'Choose a role for the exam.')
+  const identity = resolveExamIdentity({
+    type: requestedType,
+    role: req.body?.role,
+    roleLabel: req.body?.roleLabel,
+  })
+  if (identity.type === 'role' && !identity.role) {
+    throw new ApiError(400, 'Choose a role for the role-based exam.')
+  }
+  if (identity.type === 'role' && !identity.roleKey) {
+    throw new ApiError(400, 'Choose a valid role for the role-based exam.')
   }
 
-  const existingDraft = await Exam.findOne(
-    kind === 'role' ? { roleKey, status: 'draft' } : { kind, status: 'draft' }
-  )
+  const existingDraft = await Exam.findOne({ ...sameExamLine(identity), status: 'draft' })
   if (existingDraft) {
-    throw new ApiError(409, `A draft already exists for ${roleLabel}. Open it instead of creating another.`)
+    throw new ApiError(409, `A draft already exists for ${identity.roleLabel}. Open it instead of creating another.`)
   }
 
-  const latest = kind === 'role'
-    ? await Exam.findOne({ roleKey }).sort({ version: -1 }).select('version').lean()
-    : await Exam.findOne({ kind }).sort({ version: -1 }).select('version').lean()
+  const latest = await Exam.findOne(sameExamLine(identity)).sort({ version: -1 }).select('version').lean()
   const settings = examSettings()
   const exam = await Exam.create({
-    kind,
-    roleKey,
-    roleLabel,
-    title: cleanString(req.body?.title, 160) || `${roleLabel} exam`,
+    type: identity.type,
+    kind: identity.kind,
+    role: identity.role,
+    roleKey: identity.roleKey,
+    roleLabel: identity.roleLabel,
+    title: cleanString(req.body?.title, 160) || `${identity.roleLabel} exam`,
     version: (latest?.version || 0) + 1,
     status: 'draft',
     passingPercent: settings.passingPercent,
@@ -341,8 +343,11 @@ export async function createExamVersion(req, res) {
     .select('version')
     .lean()
 
+  const identity = resolveExamIdentity(source)
   const exam = await Exam.create({
-    kind: source.kind || 'role',
+    type: identity.type,
+    kind: identity.kind,
+    role: identity.role,
     roleKey: source.roleKey,
     roleLabel: source.roleLabel,
     title: source.title,

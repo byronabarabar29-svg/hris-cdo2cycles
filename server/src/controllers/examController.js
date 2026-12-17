@@ -126,17 +126,25 @@ async function migrateLegacyExamToPipeline(application) {
   const examKindCache = new Map()
   for (const attempt of attempts) {
     let key = attempt.step === 'legacy' ? 'role' : attempt.step
-    // Infer actual step from linked exam kind (handles legacy records labeled role/legacy).
+    // Infer actual step from linked exam type/kind (handles legacy records labeled role/legacy).
     if (attempt.exam) {
       const examId = String(attempt.exam)
       if (!examKindCache.has(examId)) {
-        const linked = await Exam.findById(attempt.exam).select('kind').lean().catch(() => null)
-        examKindCache.set(examId, linked?.kind || null)
+        const linked = await Exam.findById(attempt.exam).select('type kind roleKey').lean().catch(() => null)
+        const inferred = linked?.type || linked?.kind || (linked?.roleKey === '__general__' ? 'general' : linked?.roleKey === '__iq__' ? 'iq' : null)
+        examKindCache.set(examId, inferred)
       }
       const kind = examKindCache.get(examId)
       if (kind && STEP_KEYS.includes(kind)) key = kind
     }
-    if (!STEP_KEYS.includes(key)) key = 'role'
+    // Fallback for legacy records with no/unknown linked exam.
+    if (!STEP_KEYS.includes(key) || key === 'role') {
+      const sk = String(attempt.setKey || '').toLowerCase()
+      if (sk === '__general__' || sk === 'general') key = 'general'
+      else if (sk === '__iq__' || sk === 'iq') key = 'iq'
+      else if (sk) key = 'role'
+      else if (!STEP_KEYS.includes(key)) key = 'role'
+    }
 
     // Persist corrected step label so per-step attempt queries/counts work going forward.
     if (attempt.step !== key) {
@@ -260,6 +268,11 @@ async function normalizeExamPipeline(application) {
 
   if (general && iq && hasSubmittedAttempt(general) && iq.status === 'locked' && !(iq.attempts?.length)) {
     iq.status = 'ready'
+    changed = true
+  }
+
+  if (exam.roleExamAccess.status === 'approved' && role && role.status === 'locked' && !(role.attempts?.length)) {
+    role.status = 'ready'
     changed = true
   }
 
