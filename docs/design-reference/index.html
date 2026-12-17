@@ -534,16 +534,15 @@
     <!-- EXAM REVIEW -->
     <section id="exam-review" class="ref-section" data-shot>
       <h2>Exam review</h2>
-      <p class="ref-lead">HR-wide attempt list and review dialog from <code>AdminExams.jsx</code> and <code>AdminExams.css</code>. Choosing Review opens one native dialog with an overview and an answer-sheet view; its title, result and tabs stay in view while the sheet scrolls. Outcome is always written in words; the tint supports the badge. Rows are stacked cards on phones, two per row on tablets, and a dense table from 1280px up, where all six columns fit beside the HR sidebar.</p>
+      <p class="ref-lead">HR-wide attempt list and review dialog from <code>AdminExams.jsx</code> and <code>AdminExams.css</code>. Each applicant has one row with their exam take labels and total attempts; scores and results are kept out of the list. One <strong>Review exams</strong> button opens a selection modal; choosing an exam opens the existing overview and answer-sheet review dialog. Rows are stacked cards on phones and a dense table from 1280px up beside the HR sidebar.</p>
       <div class="demo container" inert>
         <div class="exam-admin-table-wrap">
           <table class="exam-admin-table">
             <thead>
               <tr>
                 <th scope="col">Applicant</th>
-                <th scope="col">Attempt</th>
-                <th scope="col">Score</th>
-                <th scope="col">Result</th>
+                <th scope="col">Exams</th>
+                <th scope="col">Total attempts</th>
                 <th scope="col">Submitted</th>
                 <th scope="col" class="exam-admin-table__action">Review</th>
               </tr>
@@ -551,22 +550,35 @@
             <tbody>
               <tr>
                 <td data-label="Applicant" class="exam-admin-table__applicant"><strong>Juan Dela Cruz</strong><br /><span class="text-sm text-(--muted)">Service mechanic</span></td>
-                <td data-label="Attempt">1 of 2</td>
-                <td data-label="Score" class="exam-admin-table__score">42/50 · 84%</td>
-                <td data-label="Result" class="exam-admin-table__result"><span class="status status--success">Passed</span><span class="text-xs text-(--muted)">Needs review</span></td>
-                <td data-label="Submitted" class="exam-admin-table__date">Nov 26, 2026, 10:45 AM</td>
-                <td class="exam-admin-table__action"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
+                <td data-label="Exams"><div class="exam-applicant-row__list"><span class="status status--info">General 1st take</span><span class="status status--info">IQ 1st take</span></div></td>
+                <td data-label="Total attempts" class="exam-admin-table__attempt-count">2 attempts</td>
+                <td data-label="Submitted" class="exam-admin-table__date"><div class="exam-applicant-row__list"><span>Nov 26, 2026, 10:45 AM</span><span>Nov 27, 2026, 9:20 AM</span></div></td>
+                <td class="exam-admin-table__action"><div class="exam-admin-table__actions"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review exams</button></div></td>
               </tr>
               <tr>
                 <td data-label="Applicant" class="exam-admin-table__applicant"><strong>Maria Santos</strong><br /><span class="text-sm text-(--muted)">Parts clerk</span></td>
-                <td data-label="Attempt">1 of 2</td>
-                <td data-label="Score" class="exam-admin-table__score">24/50 · 48%</td>
-                <td data-label="Result" class="exam-admin-table__result"><span class="status status--warning">Retake granted</span><span class="text-xs text-(--muted)">Reviewed Nov 26, 2026</span></td>
-                <td data-label="Submitted" class="exam-admin-table__date">Nov 25, 2026, 4:10 PM</td>
-                <td class="exam-admin-table__action"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review</button></td>
+                <td data-label="Exams"><div class="exam-applicant-row__list"><span class="status status--info">Role-based 1st take</span></div></td>
+                <td data-label="Total attempts" class="exam-admin-table__attempt-count">1 attempt</td>
+                <td data-label="Submitted" class="exam-admin-table__date"><div class="exam-applicant-row__list"><span>Nov 25, 2026, 4:10 PM</span></div></td>
+                <td class="exam-admin-table__action"><div class="exam-admin-table__actions"><button type="button" class="inline-flex min-h-11 items-center justify-center px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)">Review exams</button></div></td>
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="admin-modal exam-choice-modal" role="dialog" aria-labelledby="choice-spec-title" style="position:static;inset:auto;margin:var(--space-16) 0;max-width:100%">
+          <div class="admin-modal__head">
+            <div>
+              <p class="text-xs font-bold uppercase text-(--muted)">Exam selection</p>
+              <h2 id="choice-spec-title">Choose an exam to review</h2>
+              <p class="admin-modal__intro">Juan Dela Cruz · Service mechanic</p>
+            </div>
+          </div>
+          <div class="exam-choice-modal__options">
+            <button type="button" class="exam-choice-modal__option"><span><strong>General 1st take</strong><span class="text-sm text-(--muted)">42/50 · 84%</span></span><span class="status status--success">Passed</span></button>
+            <button type="button" class="exam-choice-modal__option"><span><strong>General 2nd take</strong><span class="text-sm text-(--muted)">46/50 · 92%</span></span><span class="status status--success">Passed</span></button>
+            <button type="button" class="exam-choice-modal__option"><span><strong>IQ 1st take</strong><span class="text-sm text-(--muted)">38/50 · 76%</span></span><span class="status status--success">Passed</span></button>
+            <button type="button" class="exam-choice-modal__option"><span><strong>Role-based 1st take</strong><span class="text-sm text-(--muted)">Not submitted</span></span><span class="status status--info">In progress</span></button>
+          </div>
         </div>
         <div class="admin-modal exam-review-modal" role="dialog" aria-labelledby="review-spec-title" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
           <div class="admin-modal__head exam-review-modal__head">

@@ -436,9 +436,8 @@
   font-size: var(--font-size-meta);
 }
 
-/* Attempt list: stacked cards on phones, two cards per row on tablets,
-   dense table from 1280px up where all six columns have room beside the
-   HR sidebar. */
+/* Attempt list: stacked cards on phones and a dense five-column table from
+   1280px up, where it has room beside the HR sidebar. */
 .exam-admin-table-wrap {
   overflow: hidden;
   background: var(--surface);
@@ -547,6 +546,61 @@
   min-width: 96px;
   min-height: var(--touch-target);
   flex: 0 0 auto;
+}
+
+.exam-applicant-row__list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.exam-admin-table__attempt-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.exam-choice-modal {
+  width: min(560px, calc(100vw - var(--space-32)));
+  max-width: 560px;
+  padding: var(--space-16);
+}
+
+.exam-choice-modal__options {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-16);
+}
+
+.exam-choice-modal__option {
+  display: flex;
+  width: 100%;
+  min-height: var(--touch-target);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.exam-choice-modal__option:hover {
+  background: var(--surface-muted);
+}
+
+.exam-choice-modal__option:focus-visible {
+  outline: var(--focus-outline-width) solid var(--brand);
+  outline-offset: var(--focus-outline-offset);
+}
+
+.exam-choice-modal__option > span:first-child {
+  display: grid;
+  gap: var(--space-4);
 }
 
 .exam-admin-table__blocked {
@@ -948,13 +1002,11 @@
   .exam-admin-table thead th:nth-child(5) { width: 21%; }
   .exam-admin-table thead th:nth-child(6) { width: 11%; }
 
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(1) { width: 18%; }
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(2) { width: 10%; }
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(3) { width: 8%; }
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(4) { width: 10%; }
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(5) { width: 14%; }
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(6) { width: 16%; }
-  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(7) { width: 24%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(1) { width: 22%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(2) { width: 24%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(3) { width: 14%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(4) { width: 20%; }
+  .exam-admin-table:not(.exam-admin-table--exams) thead th:nth-child(5) { width: 20%; }
 
   /* Role exams carry up to three actions per row, so give them their own
      column widths instead of reusing the attempt table proportions. */

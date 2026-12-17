@@ -33,6 +33,21 @@ const EXAM_KIND_LABELS = {
   role: 'Role-based exams',
 }
 
+const EXAM_STEP_ORDER = { general: 0, iq: 1, role: 2, legacy: 3 }
+
+const takeOrdinal = (attempt) => {
+  if (attempt === 1) return '1st take'
+  if (attempt === 2) return '2nd take'
+  return `${attempt}th take`
+}
+
+const examTakeLabel = (item) => {
+  const label = item.stepLabel
+    .replace(' exam', '')
+    .replace(' exams', '')
+  return `${label} ${takeOrdinal(item.attempt)}`
+}
+
 const formatDate = (value) =>
   value
     ? new Intl.DateTimeFormat('en-PH', {
@@ -149,6 +164,14 @@ export const AdminExams = () => {
   const [detailBusy, setDetailBusy] = useState(false)
   const [detailReloadKey, setDetailReloadKey] = useState(0)
   const [view, setView] = useState('overview')
+  const choiceDialogRef = useRef(null)
+  const choiceTriggerRef = useRef(null)
+  const [choiceRow, setChoiceRow] = useState(null)
+
+  useEffect(() => {
+    if (!choiceRow || !choiceDialogRef.current) return
+    if (!choiceDialogRef.current.open) choiceDialogRef.current.showModal()
+  }, [choiceRow])
 
   useEffect(() => {
     let active = true
@@ -246,7 +269,7 @@ export const AdminExams = () => {
     }
   }, [attemptParam])
 
-  const filtered = useMemo(() => {
+  const filteredAttempts = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return items.filter((item) => {
       const matchesQuery =
@@ -255,6 +278,35 @@ export const AdminExams = () => {
       return matchesQuery && matchesResult
     })
   }, [items, query, resultFilter])
+
+  const filtered = useMemo(() => {
+    const matchedKeys = new Set(
+      filteredAttempts.map((item) => item.applicationId || item.id)
+    )
+    const grouped = new Map()
+    for (const item of items) {
+      const key = item.applicationId || item.id
+      if (!matchedKeys.has(key)) continue
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          key,
+          applicationId: item.applicationId,
+          applicant: item.applicant,
+          position: item.position,
+          attempts: [],
+        })
+      }
+      grouped.get(key).attempts.push(item)
+    }
+
+    return Array.from(grouped.values()).map((row) => ({
+      ...row,
+      attempts: [...row.attempts].sort((a, b) =>
+        (EXAM_STEP_ORDER[a.step] ?? 9) - (EXAM_STEP_ORDER[b.step] ?? 9)
+        || (a.attempt || 0) - (b.attempt || 0)
+      ),
+    }))
+  }, [filteredAttempts, items])
 
   const filteredExams = useMemo(() => {
     const filtered = examSets.filter((exam) => examFilter === 'all' || exam.status === examFilter)
@@ -331,8 +383,25 @@ export const AdminExams = () => {
     target?.focus?.({ preventScroll: true })
   }
 
-  const openAttempt = (event, attemptId) => {
-    triggerRef.current = event.currentTarget
+  const openExamChoice = (event, row) => {
+    choiceTriggerRef.current = event.currentTarget
+    setChoiceRow(row)
+  }
+
+  const closeExamChoice = () => {
+    if (choiceDialogRef.current?.open) choiceDialogRef.current.close()
+    else setChoiceRow(null)
+  }
+
+  const onExamChoiceClose = () => {
+    setChoiceRow(null)
+    choiceTriggerRef.current?.focus?.({ preventScroll: true })
+  }
+
+  const chooseExamAttempt = (event, attemptId) => {
+    triggerRef.current = choiceTriggerRef.current
+    if (choiceDialogRef.current?.open) choiceDialogRef.current.close()
+    setChoiceRow(null)
     setAttemptParam(attemptId)
   }
 
@@ -771,7 +840,9 @@ export const AdminExams = () => {
         <div className="exam-page__toolbar">
           <div className="exam-page__toolbar-head">
             <h2 id="exam-attempts-heading">Attempts / results</h2>
-            <p className="exam-page__count">{filtered.length} of {items.length} attempts</p>
+            <p className="exam-page__count">
+              {filtered.length} applicant{filtered.length === 1 ? '' : 's'} · {filteredAttempts.length} of {items.length} attempts
+            </p>
           </div>
           <div className="exam-page__filters">
             <div className="exam-page__search">
@@ -825,64 +896,62 @@ export const AdminExams = () => {
               <thead>
                 <tr>
                   <th scope="col">Applicant</th>
-                  <th scope="col">Step</th>
-                  <th scope="col">Attempt</th>
-                  <th scope="col">Score</th>
-                  <th scope="col">Result</th>
+                  <th scope="col">Exams</th>
+                  <th scope="col">Total attempts</th>
                   <th scope="col">Submitted</th>
                   <th scope="col" className="exam-admin-table__action">Review</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item) => {
-                  const outcome = outcomeOf(item)
-                  const reviewState = !item.submittedAt
-                    ? 'Not submitted'
-                    : item.reviewedAt
-                      ? `Reviewed ${formatDate(item.reviewedAt)}`
-                      : 'Needs review'
+                {filtered.map((row) => {
                   return (
-                    <tr key={item.id} className={attemptParam === item.id ? 'is-selected' : ''}>
+                    <tr
+                      key={row.key}
+                      className={row.attempts.some((item) => attemptParam === item.id) ? 'is-selected' : ''}
+                    >
                       <td data-label="Applicant" className="exam-admin-table__applicant">
                         <span className="flex items-center gap-(--space-14)">
                           <span
                             aria-hidden="true"
                             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
                           >
-                            {initialsOf(item.applicant)}
+                            {initialsOf(row.applicant)}
                           </span>
                           <span className="min-w-0">
-                            <span className="block font-bold text-(--ink)">{item.applicant}</span>
-                            <span className="block text-sm text-(--muted)">{item.position}</span>
+                            <span className="block font-bold text-(--ink)">{row.applicant}</span>
+                            <span className="block text-sm text-(--muted)">{row.position}</span>
                           </span>
                         </span>
                       </td>
-                      <td data-label="Step">
-                        <span className="status status--info">{item.stepLabel}</span>
+                      <td data-label="Exams">
+                        <div className="exam-applicant-row__list">
+                          {row.attempts.map((item) => (
+                            <span key={item.id} className="status status--info">
+                              {examTakeLabel(item)}
+                            </span>
+                          ))}
+                        </div>
                       </td>
-                      <td data-label="Attempt">{item.attempt} of 2</td>
-                      <td data-label="Score" className="exam-admin-table__score">
-                        {item.submittedAt
-                          ? `${item.score}/${item.total} Ã‚Â· ${Math.round((item.score / item.total) * 100)}%`
-                          : '-'}
-                      </td>
-                      <td data-label="Result" className="exam-admin-table__result">
-                        <span className={`status ${outcomeClass(outcome)}`}>{outcome}</span>
-                        <span className="text-xs text-(--muted)">{reviewState}</span>
+                      <td data-label="Total attempts" className="exam-admin-table__attempt-count">
+                        {row.attempts.length} {row.attempts.length === 1 ? 'attempt' : 'attempts'}
                       </td>
                       <td data-label="Submitted" className="exam-admin-table__date">
-                        {formatDateTime(item.submittedAt)}
+                        <div className="exam-applicant-row__list">
+                          {row.attempts.map((item) => (
+                            <span key={item.id}>{formatDateTime(item.submittedAt)}</span>
+                          ))}
+                        </div>
                       </td>
                       <td className="exam-admin-table__action exam-attempt-table__action" data-label="Review">
                         <div className="exam-admin-table__actions">
                           <button
                             type="button"
-                            data-attempt-id={item.id}
                             className={reviewButtonClass}
-                            onClick={(event) => openAttempt(event, item.id)}
-                            aria-label={`Review exam attempt ${item.attempt} for ${item.applicant}`}
+                            onClick={(event) => openExamChoice(event, row)}
+                            aria-label={`Choose an exam to review for ${row.applicant}`}
+                            disabled={row.attempts.length === 0}
                           >
-                            Review
+                            Review exams
                           </button>
                         </div>
                       </td>
@@ -895,6 +964,58 @@ export const AdminExams = () => {
         )}
       </section>
         </>
+      )}
+
+      {choiceRow && (
+        <dialog
+          ref={choiceDialogRef}
+          className="admin-modal exam-choice-modal"
+          aria-labelledby="exam-choice-title"
+          onClose={onExamChoiceClose}
+        >
+          <div className="admin-modal__head">
+            <div>
+              <p className="text-xs font-bold uppercase text-(--muted)">Exam selection</p>
+              <h2 id="exam-choice-title">Choose an exam to review</h2>
+              <p className="admin-modal__intro">
+                {choiceRow.applicant} · {choiceRow.position}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="admin-modal__close"
+              onClick={closeExamChoice}
+              aria-label="Close exam selection"
+              autoFocus
+            >
+              <LuX aria-hidden="true" />
+            </button>
+          </div>
+          <div className="exam-choice-modal__options" role="list">
+            {choiceRow.attempts.map((item) => {
+              const outcome = outcomeOf(item)
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="listitem"
+                  className="exam-choice-modal__option"
+                  onClick={(event) => chooseExamAttempt(event, item.id)}
+                >
+                  <span>
+                    <strong>{examTakeLabel(item)}</strong>
+                    <span className="text-sm text-(--muted)">
+                      {item.submittedAt
+                        ? `${item.score}/${item.total} · ${Math.round((item.score / item.total) * 100)}%`
+                        : 'Not submitted'}
+                    </span>
+                  </span>
+                  <span className={`status ${outcomeClass(outcome)}`}>{outcome}</span>
+                </button>
+              )
+            })}
+          </div>
+        </dialog>
       )}
 
       {attemptParam && (
