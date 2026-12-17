@@ -220,6 +220,7 @@ export const api = {
   createExam: (payload) => http.post('/exams/admin/exams', payload),
   updateAdminExam: (id, patch) => http.patch(`/exams/admin/exams/${id}`, patch),
   publishExam: (id) => http.post(`/exams/admin/exams/${id}/publish`),
+  activateExam: (id) => http.post(`/exams/admin/exams/${id}/activate`),
   newExamVersion: (id) => http.post(`/exams/admin/exams/${id}/new-version`),
   deleteExam: (id) => http.delete(`/exams/admin/exams/${id}`),
   generateExamQuestions: (id, payload) =>

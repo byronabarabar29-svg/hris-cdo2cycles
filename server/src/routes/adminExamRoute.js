@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import {
+  activateExam,
   createExam,
   createExamVersion,
   deleteExam,
@@ -30,5 +31,6 @@ router.post('/exams/:id/new-version', asyncHandler(createExamVersion))
 router.delete('/exams/:id', asyncHandler(deleteExam))
 router.post('/exams/:id/generate', aiLimiter, asyncHandler(generateExamQuestions))
 router.post('/exams/:id/publish', managers, asyncHandler(publishExam))
+router.post('/exams/:id/activate', managers, asyncHandler(activateExam))
 
 export default router

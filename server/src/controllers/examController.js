@@ -240,7 +240,7 @@ export async function allowExam(req, res) {
 
   const resolved = await resolveExamPipelineForApplication(application)
   if (resolved.missing.length) {
-    throw new ApiError(400, `Cannot allow the exam. Missing published exam: ${resolved.missing.join(', ')}.`)
+    throw new ApiError(400, `Cannot allow the exam. Publish and set an active version for: ${resolved.missing.join(', ')}.`)
   }
   const byName = await actorName(req)
   const at = new Date()
@@ -487,6 +487,28 @@ export async function getApplicantExam(req, res) {
   ensureApplicationOpen(application)
 
   if (normalizeExamPipeline(application)) await application.save()
+
+  // Reflect the HR-selected active version for steps that haven't been started yet.
+  const examState = application.review?.exam
+  if (Array.isArray(examState?.steps)) {
+    let repinned = false
+    for (const step of examState.steps) {
+      if (step.status !== 'ready' || (step.attempts?.length || 0) > 0) continue
+      const existing = await ExamAttempt.countDocuments({ application: application._id, step: step.key })
+      if (existing > 0) continue
+      const resolved = await resolveExamPipelineForApplication(application)
+      const activeExam = resolved[step.key]
+      if (activeExam && String(step.exam) !== String(activeExam._id)) {
+        step.exam = activeExam._id
+        step.examVersion = activeExam.version
+        step.setKey = activeExam.roleKey
+        step.setVersion = String(activeExam.version)
+        repinned = true
+      }
+    }
+    if (repinned) await application.save()
+  }
+
   const pipeline = pipelineSteps(application)
   const attempts = await ExamAttempt.find({ application: application._id })
     .sort({ step: 1, attempt: -1 })
@@ -616,6 +638,22 @@ export async function startExam(req, res) {
     submittedAt: null,
   }).sort({ attempt: -1 })
   if (!attempt) {
+    // For a step that hasn't been started, use the currently active published version.
+    const stepState = exam.steps?.find((candidate) => candidate.key === step.key) || step
+    const existingAttempts = await ExamAttempt.countDocuments({ application: application._id, step: stepQuery })
+    if (existingAttempts === 0 && ['ready', 'in_progress'].includes(stepState.status)) {
+      const resolved = await resolveExamPipelineForApplication(application)
+      const activeExam = resolved[step.key]
+      if (!activeExam) {
+        throw new ApiError(400, `The ${step.label} exam is not available. Ask HR to publish and set an active version.`)
+      }
+      if (stepState.exam?.toString() !== String(activeExam._id)) {
+        stepState.exam = activeExam._id
+        stepState.examVersion = activeExam.version
+        stepState.setKey = activeExam.roleKey
+        stepState.setVersion = String(activeExam.version)
+      }
+    }
     const stepAttempts = await ExamAttempt.countDocuments({
       application: application._id,
       step: stepQuery,
@@ -691,6 +729,15 @@ export async function submitExam(req, res) {
   }).sort({ attempt: -1 })
   const pipeline = pipelineSteps(application)
   const currentKey = pipeline.find((step) => ['ready', 'in_progress'].includes(step.status))?.key
+  const general = pipeline.find((step) => step.key === 'general')
+  const iq = pipeline.find((step) => step.key === 'iq')
+  const hasPipeline = Boolean(general && iq)
+  if (hasPipeline && currentKey === 'iq' && !hasSubmittedAttempt(general)) {
+    throw new ApiError(400, 'Finish the General exam before submitting the IQ exam.')
+  }
+  if (hasPipeline && currentKey === 'role' && (!hasSubmittedAttempt(general) || !hasSubmittedAttempt(iq))) {
+    throw new ApiError(400, 'Finish the General and IQ exams before submitting the Role-based exam.')
+  }
   const attempt = attempts.find((item) =>
     currentKey === 'role'
       ? ['role', 'legacy'].includes(item.step)

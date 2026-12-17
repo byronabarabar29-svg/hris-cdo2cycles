@@ -14,12 +14,6 @@ export const EXAM_MAX_DURATION_MINUTES = 600
 
 const questionSchema = new mongoose.Schema(
   {
-    kind: {
-      type: String,
-      enum: EXAM_KINDS,
-      default: 'role',
-      index: true,
-    },
     id: { type: String, required: true, trim: true, maxlength: 80 },
     prompt: { type: String, required: true, trim: true, maxlength: 2000 },
     options: {
@@ -40,6 +34,12 @@ const questionSchema = new mongoose.Schema(
 
 const examSchema = new mongoose.Schema(
   {
+    kind: {
+      type: String,
+      enum: EXAM_KINDS,
+      default: 'role',
+      index: true,
+    },
     roleKey: { type: String, required: true, trim: true, maxlength: 120, index: true },
     roleLabel: { type: String, required: true, trim: true, maxlength: 120 },
     title: { type: String, required: true, trim: true, maxlength: 160 },
@@ -50,6 +50,8 @@ const examSchema = new mongoose.Schema(
       default: 'draft',
       index: true,
     },
+    // The version HR selected to appear for applicants (one active per exam line).
+    isActive: { type: Boolean, default: false, index: true },
     passingPercent: {
       type: Number,
       default: 60,

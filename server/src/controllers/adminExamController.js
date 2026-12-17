@@ -26,13 +26,15 @@ async function findExam(param) {
   return exam
 }
 
-const summaryOf = (exam) => ({  id: String(exam._id),
+const summaryOf = (exam) => ({
+  id: String(exam._id),
   kind: exam.kind || 'role',
   roleKey: exam.roleKey,
   roleLabel: exam.roleLabel,
   title: exam.title,
   version: exam.version,
   status: exam.status,
+  isActive: Boolean(exam.isActive),
   questionCount: exam.questions?.length || 0,
   passingPercent: exam.passingPercent,
   durationMinutes: exam.durationMinutes,
@@ -40,6 +42,9 @@ const summaryOf = (exam) => ({  id: String(exam._id),
   createdAt: exam.createdAt || null,
   updatedAt: exam.updatedAt || null,
 })
+
+const sameExamLine = (exam) =>
+  exam.kind === 'role' || !exam.kind ? { roleKey: exam.roleKey } : { kind: exam.kind }
 
 /** Roles to choose from: current job titles plus roles that already have exams. */
 export async function listExamRoles(req, res) {
@@ -85,17 +90,27 @@ export async function listExamRoles(req, res) {
         publishedVersion: null,
         publishedAt: null,
         hasPublished: false,
+        activeExamId: null,
+        activeVersion: null,
       })
     }
     const role = roles.get(exam.roleKey)
+    if (role.activeExamId === undefined) { role.activeExamId = null; role.activeVersion = null }
     if (exam.status === 'draft') {
       role.draftId = String(exam._id)
       role.draftUpdatedAt = exam.updatedAt || null
     } else if (exam.status === 'published') {
-      role.publishedId = String(exam._id)
-      role.publishedVersion = exam.version
-      role.publishedAt = exam.publishedAt || null
       role.hasPublished = true
+      // Prefer the HR-selected active version; fall back to latest published for legacy records.
+      if (exam.isActive || !role.publishedId) {
+        role.publishedId = String(exam._id)
+        role.publishedVersion = exam.version
+        role.publishedAt = exam.publishedAt || null
+      }
+      if (exam.isActive) {
+        role.activeExamId = String(exam._id)
+        role.activeVersion = exam.version
+      }
     }
   }
 
@@ -252,22 +267,36 @@ export async function publishExam(req, res) {
   const problem = publishProblem(exam.questions)
   if (problem) throw new ApiError(400, problem)
 
-  const sameExamLine = exam.kind === 'role'
-    ? { roleKey: exam.roleKey }
-    : { kind: exam.kind }
-  await Exam.updateMany(
-    { ...sameExamLine, status: 'published', _id: { $ne: exam._id } },
-    { $set: { status: 'archived' } }
-  )
-
   exam.status = 'published'
   exam.publishedBy = req.auth.id
   exam.publishedAt = new Date()
+  exam.isActive = false
+  await exam.save()
+
+  const hasActive = await Exam.exists({ ...sameExamLine(exam), status: 'published', isActive: true })
+
+  res.json({
+    exam: summaryOf(exam),
+    message: hasActive
+      ? `Published ${exam.title} v${exam.version}. Select it as the active version if you want applicants to use it.`
+      : `Published ${exam.title} v${exam.version}. Select it as the active version so applicants can use it.`,
+  })
+}
+
+/** HR chooses which published version applicants will take for this exam line. */
+export async function activateExam(req, res) {
+  const exam = await findExam(req.params.id)
+  if (exam.status !== 'published') {
+    throw new ApiError(400, 'Only a published exam version can be selected for applicants.')
+  }
+
+  await Exam.updateMany({ ...sameExamLine(exam), isActive: true }, { $set: { isActive: false } })
+  exam.isActive = true
   await exam.save()
 
   res.json({
     exam: summaryOf(exam),
-    message: `Published ${exam.title} v${exam.version}. New exam access for ${exam.roleLabel} uses this version.`,
+    message: `${exam.title} v${exam.version} is now the active version for applicants.`,
   })
 }
 

@@ -41,7 +41,7 @@ const formatDate = (value) =>
         year: 'numeric',
         timeZone: 'Asia/Manila',
       }).format(new Date(value))
-    : '—'
+    : '-'
 
 const formatDateTime = (value) =>
   value
@@ -53,10 +53,10 @@ const formatDateTime = (value) =>
         minute: '2-digit',
         timeZone: 'Asia/Manila',
       }).format(new Date(value))
-    : '—'
+    : '-'
 
 const minutesBetween = (start, end) => {
-  if (!start || !end) return '—'
+  if (!start || !end) return '-'
   const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000)
   return `${Math.max(0, minutes)} min`
 }
@@ -360,7 +360,7 @@ export const AdminExams = () => {
     const { isConfirmed } = await Swal.fire({
       icon: 'question',
       title: 'Create a new draft version',
-      text: `Copy ${exam.title} v${exam.version} into a new editable draft? Applicants keep the current version until the new one is published.`,
+      text: `Copy ${exam.title} v${exam.version} into a new editable draft? The active version shown to applicants stays the same until you publish and set a new active version.`,
       showCancelButton: true,
       confirmButtonText: 'Create draft',
       cancelButtonText: 'Cancel',
@@ -375,6 +375,30 @@ export const AdminExams = () => {
       navigate(`/admin/exams/${created.id}/edit`)
     } catch (requestError) {
       notify('error', 'Could not create a new version', requestError.message)
+      setExamBusy('')
+    }
+  }
+
+  const activateExam = async (exam) => {
+    const { isConfirmed } = await Swal.fire({
+      icon: 'question',
+      title: 'Set active version',
+      text: `Make ${exam.title} v${exam.version} the version applicants will take? Applicants who already started an exam keep their pinned version.`,
+      showCancelButton: true,
+      confirmButtonText: 'Set active',
+      cancelButtonText: 'Cancel',
+      reverseButtons: true,
+    })
+    if (!isConfirmed) return
+
+    setExamBusy(exam.id)
+    try {
+      const data = await api.activateExam(exam.id)
+      notify('success', 'Active version updated', data.message || `${exam.title} v${exam.version} is now active.`)
+      reloadExams()
+    } catch (requestError) {
+      notify('error', 'Could not set active version', requestError.message)
+    } finally {
       setExamBusy('')
     }
   }
@@ -527,7 +551,7 @@ export const AdminExams = () => {
           )}
         </div>
 
-        {examSetsState === 'loading' && <SkeletonList framed rows={2} label="Loading role exams…" />}
+        {examSetsState === 'loading' && <SkeletonList framed rows={2} label="Loading role exams..." />}
 
         {examSetsState === 'error' && (
           <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
@@ -607,14 +631,17 @@ export const AdminExams = () => {
                             <td data-label="Title">
                               <span className="exam-admin-table__meta">
                                 <strong>{exam.title}</strong>
-                                <span>{exam.passingPercent}% pass · {exam.durationMinutes} min</span>
+                                <span>{exam.passingPercent}% pass Â· {exam.durationMinutes} min</span>
                                 <span>Updated {formatDate(exam.updatedAt || exam.createdAt)}</span>
                               </span>
                             </td>
                             <td data-label="Version">v{exam.version}</td>
                             <td data-label="Questions">{exam.questionCount} / 50</td>
                             <td data-label="Status">
-                              <span className={`status ${statusClassOf(exam.status)}`}>{examStatusLabel(exam.status)}</span>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className={`status ${statusClassOf(exam.status)}`}>{examStatusLabel(exam.status)}</span>
+                                {exam.isActive && <span className="status status--success">Active for applicants</span>}
+                              </div>
                             </td>
                             <td className="exam-admin-table__action">
                               <div className="exam-admin-table__actions">
@@ -624,6 +651,17 @@ export const AdminExams = () => {
                                 >
                                   {isDraft ? 'Edit draft' : 'View'}
                                 </Link>
+                                {!isDraft && exam.status === 'published' && !exam.isActive && (
+                                  <button
+                                    type="button"
+                                    className={reviewButtonClass}
+                                    onClick={() => activateExam(exam)}
+                                    disabled={examBusy === exam.id}
+                                    aria-label={`Set ${exam.title} v${exam.version} as the active exam for applicants`}
+                                  >
+                                    {examBusy === exam.id ? 'Saving...' : 'Set active'}
+                                  </button>
+                                )}
                                 {!isDraft &&
                                   (exam.roleDraftId ? (
                                     <Link
@@ -641,7 +679,7 @@ export const AdminExams = () => {
                                       disabled={examBusy === exam.id}
                                       aria-label={`Create a new draft version of ${exam.title} v${exam.version}`}
                                     >
-                                      {examBusy === exam.id ? 'Creating…' : 'New version'}
+                                      {examBusy === exam.id ? 'Creating...' : 'New version'}
                                     </button>
                                   ))}
                                 {canDelete && (
@@ -653,7 +691,7 @@ export const AdminExams = () => {
                                     title={deleteBlocked ? 'Linked to applicant records; keep it for review history.' : 'Delete this exam'}
                                     aria-label={`Delete ${exam.title} v${exam.version}`}
                                   >
-                                    <FaTrash aria-hidden="true" /> {examBusy === exam.id ? 'Deleting…' : 'Delete'}
+                                    <FaTrash aria-hidden="true" /> {examBusy === exam.id ? 'Deleting...' : 'Delete'}
                                   </button>
                                 )}
                               </div>
@@ -764,7 +802,7 @@ export const AdminExams = () => {
           </div>
         </div>
 
-        {loadState === 'loading' && <SkeletonList framed rows={4} label="Loading exam attempts…" />}
+        {loadState === 'loading' && <SkeletonList framed rows={4} label="Loading exam attempts..." />}
 
         {loadState === 'ready' && filtered.length === 0 && (
           <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
@@ -825,8 +863,8 @@ export const AdminExams = () => {
                       <td data-label="Attempt">{item.attempt} of 2</td>
                       <td data-label="Score" className="exam-admin-table__score">
                         {item.submittedAt
-                          ? `${item.score}/${item.total} · ${Math.round((item.score / item.total) * 100)}%`
-                          : '—'}
+                          ? `${item.score}/${item.total} Â· ${Math.round((item.score / item.total) * 100)}%`
+                          : '-'}
                       </td>
                       <td data-label="Result" className="exam-admin-table__result">
                         <span className={`status ${outcomeClass(outcome)}`}>{outcome}</span>
@@ -872,8 +910,8 @@ export const AdminExams = () => {
               <h2 id="exam-review-title">Review exam</h2>
               <p className="admin-modal__intro">
                 {detail
-                  ? `${detail.applicant} · ${detail.position} · ${detail.stepLabel || 'Exam'} · ${detail.setKey} v${detail.setVersion}`
-                  : 'Loading attempt…'}
+                  ? `${detail.applicant} Â· ${detail.position} Â· ${detail.stepLabel || 'Exam'} Â· ${detail.setKey} v${detail.setVersion}`
+                  : 'Loading attempt...'}
               </p>
             </div>
             <button
@@ -892,17 +930,17 @@ export const AdminExams = () => {
                   <span className={`status ${outcomeClass(outcomeOf(detail))}`}>{outcomeOf(detail)}</span>
                   {submitted ? (
                     <>
-                      <p><strong>{detail.score}/{detail.total}</strong> · {percent}% correct</p>
+                      <p><strong>{detail.score}/{detail.total}</strong> Â· {percent}% correct</p>
                       <p className="text-(--muted)">
-                        Attempt {detail.attempt} of 2 · submitted {formatDateTime(detail.submittedAt)}
-                        {detail.late ? ' · after the time limit' : ''}
+                        Attempt {detail.attempt} of 2 Â· submitted {formatDateTime(detail.submittedAt)}
+                        {detail.late ? ' Â· after the time limit' : ''}
                       </p>
                     </>
                   ) : (
                     <>
                       <p><strong>In progress</strong></p>
                       <p className="text-(--muted)">
-                        Attempt {detail.attempt} of 2 · started {formatDateTime(detail.startedAt)}
+                        Attempt {detail.attempt} of 2 Â· started {formatDateTime(detail.startedAt)}
                       </p>
                     </>
                   )}
@@ -930,7 +968,7 @@ export const AdminExams = () => {
           </div>
 
           <div className={`exam-review-modal__body${view === 'overview' ? ' exam-review-modal__overview' : ''}`}>
-            {detailState === 'loading' && <SkeletonList framed rows={5} label="Loading exam details…" />}
+            {detailState === 'loading' && <SkeletonList framed rows={5} label="Loading exam details..." />}
 
             {detailState === 'error' && (
               <div role="alert">
@@ -967,7 +1005,7 @@ export const AdminExams = () => {
                         <span style={{ width: `${percent}%` }} />
                       </div>
                       <p className="mt-(--space-14) text-sm text-(--muted)">
-                        {stats.correct} correct · {stats.wrong} wrong · {stats.blank} unanswered
+                        {stats.correct} correct Â· {stats.wrong} wrong Â· {stats.blank} unanswered
                       </p>
                       {detail.passed ? (
                         <LuCircleCheck size={28} className="mt-(--space-14) text-(--success)" aria-label="Passed" />
@@ -1005,19 +1043,19 @@ export const AdminExams = () => {
                       <dd>
                         <LuClock size={16} aria-hidden="true" />
                         {submitted
-                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? ' · after the time limit' : ''}`
+                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? ' Â· after the time limit' : ''}`
                           : 'In progress'}
                       </dd>
                     </div>
                     <div>
                       <dt>Question set</dt>
-                      <dd>{detail.setKey} · v{detail.setVersion}</dd>
+                      <dd>{detail.setKey} Â· v{detail.setVersion}</dd>
                     </div>
                     <div>
                       <dt>Reviewed</dt>
                       <dd>
                         {detail.reviewedAt
-                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` · ${detail.reviewedByName}` : ''}`
+                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` Â· ${detail.reviewedByName}` : ''}`
                           : 'Needs review'}
                       </dd>
                     </div>
@@ -1061,7 +1099,7 @@ export const AdminExams = () => {
                         disabled={detailBusy}
                       >
                         <LuClipboardCheck size={16} aria-hidden="true" />
-                        {detailBusy ? 'Granting…' : 'Grant second chance'}
+                        {detailBusy ? 'Granting...' : 'Grant second chance'}
                       </button>
                     )}
                     {detail.step === 'iq' && detail.roleExamAccess?.status === 'pending_review' && (
@@ -1084,7 +1122,7 @@ export const AdminExams = () => {
                         disabled={detailBusy}
                       >
                         <LuClipboardCheck size={16} aria-hidden="true" />
-                        {detailBusy ? 'Approving…' : 'Approve Role-based exam'}
+                        {detailBusy ? 'Approving...' : 'Approve Role-based exam'}
                       </button>
                     )}
                   </div>
@@ -1095,7 +1133,7 @@ export const AdminExams = () => {
             {detailState === 'ready' && detail && view === 'answers' && (
               <>
                 <p className="exam-review-modal__note">
-                  <span>{stats.correct} correct · {stats.wrong} wrong · {stats.blank} unanswered</span>
+                  <span>{stats.correct} correct Â· {stats.wrong} wrong Â· {stats.blank} unanswered</span>
                   <span>Correct answers are shown to HR only.</span>
                 </p>
                 <ol className="exam-admin-answers">

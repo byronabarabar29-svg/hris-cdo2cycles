@@ -32,16 +32,22 @@ export async function ensureDatabase(models = []) {
     }
   }
 
-  await Promise.all(models.map((Model) => Model.createIndexes()))
-
   // The original attempt index allowed only one attempt number per application.
-  // The three-step pipeline needs attempt numbers to be unique per step.
+  // The three-step pipeline needs attempt numbers to be unique per step, so drop
+  // the legacy index before syncing schema indexes.
   const ExamAttempt = models.find((Model) => Model.collection.name === 'examattempts')
   if (ExamAttempt) {
-    const indexes = await ExamAttempt.collection.indexes()
+    const indexes = await ExamAttempt.collection.indexes().catch(() => [])
     if (indexes.some((index) => index.name === 'application_1_attempt_1')) {
-      await ExamAttempt.collection.dropIndex('application_1_attempt_1')
+      await ExamAttempt.collection.dropIndex('application_1_attempt_1').catch(() => {})
     }
+  }
+
+  await Promise.all(models.map((Model) => Model.syncIndexes
+    ? Model.syncIndexes()
+    : Model.createIndexes()))
+
+  if (ExamAttempt) {
     await ExamAttempt.updateMany(
       { step: { $exists: false } },
       { $set: { step: 'legacy' } }

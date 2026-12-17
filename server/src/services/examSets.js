@@ -11,17 +11,34 @@ async function pinnedExam(id) {
   return Exam.findById(id)
 }
 
+async function resolvePublishedForLine(lineFilter) {
+  const active = await Exam.findOne({ ...lineFilter, status: 'published', isActive: true })
+  if (active) return active
+
+  // Backward compatibility: legacy published exams predate "active version" selection.
+  // If none is marked active, promote the latest published one once so existing behavior
+  // is preserved without making future publishes auto-active.
+  const latest = await Exam.findOne({ ...lineFilter, status: 'published' }).sort({ version: -1 })
+  if (!latest) return null
+  const alreadyActive = await Exam.exists({ ...lineFilter, status: 'published', isActive: true })
+  if (!alreadyActive) {
+    latest.isActive = true
+    await latest.save()
+  }
+  return latest
+}
+
 /** The published database exam for an applied position, if one exists. */
 export async function findPublishedExam(position) {
   const roleKey = normalizeKey(position)
   if (!roleKey) return null
-  return Exam.findOne({ roleKey, status: 'published' }).sort({ version: -1 })
+  return resolvePublishedForLine({ roleKey })
 }
 
 /** Find the one reusable published General or IQ exam. */
 export async function findPublishedExamByKind(kind) {
   if (!['general', 'iq'].includes(kind)) return null
-  return Exam.findOne({ kind, status: 'published' }).sort({ version: -1 })
+  return resolvePublishedForLine({ kind })
 }
 
 /** Resolve all three required published exam definitions for an application. */
