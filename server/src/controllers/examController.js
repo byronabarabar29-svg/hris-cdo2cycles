@@ -1,5 +1,6 @@
 import { Application } from '../models/Application.js'
 import { ExamAttempt } from '../models/ExamAttempt.js'
+import { Exam } from '../models/Exam.js'
 import { User } from '../models/User.js'
 import { Admin } from '../models/Admin.js'
 import { ApiError } from '../middleware/error.js'
@@ -94,9 +95,162 @@ const isActionableStep = (status) => ['ready', 'in_progress'].includes(status)
 
 // Keep in-flight records aligned with the current flow: General is always followed by IQ,
 // and IQ is followed by HR review/approval for the Role-based exam (HR has final say).
-function normalizeExamPipeline(application) {
+const summarizeAttempts = (list = []) => {
+  const attempts = [...list].sort((a, b) => (a.attempt || 0) - (b.attempt || 0))
+  const latest = attempts[attempts.length - 1] || null
+  const submitted = attempts.filter((a) => a.submittedAt)
+  const latestSubmitted = submitted[submitted.length - 1] || null
+  const active = [...attempts].reverse().find((a) => !a.submittedAt) || null
+  const passed = submitted.some((a) => a.passed)
+  const failed = !passed && submitted.length > 0
+  return { attempts, latest, latestSubmitted, active, passed, failed, submitted }
+}
+
+// Migrate legacy single-step exam state into the 3-step pipeline (General -> IQ -> HR approval -> Role).
+// Preserves existing attempt records/scores; does not guess pass/fail for missing steps.
+async function migrateLegacyExamToPipeline(application) {
+  const review = application.review || (application.review = {})
+  const exam = review.exam
+  if (!exam) return false
+  if (Array.isArray(exam.steps) && exam.steps.length) return false
+
+  const attempts = await ExamAttempt.find({ application: application._id })
+    .select('step attempt submittedAt passed late exam examVersion setKey setVersion')
+    .sort({ step: 1, attempt: 1 })
+    .lean()
+
+  const hasLegacyState = Boolean((exam.status && exam.status !== 'locked') || (exam.attempts?.length) || exam.setKey || exam.exam || exam.submittedAt)
+  if (!hasLegacyState && attempts.length === 0) return false
+
+  const grouped = { general: [], iq: [], role: [] }
+  const examKindCache = new Map()
+  for (const attempt of attempts) {
+    let key = attempt.step === 'legacy' ? 'role' : attempt.step
+    // Infer actual step from linked exam kind (handles legacy records labeled role/legacy).
+    if (attempt.exam) {
+      const examId = String(attempt.exam)
+      if (!examKindCache.has(examId)) {
+        const linked = await Exam.findById(attempt.exam).select('kind').lean().catch(() => null)
+        examKindCache.set(examId, linked?.kind || null)
+      }
+      const kind = examKindCache.get(examId)
+      if (kind && STEP_KEYS.includes(kind)) key = kind
+    }
+    if (!STEP_KEYS.includes(key)) key = 'role'
+
+    // Persist corrected step label so per-step attempt queries/counts work going forward.
+    if (attempt.step !== key) {
+      try {
+        await ExamAttempt.updateOne({ _id: attempt._id }, { $set: { step: key } })
+        attempt.step = key
+      } catch {
+        // ignore conflicts; state migration below still uses inferred key
+      }
+    }
+
+    if (!grouped[key]) grouped[key] = []
+    grouped[key].push(attempt)
+  }
+
+  const hasGeneral = grouped.general.length > 0
+  const hasIq = grouped.iq.length > 0
+  const hasRole = grouped.role.length > 0
+
+  let resolved = { general: null, iq: null, role: null }
+  try { resolved = await resolveExamPipelineForApplication(application) } catch { /* keep nulls */ }
+
+  const roleSummary = summarizeAttempts(grouped.role)
+  const generalSummary = summarizeAttempts(grouped.general)
+  const iqSummary = summarizeAttempts(grouped.iq)
+
+  // Legacy single-exam apps had only role/legacy attempts. Keep that history on role,
+  // but force the new sequence for future progress: General -> IQ -> HR approval -> Role.
+  const legacyRoleOnly = !hasGeneral && !hasIq && (hasRole || hasLegacyState)
+
+  const buildStep = (key) => {
+    const summary = key === 'general' ? generalSummary : key === 'iq' ? iqSummary : roleSummary
+    const published = resolved[key] || null
+    const latest = summary.latest || null
+    const legacyRoleMeta = key === 'role' ? exam : null
+    const hasSubmitted = Boolean(summary.latestSubmitted)
+    const hasActive = Boolean(summary.active)
+    let status = 'locked'
+    if (hasActive) status = 'in_progress'
+    else if (summary.passed) status = 'passed'
+    else if (summary.failed) status = 'failed'
+    else if (hasSubmitted) status = 'submitted'
+
+    if (legacyRoleOnly && key === 'role') {
+      if (hasActive) status = 'in_progress'
+      else if (exam.status === 'passed' || summary.passed) status = 'passed'
+      else if (exam.status === 'failed' || summary.failed) status = 'failed'
+      else if (exam.status === 'submitted' || hasSubmitted) status = 'submitted'
+      else status = 'locked'
+    }
+
+    return {
+      key,
+      status,
+      exam: latest?.exam || legacyRoleMeta?.exam || published?._id,
+      examVersion: latest?.examVersion || legacyRoleMeta?.examVersion || published?.version,
+      setKey: latest?.setKey || legacyRoleMeta?.setKey || published?.roleKey,
+      setVersion: latest?.setVersion || legacyRoleMeta?.setVersion || (published ? String(published.version) : undefined),
+      attempts: summary.attempts.map((a) => a.attempt).filter((n) => Number.isInteger(n)),
+      submittedAt: summary.latestSubmitted?.submittedAt || (key === 'role' ? legacyRoleMeta?.submittedAt : undefined),
+      secondChance: key === 'role' ? (legacyRoleMeta?.secondChance || {}) : {},
+    }
+  }
+
+  exam.steps = STEP_KEYS.map(buildStep)
+  exam.roleExamAccess = exam.roleExamAccess || { status: 'locked' }
+
+  const general = exam.steps.find((s) => s.key === 'general')
+  const iq = exam.steps.find((s) => s.key === 'iq')
+  const role = exam.steps.find((s) => s.key === 'role')
+
+  if (general && general.status === 'locked' && !(general.attempts?.length)) general.status = 'ready'
+  if (general && hasSubmittedAttempt(general) && iq && iq.status === 'locked' && !(iq.attempts?.length)) iq.status = 'ready'
+  if (iq && hasSubmittedAttempt(iq) && role && role.status === 'locked' && !(role.attempts?.length)) {
+    exam.roleExamAccess.status = exam.roleExamAccess.status === 'approved' ? 'approved' : 'pending_review'
+    if (exam.roleExamAccess.status === 'approved') role.status = 'ready'
+  }
+
+  if (legacyRoleOnly) {
+    // Force the requested sequence for next actions.
+    if (general && !hasSubmittedAttempt(general) && !general.attempts?.length) general.status = 'ready'
+    if (iq && !hasSubmittedAttempt(iq) && !iq.attempts?.length) iq.status = hasSubmittedAttempt(general) ? 'ready' : 'locked'
+    if (role && !hasSubmittedAttempt(iq)) {
+      // Keep old role history but do not allow taking role until HR approves after General+IQ.
+      exam.roleExamAccess.status = exam.roleExamAccess.status === 'approved' ? 'approved' : 'locked'
+    }
+  }
+
+  if (!isActionableStep(general?.status) && !isActionableStep(iq?.status) && !isActionableStep(role?.status)) {
+    if (general && !hasSubmittedAttempt(general)) general.status = 'ready'
+  }
+
+  exam.currentStep = ['general', 'iq', 'role'].find((k) => {
+    const st = exam.steps.find((s) => s.key === k)
+    return st && isActionableStep(st.status)
+  }) || (exam.roleExamAccess?.status === 'pending_review' ? 'role' : (exam.steps.find((s) => s.status === 'failed')?.key || null))
+
+  const hasActionable = exam.steps.some((s) => isActionableStep(s.status))
+  const awaitingRole = exam.roleExamAccess?.status === 'pending_review'
+  if (hasActionable) exam.status = exam.steps.some((s) => s.status === 'in_progress') ? 'in_progress' : 'ready'
+  else if (awaitingRole) exam.status = 'in_progress'
+  else if (role?.status === 'passed') exam.status = 'passed'
+  else if (exam.steps.some((s) => s.status === 'failed')) exam.status = 'failed'
+  else exam.status = exam.status || 'locked'
+
+  return true
+}
+
+async function normalizeExamPipeline(application) {
   const exam = application.review?.exam
-  if (!Array.isArray(exam?.steps) || !exam.steps.length) return false
+  if (!exam) return false
+  if (!Array.isArray(exam?.steps) || !exam.steps.length) {
+    return migrateLegacyExamToPipeline(application)
+  }
 
   let changed = false
   const general = exam.steps.find((step) => step.key === 'general')
@@ -215,12 +369,63 @@ export async function allowExam(req, res) {
   if (!application.review) application.review = {}
   if (!application.review.exam) application.review.exam = {}
   const exam = application.review.exam
+
+  // Migrate legacy single-exam records into the 3-step pipeline.
+  await normalizeExamPipeline(application)
+
   if (Array.isArray(exam.steps) && exam.steps.length) {
+    const general = exam.steps.find((step) => step.key === 'general')
+    const iq = exam.steps.find((step) => step.key === 'iq')
+    const role = exam.steps.find((step) => step.key === 'role')
+    const legacyRoleOnly = Boolean(
+      role && (role.attempts?.length || role.submittedAt) &&
+      !hasSubmittedAttempt(general) && !(general?.attempts?.length) &&
+      !hasSubmittedAttempt(iq) && !(iq?.attempts?.length)
+    )
+    const hasActionable = exam.steps.some((step) => isActionableStep(step.status))
+    const awaitingRoleApproval = exam.roleExamAccess?.status === 'pending_review'
+
+    // Legacy role-only case: move applicant to the new sequence (keep old role history).
+    if (legacyRoleOnly && !awaitingRoleApproval && exam.roleExamAccess?.status !== 'approved') {
+      if (general) { general.status = hasSubmittedAttempt(general) ? general.status : 'ready'; general.secondChance = general.secondChance || {} }
+      if (iq) { iq.status = hasSubmittedAttempt(general) ? (iq.status || 'ready') : 'locked' }
+      exam.roleExamAccess = { status: 'locked' }
+      exam.currentStep = hasSubmittedAttempt(general) ? (hasSubmittedAttempt(iq) ? 'role' : 'iq') : 'general'
+      exam.status = 'ready'
+      application.timeline.push({
+        status: application.status,
+        note: 'Exam sequence updated: General, then IQ, then HR approval for Role-based.',
+        at: new Date(),
+        by: req.auth.id,
+        byName: await actorName(req),
+      })
+      await application.save()
+      let emailSent = true
+      try {
+        await sendExamReadyEmail({
+          to: application.email,
+          firstName: application.firstName,
+          position: application.position,
+          examUrl: examUrlFor(application),
+        })
+      } catch (error) {
+        emailSent = false
+        console.error(`Exam-ready email failed: ${error.message}`)
+      }
+      return res.json({
+        application: application.toJSON(),
+        emailSent,
+        message: emailSent
+          ? 'Exam sequence updated. Applicant can now take the General exam first.'
+          : 'Exam sequence updated. Applicant can now take the General exam first (email not sent).',
+      })
+    }
+
     const hasStarted = exam.steps.some((step) =>
       ['in_progress', 'submitted', 'passed', 'failed'].includes(step.status) ||
       step.attempts?.length
     )
-    if (hasStarted || exam.status === 'ready') {
+    if (hasStarted || hasActionable || exam.status === 'ready' || awaitingRoleApproval) {
       return res.json({
         application: application.toJSON(),
         emailSent: false,
@@ -303,7 +508,7 @@ export async function allowRoleExam(req, res) {
 
   const exam = application.review?.exam
   if (!exam) throw new ApiError(400, 'The applicant has not been allowed to take exams yet.')
-  normalizeExamPipeline(application)
+  await normalizeExamPipeline(application)
   const steps = pipelineSteps(application)
   const general = steps.find((step) => step.key === 'general')
   const iq = steps.find((step) => step.key === 'iq')
@@ -375,7 +580,7 @@ export async function getCredentialsReview(req, res) {
   const userExists = await User.exists({ _id: application.user })
   if (!userExists) throw new ApiError(404, 'Applicant account not found.')
 
-  if (normalizeExamPipeline(application)) await application.save()
+  if (await normalizeExamPipeline(application)) await application.save()
   const exam = application.review?.exam || {}
   const steps = pipelineSteps(application)
   const attemptsUsed = steps.reduce((sum, step) => sum + (step.attempts?.length || 0), 0)
@@ -486,7 +691,7 @@ export async function getApplicantExam(req, res) {
   ensureApplicantOwner(req, application)
   ensureApplicationOpen(application)
 
-  if (normalizeExamPipeline(application)) await application.save()
+  if (await normalizeExamPipeline(application)) await application.save()
 
   // Reflect the HR-selected active version for steps that haven't been started yet.
   const examState = application.review?.exam
@@ -606,7 +811,7 @@ export async function startExam(req, res) {
   const application = await findApplication(req.params.id)
   ensureApplicantOwner(req, application)
   ensureApplicationOpen(application)
-  if (normalizeExamPipeline(application)) await application.save()
+  if (await normalizeExamPipeline(application)) await application.save()
 
   const exam = application.review?.exam || {}
   if (application.review?.credentials?.status !== 'approved') {
@@ -721,7 +926,7 @@ export async function submitExam(req, res) {
   const application = await findApplication(req.params.id)
   ensureApplicantOwner(req, application)
   ensureApplicationOpen(application)
-  if (normalizeExamPipeline(application)) await application.save()
+  if (await normalizeExamPipeline(application)) await application.save()
 
   const attempts = await ExamAttempt.find({
     application: application._id,
