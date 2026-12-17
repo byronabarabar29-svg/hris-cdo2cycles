@@ -1066,7 +1066,7 @@ export const AdminExams = () => {
                     )}
                     {detail.step === 'iq' && detail.roleExamAccess?.status === 'pending_review' && (
                       <p className="exam-review-modal__approval-note">
-                        IQ is submitted and waiting for your role-exam approval decision.
+                        General and IQ are submitted. HR has the final say on whether this applicant can take the Role-based exam.
                       </p>
                     )}
                     {detail.step === 'iq' && detail.roleExamAccess?.status === 'approved' && (

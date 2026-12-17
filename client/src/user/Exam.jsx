@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  IoIosAlert,
-  IoIosCheckmarkCircle,
-  IoIosCloseCircle,
-  IoIosFlag,
-  IoIosOpen,
-  IoIosTime,
-} from 'react-icons/io'
+import { IoIosAlert, IoIosFlag, IoIosOpen, IoIosTime } from 'react-icons/io'
 import { api } from '../api.js'
 import './User.css'
 import './Exam.css'
@@ -17,6 +10,18 @@ import './Exam.css'
 
 const EXPECTED_QUESTIONS = 50
 const MAX_ATTEMPTS = 2
+
+const FALLBACK_STEPS = [
+  { key: 'general', label: 'General', status: 'locked' },
+  { key: 'iq', label: 'IQ', status: 'locked' },
+  { key: 'role', label: 'Role-based', status: 'locked' },
+]
+
+const START_LABELS = {
+  general: 'Start General exam',
+  iq: 'Start IQ exam',
+  role: 'Start Role-based exam',
+}
 
 const formatTime = (seconds) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
@@ -37,6 +42,31 @@ const normalizeAnswers = (value, length) =>
 
 const secondsUntil = (value) =>
   Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 1000))
+
+const credentialsTo = (id) => `/user/${id ?? '1'}/credentials`
+
+const stepStatusLabel = (step, waitingForRoleApproval) => {
+  if (step.key === 'role' && waitingForRoleApproval) return 'Waiting for HR approval'
+  switch (step.status) {
+    case 'passed': return 'Completed'
+    case 'in_progress': return 'In progress'
+    case 'ready': return 'Ready'
+    case 'failed': return step.secondChanceGranted ? 'Second chance ready' : 'Submitted (failed)'
+    case 'submitted': return 'Submitted'
+    default: return 'Locked'
+  }
+}
+
+const PageHeader = ({ title, subtitle, badge, badgeTone = 'info' }) => (
+  <header className="exam-header">
+    <div>
+      <p className="user-eyebrow">My account</p>
+      <h1 className="user-title">{title}</h1>
+      {subtitle && <p className="user-subtitle">{subtitle}</p>}
+    </div>
+    {badge && <span className={`status status--${badgeTone}`}>{badge}</span>}
+  </header>
+)
 
 export const Exam = () => {
   const { id } = useParams()
@@ -109,10 +139,11 @@ export const Exam = () => {
         const state = await api.getMyExam(currentApplication._id)
         if (!active) return
         setExam(state)
-        const currentStep = state.steps?.find((step) => step.status === 'in_progress') ||
+        const activeStep =
+          state.steps?.find((step) => step.status === 'in_progress') ||
           state.steps?.find((step) => step.status === 'ready')
-        if (currentStep?.activeAttempt) {
-          const started = await api.startExam(currentApplication._id, currentStep.key)
+        if (activeStep?.activeAttempt) {
+          const started = await api.startExam(currentApplication._id, activeStep.key)
           if (!active) return
           applyStarted(started)
           setPhase('taking')
@@ -125,8 +156,10 @@ export const Exam = () => {
         }
         setLoadState('ready')
       } catch (requestError) {
-        if (active) setLoadError(requestError.message)
-        if (active) setLoadState('error')
+        if (active) {
+          setLoadError(requestError.message)
+          setLoadState('error')
+        }
       }
     }
     load()
@@ -176,15 +209,12 @@ export const Exam = () => {
         : [...previous, current],
     )
 
+  /* ---------- Loading / error ---------- */
+
   if (loadState === 'loading') {
     return (
       <div className="user-page exam-page">
-        <header className="exam-header">
-          <div>
-            <p className="user-eyebrow">My account</p>
-            <h1 className="user-title">Exam</h1>
-          </div>
-        </header>
+        <PageHeader title="Exam" />
         <section className="user-panel" role="status">
           <p className="user-subtitle">Loading your exam status…</p>
         </section>
@@ -195,221 +225,209 @@ export const Exam = () => {
   if (loadState === 'error') {
     return (
       <div className="user-page exam-page">
-        <header className="exam-header">
-          <div>
-            <p className="user-eyebrow">My account</p>
-            <h1 className="user-title">Exam</h1>
-          </div>
-        </header>
+        <PageHeader title="Exam" />
         <section className="user-panel" role="alert">
-          <h2 className="exam-section-heading">We could not load your exam</h2>
-          <p className="user-subtitle">{loadError} Go back to your dashboard and try again.</p>
-          <Link to={homeTo} className="user-btn">Back to dashboard</Link>
+          <h2 className="exam-heading">We could not load your exam</h2>
+          <p className="exam-text">{loadError} Go back to your dashboard and try again.</p>
+          <div className="exam-actions">
+            <Link to={homeTo} className="user-btn">Back to dashboard</Link>
+          </div>
         </section>
       </div>
     )
   }
 
+  /* ---------- Derived state ---------- */
+
   const steps = exam?.steps || []
-  const currentStep = steps.find((step) => step.key === exam?.currentStep) ||
+  const currentStep =
+    steps.find((step) => step.key === exam?.currentStep) ||
     steps.find((step) => ['ready', 'in_progress'].includes(step.status)) ||
     null
   const questionCount = currentStep?.questionCount || EXPECTED_QUESTIONS
   const durationMinutes = currentStep?.durationMinutes || 60
   const attemptsUsed = currentStep?.attemptsUsed || 0
-  const canTakeExam = Boolean(exam?.credentialsApproved) &&
+  const canTakeExam =
+    Boolean(exam?.credentialsApproved) &&
     ['ready', 'in_progress'].includes(currentStep?.status) &&
     !currentStep?.activeAttempt &&
     attemptsUsed < MAX_ATTEMPTS
-  const awaitingReview = Boolean(currentStep?.latestSubmission) && !currentStep?.secondChanceGranted
-  const canUseSecondChance = Boolean(currentStep?.secondChanceGranted) &&
-    attemptsUsed < MAX_ATTEMPTS
-  const generalStep = steps.find((step) => step.key === 'general')
-  const iqStep = steps.find((step) => step.key === 'iq')
-  const roleStep = steps.find((step) => step.key === 'role')
+  const awaitingReview =
+    Boolean(currentStep?.latestSubmission) && !currentStep?.secondChanceGranted && !canTakeExam
+  const canUseSecondChance =
+    Boolean(currentStep?.secondChanceGranted) && attemptsUsed < MAX_ATTEMPTS
   const waitingForRoleApproval = Boolean(exam?.awaitingRoleApproval)
 
+  /* ---------- Intro ---------- */
+
   if (phase === 'intro') {
+    const secondChance = Boolean(exam?.secondChanceGranted)
     const locked = !exam?.credentialsApproved
     const waitingForExam =
       !locked &&
-      !exam?.secondChanceGranted &&
+      !secondChance &&
       !exam?.latestResult &&
       !['ready', 'in_progress'].includes(exam?.examStatus)
     const gated = locked || waitingForExam
 
+    const subtitle = locked
+      ? 'Your exam opens after HR approves your credentials and allows you to take it.'
+      : waitingForExam
+        ? 'Your credentials are approved. HR will allow the exam next.'
+        : 'Complete the General exam, then the IQ exam. HR reviews both results before the Role-based exam. Scores are for HR review only.'
+
+    const accessTitle = secondChance
+      ? 'Your second chance is ready'
+      : locked
+        ? 'Waiting for credential approval'
+        : waitingForExam
+          ? 'Waiting for HR to allow your exam'
+          : 'Your exam is ready'
+
+    const accessText = locked
+      ? 'Complete your credentials and wait for HR to approve them. We will email you when they are approved.'
+      : waitingForExam
+        ? 'HR approved your credentials. You can take the exam as soon as HR allows it. We will email you when it opens.'
+        : secondChance
+          ? 'HR reviewed your first attempt and gave you one more chance. The 1-hour timer starts when you begin.'
+          : 'HR approved your credentials and allowed you to take the exam. The 1-hour timer starts when you begin.'
+
+    const headerBadge = secondChance
+      ? 'Second chance'
+      : locked
+        ? 'Locked'
+        : waitingForExam
+          ? 'Credentials approved'
+          : 'Ready'
+
+    const actionHint = locked
+      ? 'No action is needed until HR approves your details.'
+      : waitingForExam
+        ? 'No action is needed until HR allows the exam.'
+        : awaitingReview
+          ? 'Your latest exam is with HR for review.'
+          : 'The timer starts only when you press the button.'
+
+    const startLabel = secondChance
+      ? `Use second chance (${currentStep?.label} exam)`
+      : START_LABELS[currentStep?.key] || START_LABELS.role
+
     return (
       <div className="user-page exam-page">
-        <header className="exam-header">
-          <div>
-            <p className="user-eyebrow">My account</p>
-            <h1 className="user-title">Exam</h1>
-            <p className="user-subtitle">
-              {locked
-                ? 'Your exam opens after HR approves your credentials and allows you to take it.'
-                : waitingForExam
-                  ? 'Your credentials are approved. HR will allow the exam next.'
-                  : 'Complete General, IQ, then Role-based exams in order. Scores are for HR review only.'}
-            </p>
-          </div>
-          <span className={`status ${gated ? 'status--warning' : 'status--info'}`}>
-            {exam?.secondChanceGranted
-              ? 'Second chance'
-              : locked
-                ? 'Locked'
-                : waitingForExam
-                  ? 'Credentials approved'
-                  : 'Ready'}
-          </span>
-        </header>
+        <PageHeader
+          title="Exam"
+          subtitle={subtitle}
+          badge={headerBadge}
+          badgeTone={gated ? 'warning' : 'info'}
+        />
 
         <section className="user-panel" aria-labelledby="exam-access-heading">
           <div className="exam-access">
             <span className={`exam-access__icon ${gated ? 'is-warning' : ''}`}>
-              {gated ? <IoIosAlert size={28} aria-hidden="true" /> : <IoIosOpen size={28} aria-hidden="true" />}
+              {gated
+                ? <IoIosAlert size={24} aria-hidden="true" />
+                : <IoIosOpen size={24} aria-hidden="true" />}
             </span>
             <div className="exam-access__text">
-              <h2 id="exam-access-heading">
-                {exam?.secondChanceGranted
-                  ? 'Your second chance is ready'
-                  : locked
-                    ? 'Waiting for credential approval'
-                    : waitingForExam
-                      ? 'Waiting for HR to allow your exam'
-                      : 'Your exam is ready'}
-              </h2>
-              <p>
-                {locked
-                  ? 'Complete your credentials and wait for HR to approve them. We will email you when they are approved.'
-                  : waitingForExam
-                    ? 'HR approved your credentials. You can take the exam as soon as HR allows it. We will email you when it opens.'
-                    : exam?.secondChanceGranted
-                      ? 'HR reviewed your first attempt and gave you one more chance. The 1-hour timer starts when you begin.'
-                      : 'HR approved your credentials and allowed you to take the exam. The 1-hour timer starts when you begin.'}
-              </p>
+              <h2 id="exam-access-heading" className="exam-heading">{accessTitle}</h2>
+              <p className="exam-text">{accessText}</p>
             </div>
             <span className={`status ${gated ? 'status--warning' : 'status--success'}`}>
               {gated ? 'Locked' : 'Unlocked'}
             </span>
           </div>
+
           {!application && (
             <p className="user-hint">
               You have not applied for a role yet. Choose a role first, then come back here.
             </p>
           )}
-        </section>
 
-        <section className="user-panel" aria-labelledby="exam-stepper-heading">
-          <h2 id="exam-stepper-heading" className="exam-section-heading">Exam sequence</h2>
-          <ol className="exam-stepper">
-            {(steps.length ? steps : [
-              { key: 'general', label: 'General', status: 'locked' },
-              { key: 'iq', label: 'IQ', status: 'locked' },
-              { key: 'role', label: 'Role-based', status: 'locked' },
-            ]).map((step, index) => (
-              <li
-                key={step.key}
-                className={`exam-stepper__step ${
-                  step.key === 'role' && waitingForRoleApproval
-                    ? 'is-waiting'
-                    : `is-${step.status}`
-                }`}
-              >
-                <span className="exam-stepper__number">{index + 1}</span>
-                <div>
-                  <strong>{step.label}</strong>
-                  <span>
-                    {step.key === 'role' && waitingForRoleApproval ? 'Waiting for HR approval' :
-                      step.status === 'passed' ? 'Completed' :
-                      step.status === 'in_progress' ? 'In progress' :
-                      step.status === 'ready' ? 'Ready' :
-                      step.status === 'failed' ? 'Retake review' :
-                      step.status === 'submitted' ? 'Submitted' : 'Locked'}
-                  </span>
-                </div>
-              </li>
-            ))}
+          <ol className="exam-stepper" aria-label="Exam sequence">
+            {(steps.length ? steps : FALLBACK_STEPS).map((step, index) => {
+              const tone =
+                step.key === 'role' && waitingForRoleApproval ? 'waiting' : step.status
+              return (
+                <li key={step.key} className={`exam-stepper__step is-${tone}`}>
+                  <span className="exam-stepper__number">{index + 1}</span>
+                  <div className="exam-stepper__body">
+                    <span className="exam-stepper__label">{step.label}</span>
+                    <span className="exam-stepper__status">
+                      {stepStatusLabel(step, waitingForRoleApproval)}
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
           </ol>
         </section>
 
         <section className="user-panel" aria-labelledby="exam-rules-heading">
-          <div className="creds-section__head">
-            <h2 id="exam-rules-heading" className="exam-section-heading">
-              Before you begin
-            </h2>
-          </div>
+          <h2 id="exam-rules-heading" className="exam-heading">Before you begin</h2>
           <ul className="exam-rules">
             <li><strong>{questionCount}</strong><span>multiple-choice questions</span></li>
             <li><strong>{durationMinutes} min</strong><span>time limit</span></li>
             <li><strong>{currentStep?.label || 'Current exam'}</strong><span>current step</span></li>
           </ul>
-          <p className="user-subtitle">
-            You can flag questions to review before submitting. Your answers are saved on the server;
-            HR will review them after you submit.
+          <p className="exam-text">
+            Flag questions to review before submitting. Your answers are saved on the server and
+            HR reviews them after you submit.
           </p>
           {exam?.usingPlaceholder && (
-            <p className="user-hint">
-              All roles use the same placeholder question set for now.
-            </p>
+            <p className="user-hint">All roles use the same placeholder question set for now.</p>
           )}
           {message && <p className="exam-message" role="status">{message}</p>}
+
           <div className="exam-intro__actions">
             {canTakeExam ? (
-              <button type="button" className="user-btn" onClick={() => beginExam(currentStep?.key)} disabled={busy}>
-                {busy
-                  ? 'Opening exam…'
-                  : exam?.secondChanceGranted
-                    ? `Use second chance (${currentStep?.label} exam)`
-                    : currentStep?.key === 'general'
-                      ? 'Start General exam'
-                      : currentStep?.key === 'iq'
-                        ? 'Start IQ exam'
-                        : 'Start Role-based exam'}
+              <button
+                type="button"
+                className="user-btn"
+                onClick={() => beginExam(currentStep?.key)}
+                disabled={busy}
+              >
+                {busy ? 'Opening exam…' : startLabel}
               </button>
             ) : waitingForRoleApproval ? (
               <p className="exam-next-action" role="status">
                 <strong>Waiting for HR review</strong>
-                <span>HR will review your IQ exam. The Role-based exam unlocks after HR approval.</span>
+                <span>
+                  HR will review your General and IQ results. The Role-based exam unlocks only if
+                  HR approves it.
+                </span>
               </p>
             ) : (
               <Link to={credentialsTo(id)} className="user-btn user-btn--ghost">
                 Review my credentials
               </Link>
             )}
-            <p className="user-hint">
-              {locked
-                ? 'No action is needed until HR approves your details.'
-                : waitingForExam
-                  ? 'No action is needed until HR allows the exam.'
-                  : awaitingReview
-                    ? 'Your latest exam is with HR for review.'
-                    : 'The timer starts only when you press the button.'}
-            </p>
+            <p className="user-hint">{actionHint}</p>
           </div>
         </section>
       </div>
     )
   }
 
+  /* ---------- Taking ---------- */
+
   if (phase === 'taking') {
     const question = questions[current]
     const isLast = current === questions.length - 1
     const answeredCount = answers.filter((value) => value >= 0).length
+    const isFlagged = flagged.includes(current)
 
     return (
       <div className="user-page exam-page">
-        <header className="exam-header">
-          <div>
-            <p className="user-eyebrow">My account</p>
-            <h1 className="user-title">Exam</h1>
-            <p className="user-subtitle">Answer all questions, then submit your result.</p>
-          </div>
-          <span className="status status--warning">In progress</span>
-        </header>
+        <PageHeader
+          title="Exam"
+          subtitle="Answer all questions, then submit your result."
+          badge="In progress"
+          badgeTone="warning"
+        />
 
         <section className="user-panel" aria-labelledby="exam-question-heading">
           <div className="exam-bar">
-            <strong id="exam-question-heading">
+            <strong id="exam-question-heading" className="exam-bar__title">
               Question {current + 1} of {questions.length}
             </strong>
             <div
@@ -423,7 +441,8 @@ export const Exam = () => {
               <span style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
             </div>
             <span className={`exam-timer ${timeLeft <= 60 ? 'is-low' : ''}`}>
-              <IoIosTime size={18} aria-hidden="true" /> {formatTime(timeLeft)}
+              <IoIosTime size={16} aria-hidden="true" />
+              {formatTime(timeLeft)}
             </span>
           </div>
 
@@ -444,23 +463,6 @@ export const Exam = () => {
             </div>
           </fieldset>
 
-          <nav className="exam-nav" aria-label="Question navigator">
-            {questions.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-label={`Go to question ${index + 1}`}
-                aria-current={index === current ? 'step' : undefined}
-                onClick={() => setCurrent(index)}
-                className={`exam-nav__btn ${answers[index] >= 0 ? 'is-answered' : ''} ${
-                  index === current ? 'is-current' : ''
-                } ${flagged.includes(index) ? 'is-flagged' : ''}`}
-              >
-                {index + 1}
-              </button>
-            ))}
-          </nav>
-
           <div className="exam-actions">
             <div className="exam-actions__group">
               <button
@@ -471,17 +473,6 @@ export const Exam = () => {
               >
                 Previous
               </button>
-              <button
-                type="button"
-                className="user-btn user-btn--ghost"
-                onClick={toggleFlag}
-                aria-pressed={flagged.includes(current)}
-              >
-                <IoIosFlag size={16} aria-hidden="true" />
-                {flagged.includes(current) ? 'Unflag' : 'Flag for review'}
-              </button>
-            </div>
-            <div className="exam-actions__group">
               {!isLast && (
                 <button
                   type="button"
@@ -493,16 +484,46 @@ export const Exam = () => {
               )}
               <button
                 type="button"
-                className="user-btn"
-                onClick={() => submitAnswers(answers)}
-                disabled={busy}
+                className="user-btn user-btn--ghost"
+                onClick={toggleFlag}
+                aria-pressed={isFlagged}
               >
-                {busy ? 'Submitting…' : 'Submit exam'}
+                <IoIosFlag size={16} aria-hidden="true" />
+                {isFlagged ? 'Unflag' : 'Flag for review'}
               </button>
             </div>
+            <button
+              type="button"
+              className="user-btn"
+              onClick={() => submitAnswers(answers)}
+              disabled={busy}
+            >
+              {busy ? 'Submitting…' : 'Submit exam'}
+            </button>
           </div>
+
+          <nav className="exam-nav" aria-label="Question navigator">
+            {questions.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={`Go to question ${index + 1}`}
+                aria-current={index === current ? 'step' : undefined}
+                onClick={() => setCurrent(index)}
+                className={[
+                  'exam-nav__btn',
+                  answers[index] >= 0 && 'is-answered',
+                  index === current && 'is-current',
+                  flagged.includes(index) && 'is-flagged',
+                ].filter(Boolean).join(' ')}
+              >
+                {index + 1}
+              </button>
+            ))}
+          </nav>
+
           {message && <p className="exam-message" role="status">{message}</p>}
-          <p className="user-hint">
+          <p className="user-hint exam-progress-hint">
             {answeredCount} of {questions.length} answered
             {flagged.length > 0 ? ` · ${flagged.length} flagged` : ''}
           </p>
@@ -511,24 +532,41 @@ export const Exam = () => {
     )
   }
 
+  /* ---------- Result ---------- */
+
+  const nextMessage =
+    result?.nextStepUnlocked && result?.nextStep === 'iq'
+      ? result.passed
+        ? 'General exam complete. Your IQ exam is ready.'
+        : 'General exam submitted. Your IQ exam is ready next.'
+      : result?.awaitingHrReview
+        ? 'IQ exam submitted. HR will review your General and IQ results and decide if you can take the Role-based exam.'
+        : canUseSecondChance
+          ? 'HR has granted your second chance. You can take the exam one more time.'
+          : 'HR will review your answers and decide the next step. A second chance is only offered after a failed attempt.'
+
+  const nextLabel =
+    result?.nextStep === 'iq'
+      ? 'Take IQ exam'
+      : result?.nextStep === 'role'
+        ? 'Start Role-based exam'
+        : 'Start next exam'
+
   return (
     <div className="user-page exam-page">
-      <header className="exam-header">
-        <div>
-          <p className="user-eyebrow">My account</p>
-          <h1 className="user-title">Exam submitted</h1>
-          <p className="user-subtitle">Your answers are saved for HR review.</p>
-        </div>
-        <span className="status status--info">
-          Submitted
-        </span>
-      </header>
+      <PageHeader
+        title="Exam submitted"
+        subtitle="Your answers are saved for HR review."
+        badge="Submitted"
+      />
 
       <section className="user-panel" aria-labelledby="exam-result-heading">
         <div className="exam-result">
           <div className="exam-result__text">
-            <h2 id="exam-result-heading">{result?.stepLabel || result?.step || 'Exam'} exam submitted</h2>
-            <p>
+            <h2 id="exam-result-heading" className="exam-heading">
+              {result?.stepLabel || result?.step || 'Exam'} exam submitted
+            </h2>
+            <p className="exam-text">
               Submitted {formatDate(result?.submittedAt)}. Your score is not shown.
             </p>
           </div>
@@ -539,43 +577,37 @@ export const Exam = () => {
       </section>
 
       <section className="user-panel" aria-labelledby="exam-next-heading">
-        <div className="creds-section__head">
-          <h2 id="exam-next-heading" className="exam-section-heading">What happens next</h2>
-        </div>
-        <p className="user-subtitle">
-          {result?.nextStepUnlocked && result?.nextStep === 'iq'
-            ? 'General exam complete. Your IQ exam is ready.'
-            : result?.awaitingHrReview
-              ? 'IQ exam submitted. Waiting for HR review before the Role-based exam can unlock.'
-            : canUseSecondChance
-              ? 'HR has granted your second chance. You can take the exam one more time.'
-              : 'HR will review your answers and decide the next step. A second chance is only offered after a failed attempt.'}
-        </p>
+        <h2 id="exam-next-heading" className="exam-heading">What happens next</h2>
+        <p className="exam-text">{nextMessage}</p>
         {message && <p className="exam-message" role="status">{message}</p>}
         <div className="exam-actions">
           <Link to={homeTo} className="user-btn user-btn--ghost">
             Back to dashboard
           </Link>
-          {result?.nextStepUnlocked && (
-            <button type="button" className="user-btn" onClick={() => beginExam(result.nextStep)} disabled={busy}>
-              {busy
-                ? 'Opening exam…'
-                : result.nextStep === 'iq'
-                  ? 'Take IQ exam'
-                  : result.nextStep === 'role'
-                    ? 'Start Role-based exam'
-                    : 'Start next exam'}
-            </button>
-          )}
-          {canUseSecondChance && (
-            <button type="button" className="user-btn" onClick={beginExam} disabled={busy}>
-              {busy ? 'Opening exam…' : 'Use second chance'}
-            </button>
-          )}
+          <div className="exam-actions__group">
+            {result?.nextStepUnlocked && (
+              <button
+                type="button"
+                className="user-btn"
+                onClick={() => beginExam(result.nextStep)}
+                disabled={busy}
+              >
+                {busy ? 'Opening exam…' : nextLabel}
+              </button>
+            )}
+            {canUseSecondChance && (
+              <button
+                type="button"
+                className="user-btn"
+                onClick={() => beginExam(currentStep?.key)}
+                disabled={busy}
+              >
+                {busy ? 'Opening exam…' : `Use second chance (${currentStep?.label || 'exam'})`}
+              </button>
+            )}
+          </div>
         </div>
       </section>
     </div>
   )
 }
-
-const credentialsTo = (id) => `/user/${id ?? '1'}/credentials`

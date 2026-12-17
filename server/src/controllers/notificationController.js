@@ -78,13 +78,18 @@ async function buildNotifications(auth) {
   for (const attempt of exams) {
     const item = attempt.application
     if (!manager || !item || !attempt.submittedAt) continue
-    const step = attempt.step === 'legacy' ? 'role' : attempt.step
-    if (step !== 'role') continue
+    const step = attempt.step === 'legacy' ? 'role' : (attempt.step || 'role')
+    // General + IQ results are submitted for HR review only after the IQ exam is taken.
+    if (step === 'general') continue
+    const stepLabel = { general: 'General', iq: 'IQ', role: 'Role-based' }[step] || 'Role-based'
+    const text = step === 'iq'
+      ? `${nameOf(item)} completed the General and IQ exams for ${item.position}. Review the results to decide Role-based exam access.`
+      : `${nameOf(item)} completed the ${stepLabel} exam for ${item.position}.`
     items.push({
       id: `exam:${attempt._id}`,
       type: 'exam',
-      kind: 'Role-based exam',
-      text: `${nameOf(item)} completed the Role-based exam for ${item.position}.`,
+      kind: step === 'iq' ? 'General + IQ exams' : `${stepLabel} exam`,
+      text,
       at: attempt.submittedAt,
       to: `/admin/exams?attempt=${attempt._id}`,
     })

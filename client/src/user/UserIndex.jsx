@@ -238,8 +238,21 @@ export const UserIndex = () => {
   const examTo = `/user/${id || user?.id}/exams`
   const missingCredentials = Boolean(user) && !hasSavedCredentials(user)
   const credentialApproved = application?.review?.credentials?.status === 'approved'
-  const examReady = credentialApproved && ['ready', 'in_progress'].includes(application?.review?.exam?.status)
-  const examWaiting = credentialApproved && ['submitted', 'passed', 'failed'].includes(application?.review?.exam?.status)
+  const examSteps = application?.review?.exam?.steps || []
+  const roleAccessStatus = application?.review?.exam?.roleExamAccess?.status || 'locked'
+  const hasActionableExamStep = examSteps.some((step) => {
+    if (!['ready', 'in_progress'].includes(step.status)) return false
+    if (step.key === 'role' && roleAccessStatus !== 'approved') return false
+    return true
+  })
+  const generalDone = examSteps.some((step) => step.key === 'general' && ['passed', 'failed', 'submitted'].includes(step.status))
+  const iqDone = examSteps.some((step) => step.key === 'iq' && ['passed', 'failed', 'submitted'].includes(step.status))
+  const roleLocked = examSteps.some((step) => step.key === 'role' && step.status === 'locked')
+  const awaitingRoleApproval = generalDone && iqDone && roleLocked && roleAccessStatus !== 'approved'
+  const examReady = credentialApproved && hasActionableExamStep
+  const examWaiting = credentialApproved && !hasActionableExamStep && (
+    awaitingRoleApproval || ['submitted', 'passed', 'failed'].includes(application?.review?.exam?.status)
+  )
 
 
   const timeline = useMemo(() => {

@@ -1,0 +1,151 @@
+﻿import { Application } from '../models/Application.js'
+import { ExamAttempt } from '../models/ExamAttempt.js'
+import { User } from '../models/User.js'
+import { Admin } from '../models/Admin.js'
+import { ApiError } from '../middleware/error.js'
+import { cleanString } from '../utils/input.js'
+import {
+  examSettings,
+  grade,
+  publicQuestions,
+  answerKey,
+} from '../config/exams.js'
+import {
+  resolveExamPipelineForApplication,
+  setForApplication,
+  setForAttempt,
+} from '../services/examSets.js'
+import {
+  clientPage,
+  sendCredentialsApprovedEmail,
+  sendExamReadyEmail,
+  sendRetakeGrantedEmail,
+} from '../utils/mailer.js'
+
+const MAX_ATTEMPTS = 2
+
+const actorName = async (req) => {
+  const admin = await Admin.findById(req.auth.id).select('firstName lastName')
+  return admin ? `${admin.firstName} ${admin.lastName}`.trim() : 'HR team'
+}
+
+const findApplication = async (id) => {
+  const application = await Application.findById(id)
+  if (!application) throw new ApiError(404, 'Application not found.')
+  return application
+}
+
+const ensureApplicantOwner = (req, application) => {
+  if (String(application.user || '') !== String(req.auth?.id)) {
+    throw new ApiError(403, 'You can only open exams for your own application.')
+  }
+}
+
+const examUrlFor = (application) => clientPage(`/user/${application.user}/exams`)
+
+const STEP_LABELS = { general: 'General', iq: 'IQ', role: 'Role-based' }
+const STEP_KEYS = ['general', 'iq', 'role']
+
+const legacyPipeline = (application) => {
+  const exam = application.review?.exam || {}
+  return [{
+    key: 'role',
+    label: 'Role-based',
+    status: exam.status || 'locked',
+    exam: exam.exam,
+    examVersion: exam.examVersion,
+    setKey: exam.setKey,
+    setVersion: exam.setVersion,
+    attempts: exam.attempts || [],
+    submittedAt: exam.submittedAt,
+    secondChance: exam.secondChance || {},
+  }]
+}
+
+const pipelineSteps = (application) => {
+  const exam = application.review?.exam || {}
+  if (Array.isArray(exam.steps) && exam.steps.length) {
+    return exam.steps.map((step) => ({
+      key: step.key,
+      label: STEP_LABELS[step.key] || 'Exam',
+      status: step.status || 'locked',
+      exam: step.exam,
+      examVersion: step.examVersion,
+      setKey: step.setKey,
+      setVersion: step.setVersion,
+      attempts: step.attempts || [],
+      submittedAt: step.submittedAt,
+      secondChance: step.secondChance || {},
+    }))
+  }
+  return legacyPipeline(application)
+}
+
+const ensureApplicationOpen = (application) => {
+  if (['Rejected', 'Hired'].includes(application.status)) {
+    throw new ApiError(403, 'This application is closed, so the exam is no longer available.')
+  }
+}
+
+const hasSubmittedAttempt = (step) =>
+  ['passed', 'failed', 'submitted'].includes(step?.status) || Boolean(step?.submittedAt)
+
+const isActionableStep = (status) => ['ready', 'in_progress'].includes(status)
+
+// Keep in-flight records aligned with the current flow: General is always followed by IQ,
+// and IQ is followed by HR review/approval for the Role-based exam (HR has final say).
+function normalizeExamPipeline(application) {
+  const exam = application.review?.exam
+  if (!Array.isArray(exam?.steps) || !exam.steps.length) return false
+
+  let changed = false
+  const general = exam.steps.find((step) => step.key === 'general')
+  const iq = exam.steps.find((step) => step.key === 'iq')
+  const role = exam.steps.find((step) => step.key === 'role')
+  exam.roleExamAccess = exam.roleExamAccess || { status: 'locked' }
+
+  if (general && iq && hasSubmittedAttempt(general) && iq.status === 'locked' && !(iq.attempts?.length)) {
+    iq.status = 'ready'
+    changed = true
+  }
+
+  if (iq && role && hasSubmittedAttempt(iq) && role.status === 'locked' && !(role.attempts?.length)) {
+    if (exam.roleExamAccess.status !== 'approved') {
+      if (exam.roleExamAccess.status !== 'pending_review') {
+        exam.roleExamAccess.status = 'pending_review'
+        changed = true
+      }
+    } else {
+      role.status = 'ready'
+      changed = true
+    }
+  }
+
+  const actionable = exam.steps.find((step) => isActionableStep(step.status))
+  if (actionable) {
+    if (exam.currentStep !== actionable.key) { exam.currentStep = actionable.key; changed = true }
+    if (exam.status !== (actionable.status === 'in_progress' ? 'in_progress' : 'ready')) {
+      exam.status = actionable.status === 'in_progress' ? 'in_progress' : 'ready'
+      changed = true
+    }
+  } else {
+    const roleAwaitingHr = role?.status === 'locked' &&
+      hasSubmittedAttempt(iq) &&
+      exam.roleExamAccess.status !== 'approved'
+    if (roleAwaitingHr) {
+      if (exam.currentStep !== 'role') { exam.currentStep = 'role'; changed = true }
+      if (exam.status !== 'in_progress') { exam.status = 'in_progress'; changed = true }
+    } else if (role?.status === 'passed') {
+      if (exam.currentStep !== null) { exam.currentStep = null; changed = true }
+      if (exam.status !== 'passed') { exam.status = 'passed'; changed = true }
+    } else {
+      const failed = exam.steps.find((step) => step.status === 'failed')
+      if (failed) {
+        if (exam.currentStep !== failed.key) { exam.currentStep = failed.key; changed = true }
+        if (exam.status !== 'failed') { exam.status = 'failed'; changed = true }
+      }
+    }
+  }
+
+  return changed
+}
