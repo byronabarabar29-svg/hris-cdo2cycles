@@ -2,7 +2,6 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
-import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 // import dotenv from 'dotenv' dotenv.config() // process.env.TEST
 
@@ -30,18 +29,14 @@ import referralRoutes from './src/routes/referralRoute.js'
 import searchRoutes from './src/routes/searchRoute.js'
 import statisticRoutes from './src/routes/statisticRoute.js'
 import userRoutes from './src/routes/userRoute.js'
-
-const here = path.dirname(fileURLToPath(import.meta.url))
-const clientDist = path.resolve(here, '../client/dist')
+import path from 'path'
 
 const app = express()
+const ___dirname = path.resolve()
 
-if (env.isProduction) {
-  // Set to true only when a trusted reverse proxy/LB overwrites
-  // X-Forwarded-For. It defaults to false so a directly exposed app cannot be
-  // tricked into trusting a client-supplied IP (which would bypass rate limits).
-  app.set('trust proxy', env.trustProxy)
-}
+// console.log(___dirname)
+// app.set('trust proxy', env.trustProxy)
+
 
 app.use(helmet())
 app.use(cors({ origin: env.clientOrigin, credentials: true }))
@@ -62,17 +57,25 @@ app.use('/api/search', searchRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/referrals', referralRoutes)
 
-if (env.isProduction) {
-  app.use(express.static(clientDist, { index: false }))
-  app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
-    res.sendFile(path.join(clientDist, 'index.html'))
-  })
-}
+app.use(express.static(path.join(___dirname,"../client/dist")))
+
 
 app.use(notFound)
 app.use(errorHandler)
 
-let server
+if(process.env.NODE_ENV === "production"){
+  app.get("*", (req,res) =>{
+  res.sendFile(path.join(___dirname,"../client","dist","index.html"))
+})
+}
+
+if(process.env.NODE_ENV !== "production"){
+  app.use(
+    cors({
+      origin : "http://localhost:5000"
+    })
+  )
+}
 
 try {
   await connectDB()
@@ -86,7 +89,7 @@ try {
     if (result.action === 'created') console.log(`Sudo account created: ${result.username}`)
   }
   await verifyMailer()
-  server = app.listen(env.port, () => {
+  let server = app.listen(env.port, () => {
     console.log(`Server running at http://localhost:${env.port}`)
   })
 } catch (error) {
