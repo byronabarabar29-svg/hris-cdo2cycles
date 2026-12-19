@@ -1018,7 +1018,7 @@ const Profile = () => {
                   {attempts.length} of 2 attempts used
                 </span>
               )}
-              <Link to="/admin/exams" className={ghostButtonClass}>
+              <Link to="/admin/exams?tab=attempts" className={ghostButtonClass}>
                 See all exams <IoIosArrowForward aria-hidden="true" />
               </Link>
             </div>
