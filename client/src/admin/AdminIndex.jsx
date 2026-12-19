@@ -349,7 +349,7 @@ export const AdminIndex = () => {
                 key={stat.label}
                 to={stat.to}
                 aria-label={`${stat.label}: ${stat.value}. ${stat.hint}`}
-                className="group flex flex-col justify-between rounded-(--radius-md) border border-border bg-white p-(--space-24) no-underline transition-colors hover:border-brand"
+                className="group flex flex-col justify-between rounded-radius-md border border-border bg-white p-(--space-24) no-underline transition-colors hover:border-brand"
               >
                 <div className="flex items-start justify-between gap-(--space-16)">
                   <div className="min-w-0">
@@ -361,7 +361,7 @@ export const AdminIndex = () => {
                     </p>
                   </div>
                   <span
-                    className={`inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-(--radius-md) ${stat.iconClass}`}
+                    className={`inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-md ${stat.iconClass}`}
                   >
                     <stat.icon size={22} aria-hidden="true" />
                   </span>
@@ -376,7 +376,7 @@ export const AdminIndex = () => {
 
           <section
             aria-label="Needs attention"
-            className="bg-white border border-border rounded-(--radius-md) mb-(--space-24)"
+            className="bg-white border border-border rounded-md mb-(--space-24)"
           >
             <div className="flex items-center justify-between gap-3 px-(--space-24) py-(--space-16) border-b border-border">
               <h2
