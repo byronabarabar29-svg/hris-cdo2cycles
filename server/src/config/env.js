@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-dotenv.config()
+dotenv.config({ path : path.resolve(here, '../../../.env')})
 
 const nodeEnv = process.env.NODE_ENV || 'development'
 const isProduction = nodeEnv === 'production'

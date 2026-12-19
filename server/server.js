@@ -1,9 +1,9 @@
-import cookieParser from 'cookie-parser'
+﻿import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-// import dotenv from 'dotenv' dotenv.config() // process.env.TEST
 
 import { env } from './src/config/env.js'
 import { connectDB, disconnectDB, ensureDatabase } from './src/config/db.js'
@@ -29,14 +29,13 @@ import referralRoutes from './src/routes/referralRoute.js'
 import searchRoutes from './src/routes/searchRoute.js'
 import statisticRoutes from './src/routes/statisticRoute.js'
 import userRoutes from './src/routes/userRoute.js'
-import path from 'path'
 
 const app = express()
-const ___dirname = path.resolve()
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+let server;
 
-// console.log(___dirname)
-// app.set('trust proxy', env.trustProxy)
 
+app.set('trust proxy', env.trustProxy)
 
 app.use(helmet())
 app.use(cors({ origin: env.clientOrigin, credentials: true }))
@@ -57,26 +56,17 @@ app.use('/api/search', searchRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/referrals', referralRoutes)
 
-app.use(express.static(path.join(___dirname,"../client/dist")))
-
+if (env.isProduction) {
+  const clientDist = path.resolve(__dirname, '../client/dist')
+  app.use(express.static(clientDist))
+  app.get('/{*splat}', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next()
+    res.sendFile(path.join(clientDist, 'index.html'))
+  })
+}
 
 app.use(notFound)
 app.use(errorHandler)
-
-if(process.env.NODE_ENV === "production"){
-  app.get("*", (req,res) =>{
-  res.sendFile(path.join(___dirname,"../client","dist","index.html"))
-})
-}
-
-if(process.env.NODE_ENV !== "production"){
-  app.use(
-    cors({
-      origin : "http://localhost:5000"
-    })
-  )
-}
-
 try {
   await connectDB()
   const { created } = await ensureDatabase([User, Admin, Job, Application, Exam, ExamAttempt, Referral])
@@ -89,7 +79,7 @@ try {
     if (result.action === 'created') console.log(`Sudo account created: ${result.username}`)
   }
   await verifyMailer()
-  let server = app.listen(env.port, () => {
+  server = app.listen(env.port, () => {
     console.log(`Server running at http://localhost:${env.port}`)
   })
 } catch (error) {
@@ -98,13 +88,13 @@ try {
 }
 
 async function shutdown(signal) {
-  console.log(`${signal} received. Shutting down…`)
+  console.log(`${signal} received. Shutting down...`)
   if (server) await new Promise((resolve) => server.close(resolve))
   await disconnectDB()
   process.exit(0)
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'))
-process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => { void shutdown('SIGINT') })
+process.on('SIGTERM', () => { void shutdown('SIGTERM') })
 
 export default app
