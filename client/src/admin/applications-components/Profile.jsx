@@ -155,6 +155,13 @@ const Profile = () => {
 
   const credentialsApproved = credentialReview?.status === "approved";
   const examAllowed = Boolean(credentialReview?.examAllowed);
+  const stage1Allowed = Boolean(credentialReview?.stage1Allowed);
+  const roleExamAccess = credentialReview?.roleExamAccess || 'locked';
+  const generalStep = (credentialReview?.steps || []).find((s) => s.key === 'general');
+  const iqStep = (credentialReview?.steps || []).find((s) => s.key === 'iq');
+  const roleStep = (credentialReview?.steps || []).find((s) => s.key === 'role');
+  const generalIqDone = ['submitted', 'passed', 'failed'].includes(generalStep?.status) && ['submitted', 'passed', 'failed'].includes(iqStep?.status);
+  const roleUnlocked = ['ready', 'in_progress', 'submitted', 'passed', 'failed'].includes(roleStep?.status) || roleExamAccess === 'approved';
 
   const revokeDocumentUrl = () => {
     if (documentUrlRef.current) {
@@ -311,10 +318,28 @@ const Profile = () => {
       setApplication(data.application);
       await refreshReviewData(id);
       setReviewMessage(data.message);
-      notify("success", "Exam access allowed", data.message);
+      notify("success", "General & IQ exam access allowed", data.message);
     } catch (requestError) {
       setReviewMessage(requestError.message);
       notify("error", "Could not allow exam access", requestError.message);
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const allowRoleExam = async () => {
+    if (!id) return;
+    setReviewBusy(true);
+    setReviewMessage("");
+    try {
+      const data = await api.allowRoleExam(id);
+      setApplication(data.application);
+      await refreshReviewData(id);
+      setReviewMessage(data.message);
+      notify("success", "Role-based exam approved", data.message);
+    } catch (requestError) {
+      setReviewMessage(requestError.message);
+      notify("error", "Could not allow role-based exam", requestError.message);
     } finally {
       setReviewBusy(false);
     }
@@ -796,104 +821,41 @@ const Profile = () => {
           >
             <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h2
-                  id="hiring-review-heading"
-                  className="text-lg font-bold uppercase text-(--ink)"
-                >
-                  Hiring review
-                </h2>
+                <h2 id="hiring-review-heading" className="text-lg font-bold uppercase text-(--ink)">Hiring review</h2>
                 <p className="mt-(--space-8) text-xs text-(--muted)">
-                  Two steps before this applicant can take the exam.
+                  Approve credentials, then approve exams in two stages (General + IQ, then Role-based).
                 </p>
               </div>
-              <span
-                className={`status ${
-                  examAllowed
-                    ? "status--success"
-                    : credentialsApproved
-                      ? "status--info"
-                      : "status--warning"
-                }`}
-              >
-                {examAllowed
-                  ? "Exam allowed"
-                  : credentialsApproved
-                    ? "Credentials approved"
-                    : "Credentials pending"}
+              <span className={`status ${roleUnlocked ? "status--success" : stage1Allowed ? "status--info" : credentialsApproved ? "status--info" : "status--warning"}`}>
+                {roleUnlocked ? "Role exam unlocked" : stage1Allowed ? "General & IQ allowed" : credentialsApproved ? "Credentials approved" : "Credentials pending"}
               </span>
             </div>
 
             {reviewMessage && (
-              <p
-                role="status"
-                className="mt-(--space-16) text-sm text-(--muted)"
-              >
-                {reviewMessage}
-              </p>
+              <p role="status" className="mt-(--space-16) text-sm text-(--muted)">{reviewMessage}</p>
             )}
 
-            <ol className="mt-(--space-16) grid grid-cols-1 gap-(--space-14) sm:grid-cols-2">
-              <li
-                className={`rounded-(--radius-md) border p-(--space-16) ${
-                  credentialsApproved ? "border-(--border)" : "border-(--brand)"
-                }`}
-              >
+            <ol className="mt-(--space-16) grid grid-cols-1 gap-(--space-14) lg:grid-cols-3">
+              <li className={`rounded-(--radius-md) border p-(--space-16) ${credentialsApproved ? "border-(--border)" : "border-(--brand)"}`}>
                 <div className="flex flex-col gap-(--space-14)">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${
-                      credentialsApproved
-                        ? "bg-(--success-bg) text-(--success)"
-                        : "bg-(--brand) text-(--on-brand)"
-                    }`}
-                  >
-                    {credentialsApproved ? (
-                      <IoIosCheckmarkCircle size={22} />
-                    ) : (
-                      "1"
-                    )}
+                  <span aria-hidden="true" className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${credentialsApproved ? "bg-(--success-bg) text-(--success)" : "bg-(--brand) text-(--on-brand)"}`}>
+                    {credentialsApproved ? <IoIosCheckmarkCircle size={22} /> : "1"}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-center sm:justify-between">
-                      <h3
-                        id="credentials-step-heading"
-                        className="text-sm font-bold uppercase text-(--ink)"
-                      >
-                        Step 1 · Credentials
-                      </h3>
-                      <span
-                        className={`status ${credentialsApproved ? "status--success" : "status--warning"}`}
-                      >
-                        {credentialsApproved ? "Approved" : "Needs review"}
-                      </span>
+                    <div className="flex flex-col gap-(--space-8)">
+                      <h3 id="credentials-step-heading" className="text-sm font-bold uppercase text-(--ink)">Step 1 - Credentials</h3>
+                      <span className={`status ${credentialsApproved ? "status--success" : "status--warning"}`}>{credentialsApproved ? "Approved" : "Needs review"}</span>
                     </div>
                     {!credentialReview ? (
-                      <p
-                        className="mt-(--space-8) text-sm text-(--muted)"
-                        role="status"
-                      >
-                        Loading review state…
-                      </p>
+                      <p className="mt-(--space-8) text-sm text-(--muted)" role="status">Loading review state...</p>
                     ) : credentialsApproved ? (
-                      <p className="mt-(--space-8) text-sm text-(--muted)">
-                        Approved by {credentialReview.byName || "HR"} on{" "}
-                        {formatDate(credentialReview.at)}. The applicant has
-                        been told their details are on file.
-                      </p>
+                      <p className="mt-(--space-8) text-sm text-(--muted)">Approved by {credentialReview.byName || "HR"} on {formatDate(credentialReview.at)}.</p>
                     ) : (
                       <>
-                        <p className="mt-(--space-8) text-sm text-(--muted)">
-                          Check the applicant's credentials yourself, then
-                          approve when you are satisfied.
-                        </p>
-                        <button
-                          type="button"
-                          className={`mt-(--space-14) w-full sm:w-auto ${primaryButtonClass}`}
-                          onClick={approveCredentials}
-                          disabled={reviewBusy}
-                        >
+                        <p className="mt-(--space-8) text-sm text-(--muted)">Check the applicant's credentials yourself, then approve when you are satisfied.</p>
+                        <button type="button" className={`mt-(--space-14) w-full ${primaryButtonClass}`} onClick={approveCredentials} disabled={reviewBusy}>
                           <IoIosCheckmarkCircle size={16} aria-hidden="true" />
-                          {reviewBusy ? "Approving…" : "Approve credentials"}
+                          {reviewBusy ? "Approving..." : "Approve credentials"}
                         </button>
                       </>
                     )}
@@ -903,94 +865,62 @@ const Profile = () => {
 
               <li className="rounded-(--radius-md) border border-(--border) p-(--space-16)">
                 <div className="flex flex-col gap-(--space-14)">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${
-                      examAllowed
-                        ? "bg-(--success-bg) text-(--success)"
-                        : credentialsApproved
-                          ? "bg-(--brand) text-(--on-brand)"
-                          : "bg-(--surface-muted) text-(--muted)"
-                    }`}
-                  >
-                    {examAllowed ? (
-                      <IoIosCheckmarkCircle size={22} />
-                    ) : credentialsApproved ? (
-                      "2"
-                    ) : (
-                      <IoIosLock size={18} />
-                    )}
+                  <span aria-hidden="true" className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${stage1Allowed ? "bg-(--success-bg) text-(--success)" : credentialsApproved ? "bg-(--brand) text-(--on-brand)" : "bg-(--surface-muted) text-(--muted)"}`}>
+                    {stage1Allowed ? <IoIosCheckmarkCircle size={22} /> : credentialsApproved ? "2" : <IoIosLock size={18} />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-col gap-(--space-8) sm:flex-row sm:items-center sm:justify-between">
-                      <h3
-                        id="exam-step-heading"
-                        className="text-sm font-bold uppercase text-(--ink)"
-                      >
-                        Step 2 · Exam access
-                      </h3>
-                      <span
-                        className={`status ${
-                          examAllowed
-                            ? "status--success"
-                            : credentialsApproved
-                              ? "status--info"
-                              : ""
-                        }`}
-                      >
-                        {examAllowed
-                          ? "Allowed"
-                          : credentialsApproved
-                            ? "Ready"
-                            : "Locked"}
-                      </span>
+                    <div className="flex flex-col gap-(--space-8)">
+                      <h3 id="exam-step-heading" className="text-sm font-bold uppercase text-(--ink)">Stage 1 - General & IQ</h3>
+                      <span className={`status ${stage1Allowed ? "status--success" : credentialsApproved ? "status--info" : ""}`}>{stage1Allowed ? "Allowed" : credentialsApproved ? "Ready" : "Locked"}</span>
                     </div>
                     {!credentialReview ? (
-                      <p
-                        className="mt-(--space-8) text-sm text-(--muted)"
-                        role="status"
-                      >
-                        Loading exam status…
-                      </p>
-                    ) : examAllowed ? (
-                      <p className="mt-(--space-8) text-sm text-(--muted)">
-                        3-step sequence: General → IQ → Role-based.{" "}
-                        {credentialReview.attemptsUsed} total attempt(s) used.
-                      </p>
+                      <p className="mt-(--space-8) text-sm text-(--muted)" role="status">Loading exam status...</p>
+                    ) : stage1Allowed ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)">General and IQ are available (either order). General: <strong>{generalStep?.status || "?"}</strong>, IQ: <strong>{iqStep?.status || "?"}</strong>.</p>
                     ) : (
                       <>
-                        <p className="mt-(--space-8) text-sm text-(--muted)">
-                          {credentialsApproved
-                            ? "Credentials are approved. Allow the exam when you are ready."
-                            : "Available after you approve the credentials."}
-                        </p>
+                        <p className="mt-(--space-8) text-sm text-(--muted)">{credentialsApproved ? "Allow the General and IQ exams when you are ready." : "Available after you approve the credentials."}</p>
                         {credentialsApproved && (
-                          <button
-                            type="button"
-                            className={`mt-(--space-14) w-full sm:w-auto ${primaryButtonClass}`}
-                            onClick={allowExam}
-                            disabled={reviewBusy}
-                          >
-                            <IoIosCheckmarkCircle
-                              size={16}
-                              aria-hidden="true"
-                            />
-                            {reviewBusy ? "Allowing…" : "Allow exam access"}
+                          <button type="button" className={`mt-(--space-14) w-full ${primaryButtonClass}`} onClick={allowExam} disabled={reviewBusy}>
+                            <IoIosCheckmarkCircle size={16} aria-hidden="true" />
+                            {reviewBusy ? "Allowing..." : "Approve General & IQ exam"}
                           </button>
                         )}
                       </>
                     )}
-                    {credentialReview?.usingDefaultSet && (
-                      <p className="mt-(--space-8) text-xs text-(--muted)">
-                        All roles currently use the same placeholder question
-                        set.
-                      </p>
+                  </div>
+                </div>
+              </li>
+
+              <li className="rounded-(--radius-md) border border-(--border) p-(--space-16)">
+                <div className="flex flex-col gap-(--space-14)">
+                  <span aria-hidden="true" className={`inline-flex h-(--space-48) w-(--space-48) shrink-0 items-center justify-center rounded-(--radius-pill) text-sm font-extrabold ${roleUnlocked ? "bg-(--success-bg) text-(--success)" : generalIqDone && credentialsApproved ? "bg-(--brand) text-(--on-brand)" : "bg-(--surface-muted) text-(--muted)"}`}>
+                    {roleUnlocked ? <IoIosCheckmarkCircle size={22} /> : (generalIqDone && credentialsApproved ? "3" : <IoIosLock size={18} />)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-col gap-(--space-8)">
+                      <h3 className="text-sm font-bold uppercase text-(--ink)">Stage 2 - Role-based</h3>
+                      <span className={`status ${roleUnlocked ? "status--success" : roleExamAccess === "pending_review" ? "status--warning" : ""}`}>{roleUnlocked ? "Allowed" : roleExamAccess === "pending_review" ? "Waiting for HR approval" : "Locked"}</span>
+                    </div>
+                    {!credentialReview ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)" role="status">Loading exam status...</p>
+                    ) : roleUnlocked ? (
+                      <p className="mt-(--space-8) text-sm text-(--muted)">Role-based exam is unlocked ({roleStep?.status || "ready"}).</p>
+                    ) : (
+                      <>
+                        <p className="mt-(--space-8) text-sm text-(--muted)">{generalIqDone ? "General and IQ are submitted. Approve the Role-based exam when you are ready." : "Available after the applicant submits both General and IQ exams."}</p>
+                        {generalIqDone && credentialsApproved && roleExamAccess !== "approved" && !["ready", "in_progress", "submitted", "passed", "failed"].includes(roleStep?.status) && (
+                          <button type="button" className={`mt-(--space-14) w-full ${primaryButtonClass}`} onClick={allowRoleExam} disabled={reviewBusy}>
+                            <IoIosCheckmarkCircle size={16} aria-hidden="true" />
+                            {reviewBusy ? "Allowing..." : "Approve Role-based exam"}
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
               </li>
-            </ol>
-          </section>
+            </ol>          </section>
         </div>
 
         <ApplicantCredentials

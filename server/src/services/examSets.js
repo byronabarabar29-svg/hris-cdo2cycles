@@ -1,7 +1,16 @@
-import mongoose from 'mongoose'
+﻿import mongoose from 'mongoose'
 import { defaultSetKey, findSetKey, getSet } from '../config/exams.js'
 import { Exam, normalizeExamRoleKey } from '../models/Exam.js'
 import { toQuestionSet } from '../utils/examQuestions.js'
+import {
+  hasRootGeneral,
+  hasRootIq,
+  hasRootRoleForPosition,
+  rootGeneralSet,
+  rootIqSet,
+  rootRoleSetForPosition,
+  rootSetByKey,
+} from '../config/rootExamSets.js'
 
 export const normalizeKey = normalizeExamRoleKey
 
@@ -56,14 +65,24 @@ export async function resolveExamPipelineForApplication(application) {
     findPublishedExamByKind('iq'),
     findPublishedExam(application.position),
   ])
+  const fallbackGeneral = general ? null : rootGeneralSet()
+  const fallbackIq = iq ? null : rootIqSet()
+  const fallbackRole = role ? null : rootRoleSetForPosition(application.position)
   return {
     general,
     iq,
     role,
+    fallbackGeneral,
+    fallbackIq,
+    fallbackRole,
     missing: [
-      !general ? 'General' : null,
-      !iq ? 'IQ' : null,
-      !role ? 'Role-based' : null,
+      !general && !fallbackGeneral ? 'General' : null,
+      !iq && !fallbackIq ? 'IQ' : null,
+      !role && !fallbackRole ? 'Role-based' : null,
+    ].filter(Boolean),
+    missingStage1: [
+      !general && !fallbackGeneral ? 'General' : null,
+      !iq && !fallbackIq ? 'IQ' : null,
     ].filter(Boolean),
   }
 }
@@ -75,6 +94,9 @@ export async function setForApplication(application) {
     const exam = await pinnedExam(state.exam)
     if (exam) return toQuestionSet(exam)
   }
+
+  const root = rootSetByKey(state.setKey)
+  if (root) return root
 
   // Legacy applications use the server-owned JSON sets.
   const allowed = Boolean(state.status) && state.status !== 'locked'
@@ -88,5 +110,9 @@ export async function setForAttempt(attempt) {
     const exam = await pinnedExam(attempt.exam)
     if (exam) return toQuestionSet(exam)
   }
+  const root = rootSetByKey(attempt.setKey)
+  if (root) return root
   return getSet(attempt.setKey, attempt.setVersion)
 }
+
+export { hasRootGeneral, hasRootIq, hasRootRoleForPosition }

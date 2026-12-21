@@ -270,11 +270,33 @@ export const Exam = () => {
       !['ready', 'in_progress'].includes(exam?.examStatus)
     const gated = locked || waitingForExam
 
+    const startableStage1 = (steps || []).filter((step) =>
+      (step.key === 'general' || step.key === 'iq') &&
+      ['ready', 'in_progress'].includes(step.status) &&
+      step.attemptsUsed < MAX_ATTEMPTS &&
+      !(step.latestSubmission && !step.secondChanceGranted)
+    )
+    const resumable = (steps || []).find((step) => step.activeAttempt) || null
+    const roleStep = (steps || []).find((step) => step.key === 'role')
+    const roleStartable = Boolean(
+      roleStep &&
+      ['ready', 'in_progress'].includes(roleStep.status) &&
+      !roleStep.activeAttempt &&
+      (roleStep.attemptsUsed || 0) < MAX_ATTEMPTS &&
+      !(roleStep.latestSubmission && !roleStep.secondChanceGranted)
+    )
+    const roleInProgress = Boolean(roleStep?.activeAttempt)
+    const stage1Done = ['submitted', 'passed', 'failed'].includes((steps.find((s) => s.key === 'general') || {}).status) &&
+      ['submitted', 'passed', 'failed'].includes((steps.find((s) => s.key === 'iq') || {}).status)
+    // Prefer Role when Stage 2 is unlocked and Stage 1 is already complete.
+    const showRoleAction = !resumable && (roleInProgress || (roleStartable && stage1Done))
+    const showStage1Actions = !resumable && !roleInProgress && !showRoleAction && startableStage1.length > 0
+
     const subtitle = locked
       ? 'Your exam opens after HR approves your credentials and allows you to take it.'
       : waitingForExam
         ? 'Your credentials are approved. HR will allow the exam next.'
-        : 'Complete the General exam, then the IQ exam. HR reviews both results before the Role-based exam. Scores are for HR review only.'
+        : 'General and IQ are available in either order. HR reviews both before the Role-based exam. Scores are for HR review only.'
 
     const accessTitle = secondChance
       ? 'Your second chance is ready'
@@ -288,9 +310,7 @@ export const Exam = () => {
       ? 'Complete your credentials and wait for HR to approve them. We will email you when they are approved.'
       : waitingForExam
         ? 'HR approved your credentials. You can take the exam as soon as HR allows it. We will email you when it opens.'
-        : secondChance
-          ? 'HR reviewed your first attempt and gave you one more chance. The 1-hour timer starts when you begin.'
-          : 'HR approved your credentials and allowed you to take the exam. The 1-hour timer starts when you begin.'
+        : 'HR approved your credentials and allowed your exam. The 1-hour timer starts when you begin.'
 
     const headerBadge = secondChance
       ? 'Second chance'
@@ -307,10 +327,6 @@ export const Exam = () => {
         : awaitingReview
           ? 'Your latest exam is with HR for review.'
           : 'The timer starts only when you press the button.'
-
-    const startLabel = secondChance
-      ? `Use second chance (${currentStep?.label} exam)`
-      : START_LABELS[currentStep?.key] || START_LABELS.role
 
     return (
       <div className="user-page exam-page">
@@ -367,33 +383,35 @@ export const Exam = () => {
           <ul className="exam-rules">
             <li><strong>{questionCount}</strong><span>multiple-choice questions</span></li>
             <li><strong>{durationMinutes} min</strong><span>time limit</span></li>
-            <li><strong>{currentStep?.label || 'Current exam'}</strong><span>current step</span></li>
+            <li><strong>{resumable?.label || (startableStage1.length > 1 ? 'General or IQ' : currentStep?.label || 'Current exam')}</strong><span>next step</span></li>
           </ul>
           <p className="exam-text">
-            Flag questions to review before submitting. Your answers are saved on the server and
-            HR reviews them after you submit.
+            General and IQ can be taken in either order (one at a time). Flag questions to review before submitting. Your answers are saved on the server and HR reviews them after you submit.
           </p>
-          {exam?.usingPlaceholder && (
-            <p className="user-hint">All roles use the same placeholder question set for now.</p>
-          )}
           {message && <p className="exam-message" role="status">{message}</p>}
 
           <div className="exam-intro__actions">
-            {canTakeExam ? (
-              <button
-                type="button"
-                className="user-btn"
-                onClick={() => beginExam(currentStep?.key)}
-                disabled={busy}
-              >
-                {busy ? 'Opening exam…' : startLabel}
+            {resumable ? (
+              <button type="button" className="user-btn" onClick={() => beginExam(resumable.key)} disabled={busy}>
+                {busy ? 'Opening exam...' : `Resume ${resumable.label} exam`}
               </button>
+            ) : showRoleAction ? (
+              <button type="button" className="user-btn" onClick={() => beginExam('role')} disabled={busy}>
+                {busy ? 'Opening exam...' : (roleInProgress ? 'Resume Role-based exam' : (roleStep?.secondChanceGranted ? 'Use second chance (Role-based)' : START_LABELS.role))}
+              </button>
+            ) : showStage1Actions ? (
+              <div className="exam-actions">
+                {startableStage1.map((step) => (
+                  <button key={step.key} type="button" className="user-btn" onClick={() => beginExam(step.key)} disabled={busy}>
+                    {busy ? 'Opening exam...' : (step.secondChanceGranted ? `Use second chance (${step.label})` : (START_LABELS[step.key] || `Start ${step.label} exam`))}
+                  </button>
+                ))}
+              </div>
             ) : waitingForRoleApproval ? (
               <p className="exam-next-action" role="status">
                 <strong>Waiting for HR review</strong>
                 <span>
-                  HR will review your General and IQ results. The Role-based exam unlocks only if
-                  HR approves it.
+                  HR will review your General and IQ results. The Role-based exam unlocks only if HR approves it.
                 </span>
               </p>
             ) : (
