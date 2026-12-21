@@ -1230,7 +1230,7 @@ export const AdminExams = () => {
               <h2 id="exam-review-title">Review exam</h2>
               <p className="admin-modal__intro">
                 {detail
-                  ? `${detail.applicant} Ã‚Â· ${detail.position} Ã‚Â· ${detail.stepLabel || "Exam"} Ã‚Â· ${detail.setKey} v${detail.setVersion}`
+                  ? `${detail.applicant} · ${detail.position} · ${detail.stepLabel || "Exam"} · ${detail.setKey} v${detail.setVersion}`
                   : "Loading attempt..."}
               </p>
             </div>
@@ -1256,12 +1256,12 @@ export const AdminExams = () => {
                         <strong>
                           {detail.score}/{detail.total}
                         </strong>{" "}
-                        Ã‚Â· {percent}% correct
+                        · {percent}% correct
                       </p>
                       <p className="text-(--muted)">
-                        Attempt {detail.attempt} of 2 Ã‚Â· submitted{" "}
+                        Attempt {detail.attempt} of 2 · submitted{" "}
                         {formatDateTime(detail.submittedAt)}
-                        {detail.late ? " Ã‚Â· after the time limit" : ""}
+                        {detail.late ? " · after the time limit" : ""}
                       </p>
                     </>
                   ) : (
@@ -1270,7 +1270,7 @@ export const AdminExams = () => {
                         <strong>In progress</strong>
                       </p>
                       <p className="text-(--muted)">
-                        Attempt {detail.attempt} of 2 Ã‚Â· started{" "}
+                        Attempt {detail.attempt} of 2 · started{" "}
                         {formatDateTime(detail.startedAt)}
                       </p>
                     </>
@@ -1347,7 +1347,7 @@ export const AdminExams = () => {
                         <span style={{ width: `${percent}%` }} />
                       </div>
                       <p className="mt-(--space-14) text-sm text-(--muted)">
-                        {stats.correct} correct Ã‚Â· {stats.wrong} wrong Ã‚Â·{" "}
+                        {stats.correct} correct · {stats.wrong} wrong ·{" "}
                         {stats.blank} unanswered
                       </p>
                       {detail.passed ? (
@@ -1400,21 +1400,21 @@ export const AdminExams = () => {
                       <dd>
                         <LuClock size={16} aria-hidden="true" />
                         {submitted
-                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? " Ã‚Â· after the time limit" : ""}`
+                          ? `${minutesBetween(detail.startedAt, detail.submittedAt)}${detail.late ? " · after the time limit" : ""}`
                           : "In progress"}
                       </dd>
                     </div>
                     <div>
                       <dt>Question set</dt>
                       <dd>
-                        {detail.setKey} Ã‚Â· v{detail.setVersion}
+                        {detail.setKey} · v{detail.setVersion}
                       </dd>
                     </div>
                     <div>
                       <dt>Reviewed</dt>
                       <dd>
                         {detail.reviewedAt
-                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` Ã‚Â· ${detail.reviewedByName}` : ""}`
+                          ? `${formatDate(detail.reviewedAt)}${detail.reviewedByName ? ` · ${detail.reviewedByName}` : ""}`
                           : "Needs review"}
                       </dd>
                     </div>
@@ -1512,7 +1512,7 @@ export const AdminExams = () => {
               <>
                 <p className="exam-review-modal__note">
                   <span>
-                    {stats.correct} correct Ã‚Â· {stats.wrong} wrong Ã‚Â·{" "}
+                    {stats.correct} correct · {stats.wrong} wrong ·{" "}
                     {stats.blank} unanswered
                   </span>
                   <span>Correct answers are shown to HR only.</span>

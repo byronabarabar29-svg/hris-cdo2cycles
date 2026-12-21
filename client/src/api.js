@@ -208,6 +208,9 @@ export const api = {
   listExamAttempts: () => http.get('/exams/attempts'),
   getMyExam: (id) => http.get(`/exams/applications/${id}`),
   startExam: (id, step) => http.post(`/exams/applications/${id}/start`, step ? { step } : {}),
+
+  saveAnswer: (id,index,value) => http.patch(`/exams/applications/${id}/answer`, {index,value}),
+
   submitExam: (id, answers) => http.post(`/exams/applications/${id}/submit`, { answers }),
   getExamReview: (attemptId) => http.get(`/exams/attempts/${attemptId}/review`),
   grantExamRetake: (attemptId, note) =>

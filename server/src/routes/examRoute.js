@@ -11,6 +11,7 @@ import {
   reviewAttempt,
   startExam,
   submitExam,
+  saveAnswer
 } from '../controllers/examController.js'
 import { requireAuth, requireRole, requireStaff } from '../middleware/auth.js'
 import { MANAGER_ROLES } from '../config/roles.js'
@@ -30,6 +31,8 @@ router.get('/attempts', ...managersOnly, asyncHandler(listAllAttempts))
 router.get('/applications/:id', requireAuth, asyncHandler(getApplicantExam))
 router.post('/applications/:id/start', requireAuth, asyncHandler(startExam))
 router.post('/applications/:id/submit', requireAuth, asyncHandler(submitExam))
+
+router.patch('/applications/:id/answer', requireAuth, asyncHandler(saveAnswer))
 
 router.get('/attempts/:id/review', ...managersOnly, asyncHandler(reviewAttempt))
 router.post('/applications/:id/allow-role-exam', ...managersOnly, asyncHandler(allowRoleExam))

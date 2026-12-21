@@ -1333,3 +1333,31 @@ export async function grantRetake(req, res) {
       : 'Second chance granted. The applicant was notified in the portal, but the email could not be sent.',
   })
 }
+
+export async function saveAnswer(req,res) {
+  const application = await findApplication(req.params.id)
+  ensureApplicantOwner(req, application)
+  ensureApplicationOpen(application)
+
+  const attempt = await ExamAttempt.findOne({
+    application: application._id,
+    submittedAt: null,
+  }).sort({ startedAt: -1 })
+  if (!attempt) throw new ApiError(400, 'There is no exam in progress.')
+  if (new Date() > attempt.expiresAt) throw new ApiError(400, 'Time is up.')
+
+  const set = await setForAttempt(attempt)
+  if (!set) throw new ApiError(500, 'The question set is no longer available.')
+
+  const { index, value } = req.body || {}
+  const question = Number.isInteger(index) ? set.questions[index] : null
+  if (!question || !Number.isInteger(value) || value < 0 || value >= question.options.length) {
+    throw new ApiError(400, 'That answer is not valid.')
+  }
+
+  await ExamAttempt.updateOne(
+    { _id: attempt._id, submittedAt: null },
+    { $set: { [`answers.${index}`]: value } },
+  )
+  res.json({ saved: true })
+}

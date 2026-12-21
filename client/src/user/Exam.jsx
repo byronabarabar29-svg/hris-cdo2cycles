@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRef,useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { IoIosAlert, IoIosFlag, IoIosOpen, IoIosTime } from 'react-icons/io'
 import { api } from '../api.js'
@@ -84,6 +84,7 @@ export const Exam = () => {
   const [timeLeft, setTimeLeft] = useState(0)
   const [result, setResult] = useState(null)
   const [busy, setBusy] = useState(false)
+  const saveQueue = useRef(Promise.resolve())
   const [message, setMessage] = useState('')
 
   const applyStarted = (data) => {
@@ -119,7 +120,7 @@ export const Exam = () => {
     }
   }
 
-  useEffect(() => {
+    useEffect(() => {
     let active = true
     const load = async () => {
       setLoadState('loading')
@@ -142,17 +143,26 @@ export const Exam = () => {
         const activeStep =
           state.steps?.find((step) => step.status === 'in_progress') ||
           state.steps?.find((step) => step.status === 'ready')
+
         if (activeStep?.activeAttempt) {
           const started = await api.startExam(currentApplication._id, activeStep.key)
           if (!active) return
           applyStarted(started)
           setPhase('taking')
-        } else if (state.steps?.some((step) => step.latestSubmission)) {
-          const latest = [...state.steps].reverse().find((step) => step.latestSubmission)
-          setResult(latest.latestSubmission)
-          setPhase('result')
         } else {
-          setPhase('intro')
+          const hasReadyStep = state.steps?.some(
+            (step) => step.status === 'ready' && step.attemptsUsed < MAX_ATTEMPTS
+          )
+          const latest = [...(state.steps || [])]
+            .reverse()
+            .find((step) => step.latestSubmission)
+
+          if (!hasReadyStep && latest) {
+            setResult(latest.latestSubmission)
+            setPhase('result')
+          } else {
+            setPhase('intro')
+          }
         }
         setLoadState('ready')
       } catch (requestError) {
@@ -195,12 +205,20 @@ export const Exam = () => {
     }
   }
 
-  const chooseOption = (optionIndex) =>
-    setAnswers((previous) => {
-      const next = [...previous]
-      next[current] = optionIndex
-      return next
-    })
+ const chooseOption = (optionIndex) => {
+  const index = current
+  setAnswers((previous) => {
+    const next = [...previous]
+    next[index] = optionIndex
+    return next
+  })
+
+  // Save one at a time so an older choice cannot overwrite a newer one.
+  saveQueue.current = saveQueue.current
+    .then(() => api.saveAnswer(application._id, index, optionIndex))
+    .then(() => setMessage(''))
+    .catch((error) => setMessage(`Answer not saved: ${error.message}`))
+}
 
   const toggleFlag = () =>
     setFlagged((previous) =>
