@@ -134,13 +134,13 @@ const answerStats = (detail) => {
 };
 
 const reviewButtonClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase tracking-wide text-(--brand) hover:bg-(--info-bg)";
+  "inline-flex min-h-11 items-center justify-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase tracking-wide text-brand hover:bg-info-bg";
 
 const primaryButtonClass =
   "inline-flex min-h-11 items-center justify-center gap-2 px-(--space-16) rounded-(--radius-pill) bg-(--brand) text-(--on-brand) text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) disabled:opacity-50 disabled:cursor-not-allowed";
 
 const dangerButtonClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--danger) text-xs font-bold uppercase tracking-wide text-(--danger) hover:bg-(--danger-bg) disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex min-h-11 items-center justify-center gap-2 px-(--space-14) rounded-(--radius-pill) border border-(--danger) text-xs font-bold uppercase tracking-wide text-danger hover:bg-(--danger-bg) disabled:opacity-50 disabled:cursor-not-allowed";
 
 /** HR-wide attempt list. Review opens one dialog with an overview and an
     answer-sheet view; `?attempt=<id>` lets profile/notification links land
@@ -600,7 +600,7 @@ export const AdminExams = () => {
     <div className="exam-page mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <div className="exam-page__head">
         <div className="exam-page__heading">
-          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">
+          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-brand">
             Exams
           </h1>
           <p className="exam-page__subtitle">
@@ -696,8 +696,8 @@ export const AdminExams = () => {
           )}
 
           {examSetsState === "error" && (
-            <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
-              <p className="text-sm text-(--danger)">
+            <div className="rounded-md border border-border bg-surface p-(--space-24)">
+              <p className="text-sm text-danger">
                 We could not load role exams. {examSetsError}
               </p>
               <button
@@ -711,8 +711,8 @@ export const AdminExams = () => {
           )}
 
           {examSetsState === "ready" && examSets.length === 0 && (
-            <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
-              <p className="text-sm text-(--ink)">
+            <div className="rounded-md border border-border bg-surface p-(--space-24)">
+              <p className="text-sm text-ink">
                 No role exams yet. Use Create exam to pick a role and add its
                 questions.
               </p>
@@ -722,8 +722,8 @@ export const AdminExams = () => {
           {examSetsState === "ready" &&
             examSets.length > 0 &&
             filteredExams.length === 0 && (
-              <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
-                <p className="text-sm text-(--ink)">
+              <div className="rounded-md border border-border bg-surface p-(--space-24)">
+                <p className="text-sm text-ink">
                   No exams match this filter.
                 </p>
                 <button
@@ -787,13 +787,13 @@ export const AdminExams = () => {
                                 }
                                 className="exam-admin-table__applicant"
                               >
-                                <span className="block font-bold text-(--ink)">
+                                <span className="block font-bold text-ink">
                                   {(group.type || group.kind) === "role"
                                     ? exam.roleLabel
                                     : exam.title}
                                 </span>
                                 {(group.type || group.kind) === "role" && (
-                                  <span className="block text-sm text-(--muted)">
+                                  <span className="block text-sm text-muted">
                                     {exam.roleKey}
                                   </span>
                                 )}
@@ -979,7 +979,7 @@ export const AdminExams = () => {
               role="alert"
               className="mb-(--space-16) flex flex-wrap items-center gap-(--space-16)"
             >
-              <p className="text-sm text-(--danger)">
+              <p className="text-sm text-danger">
                 We could not load exams. {loadError} Please try again.
               </p>
               <button
@@ -1006,7 +1006,7 @@ export const AdminExams = () => {
                   <LuSearch
                     size={18}
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-(--space-14) top-1/2 -translate-y-1/2 text-(--muted)"
+                    className="pointer-events-none absolute left-(--space-14) top-1/2 -translate-y-1/2 text-muted"
                   />
                   <input
                     type="search"
@@ -1035,8 +1035,8 @@ export const AdminExams = () => {
             )}
 
             {loadState === "ready" && filtered.length === 0 && (
-              <div className="rounded-(--radius-md) border border-(--border) bg-(--surface) p-(--space-24)">
-                <p className="text-sm text-(--ink)">
+              <div className="rounded-md border border-border bg-surface p-(--space-24)">
+                <p className="text-sm text-ink">
                   {items.length
                     ? "No attempts match these filters."
                     : "No exam attempts yet. Attempts appear here after an applicant starts or submits an exam."}
@@ -1087,15 +1087,15 @@ export const AdminExams = () => {
                             <span className="flex items-center gap-(--space-14)">
                               <span
                                 aria-hidden="true"
-                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
+                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-(--radius-pill) bg-info-bg text-xs font-extrabold text-info"
                               >
                                 {initialsOf(row.applicant)}
                               </span>
                               <span className="min-w-0">
-                                <span className="block font-bold text-(--ink)">
+                                <span className="block font-bold text-ink">
                                   {row.applicant}
                                 </span>
-                                <span className="block text-sm text-(--muted)">
+                                <span className="block text-sm text-muted">
                                   {row.position}
                                 </span>
                               </span>
@@ -1168,7 +1168,7 @@ export const AdminExams = () => {
         >
           <div className="admin-modal__head">
             <div>
-              <p className="text-xs font-bold uppercase text-(--muted)">
+              <p className="text-xs font-bold uppercase text-muted">
                 Exam selection
               </p>
               <h2 id="exam-choice-title">Choose an exam to review</h2>
@@ -1199,7 +1199,7 @@ export const AdminExams = () => {
                 >
                   <span>
                     <strong>{examTakeLabel(item)}</strong>
-                    <span className="text-sm text-(--muted)">
+                    <span className="text-sm text-muted">
                       {item.submittedAt
                         ? `${item.score}/${item.total} · ${Math.round((item.score / item.total) * 100)}%`
                         : "Not submitted"}
@@ -1224,7 +1224,7 @@ export const AdminExams = () => {
         >
           <div className="admin-modal__head exam-review-modal__head">
             <div>
-              <p className="text-xs font-bold uppercase text-(--muted)">
+              <p className="text-xs font-bold uppercase text-muted">
                 Exam review
               </p>
               <h2 id="exam-review-title">Review exam</h2>
@@ -1258,7 +1258,7 @@ export const AdminExams = () => {
                         </strong>{" "}
                         · {percent}% correct
                       </p>
-                      <p className="text-(--muted)">
+                      <p className="text-muted">
                         Attempt {detail.attempt} of 2 · submitted{" "}
                         {formatDateTime(detail.submittedAt)}
                         {detail.late ? " · after the time limit" : ""}
@@ -1269,7 +1269,7 @@ export const AdminExams = () => {
                       <p>
                         <strong>In progress</strong>
                       </p>
-                      <p className="text-(--muted)">
+                      <p className="text-muted">
                         Attempt {detail.attempt} of 2 · started{" "}
                         {formatDateTime(detail.startedAt)}
                       </p>
@@ -1312,7 +1312,7 @@ export const AdminExams = () => {
             {detailState === "error" && (
               <div role="alert">
                 <h3 className="exam-detail-card__label">Exam details</h3>
-                <p className="text-sm text-(--danger)">
+                <p className="text-sm text-danger">
                   We could not load this attempt. {detailError}
                 </p>
                 <button
@@ -1332,10 +1332,10 @@ export const AdminExams = () => {
                   {submitted ? (
                     <>
                       <p className="exam-detail-card__percent">{percent}%</p>
-                      <p className="text-sm font-bold text-(--ink)">
+                      <p className="text-sm font-bold text-ink">
                         {detail.score} of {detail.total} correct
                       </p>
-                      <p className="text-sm text-(--muted)">
+                      <p className="text-sm text-muted">
                         Passing mark: {passingMark} of {detail.total} (
                         {detail.passingPercent}%)
                       </p>
@@ -1346,30 +1346,30 @@ export const AdminExams = () => {
                       >
                         <span style={{ width: `${percent}%` }} />
                       </div>
-                      <p className="mt-(--space-14) text-sm text-(--muted)">
+                      <p className="mt-(--space-14) text-sm text-muted">
                         {stats.correct} correct · {stats.wrong} wrong ·{" "}
                         {stats.blank} unanswered
                       </p>
                       {detail.passed ? (
                         <LuCircleCheck
                           size={28}
-                          className="mt-(--space-14) text-(--success)"
+                          className="mt-(--space-14) text-success"
                           aria-label="Passed"
                         />
                       ) : (
                         <LuCircleAlert
                           size={28}
-                          className="mt-(--space-14) text-(--danger)"
+                          className="mt-(--space-14) text-danger"
                           aria-label="Not passed"
                         />
                       )}
                     </>
                   ) : (
                     <>
-                      <p className="text-sm font-bold text-(--ink)">
+                      <p className="text-sm font-bold text-ink">
                         Not submitted yet
                       </p>
-                      <p className="mt-(--space-8) text-sm text-(--muted)">
+                      <p className="mt-(--space-8) text-sm text-muted">
                         Scores appear after the applicant submits this attempt.
                       </p>
                     </>
@@ -1423,24 +1423,24 @@ export const AdminExams = () => {
 
                 <section className="exam-review-modal__section">
                   <h3 className="exam-detail-card__label">Review</h3>
-                  <p className="text-sm text-(--muted)">
+                  <p className="text-sm text-muted">
                     Application: {detail.applicationStatus}
                   </p>
                   {detail.secondChance && (
-                    <p className="mt-(--space-8) text-sm text-(--muted)">
+                    <p className="mt-(--space-8) text-sm text-muted">
                       Second chance granted by {detail.secondChance.byName} on{" "}
                       {formatDate(detail.secondChance.at)}.
                     </p>
                   )}
                   {detail.reviewNote && (
-                    <p className="mt-(--space-8) text-sm text-(--muted)">
+                    <p className="mt-(--space-8) text-sm text-muted">
                       Review note: {detail.reviewNote}
                     </p>
                   )}
                   {detailNotice && (
                     <p
                       role={detailNotice.kind === "error" ? "alert" : "status"}
-                      className={`mt-(--space-8) text-sm ${detailNotice.kind === "error" ? "text-(--danger)" : "text-(--success)"}`}
+                      className={`mt-(--space-8) text-sm ${detailNotice.kind === "error" ? "text-danger" : "text-success"}`}
                     >
                       {detailNotice.text}
                     </p>
