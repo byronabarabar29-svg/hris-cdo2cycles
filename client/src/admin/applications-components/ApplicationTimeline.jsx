@@ -52,10 +52,10 @@ export const ApplicationTimeline = ({ status }) => {
               <span
                 className={`inline-flex items-center justify-center w-8 h-8 rounded-(--radius-pill) text-xs font-bold ${
                   done
-                    ? 'bg-(--success) text-white'
+                    ? 'bg-success text-white'
                     : current
-                      ? 'bg-(--brand) text-white'
-                      : 'bg-(--surface-muted) text-(--muted)'
+                      ? 'bg-brand text-white'
+                      : 'bg-surface-muted text-muted'
                 }`}
               >
                 {done || current ? (
@@ -64,7 +64,7 @@ export const ApplicationTimeline = ({ status }) => {
                   index + 1
                 )}
               </span>
-              <span className="text-[10px] font-bold uppercase leading-tight text-(--muted)">
+              <span className="text-[10px] font-bold uppercase leading-tight text-muted">
                 {stage}
               </span>
             </li>
@@ -72,7 +72,7 @@ export const ApplicationTimeline = ({ status }) => {
         })}
       </ol>
       {status === 'Rejected' && (
-        <p className="mt-(--space-8) text-xs text-(--danger)">
+        <p className="mt-(--space-8) text-xs text-danger">
           This application was rejected.
         </p>
       )}

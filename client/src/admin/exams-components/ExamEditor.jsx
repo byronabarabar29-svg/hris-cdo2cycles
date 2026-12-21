@@ -409,7 +409,7 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
 
           {questionCount === 0 && (
             <div className="exam-editor__empty">
-              <p className="m-0 text-sm text-(--ink)">This exam has no questions yet.</p>
+              <p className="m-0 text-sm text-ink">This exam has no questions yet.</p>
               <Link to={`/admin/exams/${examId}/edit`} className="exam-editor__link">
                 Open the editor
               </Link>
@@ -609,8 +609,8 @@ export const ExamEditor = ({ examId: examIdProp, mode: modeProp }) => {
 
               {questionCount === 0 ? (
                 <div className="exam-editor__empty">
-                  <p className="m-0 text-sm text-(--ink)">No questions yet.</p>
-                  <p className="m-0 text-sm text-(--muted)">
+                  <p className="m-0 text-sm text-ink">No questions yet.</p>
+                  <p className="m-0 text-sm text-muted">
                     Add them one by one, or use the AI tab to generate a draft.
                   </p>
                   <button type="button" className="exam-editor__btn exam-editor__btn--primary" onClick={addQuestion}>

@@ -75,7 +75,7 @@ const Tags = ({ items, label }) =>
 export const ApplicantCredentials = ({
   applicant,
   loading = false,
-  className = 'mt-(--space-16) pt-(--space-16) border-t border-(--border)',
+  className = 'mt-(--space-16) pt-(--space-16) border-t border-border',
 }) => {
   const credentials = applicant?.credentials
   const hasCredentials = Boolean(

@@ -96,7 +96,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
     >
       <div className="admin-modal__head">
         <div>
-          <p className="text-xs font-bold uppercase text-(--muted)">Exam builder</p>
+          <p className="text-xs font-bold uppercase text-muted">Exam builder</p>
           <h2 id="exam-create-title">Create exam</h2>
           <p className="admin-modal__intro">
             Choose the role this exam is for. Applicants for that role take the exam after HR
@@ -149,7 +149,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
                 placeholder={type === 'general' ? 'General exam' : 'IQ exam'}
               />
             </div>
-            {error && <p role="alert" className="m-0 text-sm text-(--danger)">{error}</p>}
+            {error && <p role="alert" className="m-0 text-sm text-danger">{error}</p>}
             <div className="admin-modal__actions">
               <button type="button" className="admin-modal__btn admin-modal__btn--ghost" onClick={close}>Cancel</button>
               <button type="button" className="admin-modal__btn" onClick={create} disabled={busy}>
@@ -231,7 +231,7 @@ export const ExamCreateModal = ({ open, onClose, onCreated, onOpenDraft }) => {
                 </p>
 
                 {error && (
-                  <p role="alert" className="m-0 text-sm text-(--danger)">
+                  <p role="alert" className="m-0 text-sm text-danger">
                     {error}
                   </p>
                 )}
