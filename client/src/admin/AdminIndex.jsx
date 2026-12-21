@@ -433,7 +433,7 @@ export const AdminIndex = () => {
 
           <section
             aria-labelledby="pipeline-heading"
-            className="bg-white border border-border rounded-(--radius-md) mb-(--space-24)"
+            className="bg-white border border-border rounded-md mb-(--space-24)"
           >
             <div className="flex flex-wrap items-start justify-between gap-(--space-16) px-(--space-24) py-(--space-16) border-b border-border">
               <div>
@@ -500,7 +500,7 @@ export const AdminIndex = () => {
           <div className="grid grid-cols-1 items-start gap-(--space-24) lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
             <section
               aria-labelledby="recent-heading"
-              className="bg-white border border-border rounded-(--radius-md)"
+              className="bg-white border border-border rounded-md"
             >
               <div className="flex items-center justify-between gap-3 px-(--space-24) py-(--space-16) border-b border-border">
                 <h2 id="recent-heading" className="text-sm font-bold uppercase text-ink">
@@ -559,7 +559,7 @@ export const AdminIndex = () => {
 
             <section
               aria-labelledby="open-roles-heading"
-              className="bg-white border border-border rounded-(--radius-md)"
+              className="bg-white border border-border rounded-md"
             >
               <div className="flex items-center justify-between gap-3 px-(--space-24) py-(--space-16) border-b border-border">
                 <h2 id="open-roles-heading" className="text-sm font-bold uppercase text-ink">

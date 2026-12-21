@@ -10,12 +10,12 @@ import '../admin-modal.css'
 export const PROFILE_EVENT = 'staff-profile-updated'
 const announce = (user) => window.dispatchEvent(new CustomEvent(PROFILE_EVENT, { detail: user }))
 
-const card = 'bg-(--surface) border border-(--border) rounded-(--radius-md) p-4 sm:p-6 flex flex-col gap-5'
-const cardTitle = 'text-lg font-extrabold uppercase text-(--brand)'
+const card = 'bg-(--surface) border border-border rounded-md p-4 sm:p-6 flex flex-col gap-5'
+const cardTitle = 'text-lg font-extrabold uppercase text-brand'
 
 const AvatarPicker = ({ value, onChange }) => (
   <fieldset className="flex flex-col gap-2">
-    <legend className="text-sm font-bold text-(--ink) mb-1">Avatar</legend>
+    <legend className="text-sm font-bold text-ink mb-1">Avatar</legend>
     <div className="flex flex-wrap gap-4">
       {[
         { value: 'male', label: 'Male avatar' },
@@ -23,8 +23,8 @@ const AvatarPicker = ({ value, onChange }) => (
       ].map((option) => (
         <label
           key={option.value}
-          className={`flex items-center gap-3 min-h-11 px-3 py-2 rounded-(--radius-md) border cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-(--brand) has-[:focus-visible]:outline-offset-2 ${
-            value === option.value ? 'border-2 border-(--brand) bg-(--info-bg)' : 'border-(--border)'
+          className={`flex items-center gap-3 min-h-11 px-3 py-2 rounded-md border cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-brand has-focus-visible:outline-offset-2 ${
+            value === option.value ? 'border-2 border-brand bg-info-bg' : 'border-border'
           }`}
         >
           <input
@@ -40,11 +40,11 @@ const AvatarPicker = ({ value, onChange }) => (
             {option.label}
             {value === option.value && <span className="sr-only"> (selected)</span>}
           </span>
-          {value === option.value && <span aria-hidden="true" className="text-(--brand)">✓</span>}
+          {value === option.value && <span aria-hidden="true" className="text-brand">✓</span>}
         </label>
       ))}
     </div>
-    <p className="text-sm text-(--muted)">Photo upload is coming later.</p>
+    <p className="text-sm text-muted">Photo upload is coming later.</p>
   </fieldset>
 )
 
@@ -133,7 +133,7 @@ const EmailCard = ({ account, pendingEmail, onPending }) => {
         Current email: <strong>{account.email}</strong>
       </p>
       {pendingEmail && (
-        <p className="text-sm text-(--warning) bg-(--warning-bg) rounded-(--radius-sm) px-4 py-3" role="status">
+        <p className="text-sm text-warning bg-warning-bg rounded-sm px-4 py-3" role="status">
           Waiting for confirmation: {pendingEmail}. Open the link we emailed to finish the change.
         </p>
       )}
@@ -261,9 +261,9 @@ export const AdminAccount = () => {
 
   return (
     <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32) flex flex-col gap-(--space-24)">
-      <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">My account</h1>
+      <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-brand">My account</h1>
 
-      {loadState === 'loading' && <p className="text-sm text-(--muted)" role="status">Loading your account…</p>}
+      {loadState === 'loading' && <p className="text-sm text-muted" role="status">Loading your account…</p>}
 
       {loadState === 'error' && (
         <div className={card}>
@@ -285,7 +285,7 @@ export const AdminAccount = () => {
               <p className="text-sm">
                 <span className="status status--info">{ROLE_LABELS[account.role]}</span>
               </p>
-              <p className="text-sm text-(--muted)">
+              <p className="text-sm text-muted">
                 Date hired: {account.dateHired ? formatDate(account.dateHired) : 'Not set yet'}
                 <span className="block">Set by Sudo or RST Admin.</span>
               </p>

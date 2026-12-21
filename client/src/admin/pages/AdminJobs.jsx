@@ -17,9 +17,9 @@ import { badgeForStatus } from '../applications-components/ApplicationTimeline'
 import '../admin-modal.css'
 
 const rowActions = [
-  { label: 'Edit', icon: IoIosCreate, className: 'text-(--brand) hover:bg-(--info-bg)' },
+  { label: 'Edit', icon: IoIosCreate, className: 'text-brand hover:bg-(--info-bg)' },
   { label: 'Close', icon: IoIosCloseCircle, className: 'text-(--warning) hover:bg-(--warning-bg)' },
-  { label: 'Delete', icon: IoIosTrash, className: 'text-(--danger) hover:bg-(--danger-bg)' },
+  { label: 'Delete', icon: IoIosTrash, className: 'text-danger hover:bg-danger-bg' },
 ]
 
 const jobTypes = ['Full-time', 'Part-time', 'Contract', 'Internship']
@@ -321,8 +321,8 @@ export const AdminJobs = () => {
     <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">Jobs</h1>
-          <p className="text-sm text-(--muted) mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-brand">Jobs</h1>
+          <p className="text-sm text-muted mt-1">
             {openCount} open · {closedCount} closed
           </p>
         </div>
@@ -330,28 +330,28 @@ export const AdminJobs = () => {
           <button
             type="button"
             onClick={openPost}
-            className="inline-flex items-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors"
+            className="inline-flex items-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-brand text-white text-xs font-bold uppercase tracking-wide hover:bg-brand-deep transition-colors"
           >
             <IoIosAdd aria-hidden="true" /> Post job
           </button>
         ) : (
-          <p className="text-sm text-(--muted)">Only Sudo and RST Admin can post or edit jobs.</p>
+          <p className="text-sm text-muted">Only Sudo and RST Admin can post or edit jobs.</p>
         )}
       </div>
 
       {actionError && (
-        <p role="alert" className="mb-6 px-4 py-3 rounded-(--radius-md) bg-(--danger-bg) text-sm text-(--danger)">
+        <p role="alert" className="mb-6 px-4 py-3 rounded-md bg-danger-bg text-sm text-danger">
           {actionError}
         </p>
       )}
       {loadState === 'error' && (
         <div className="mb-6 flex flex-wrap items-center gap-4" role="alert">
-          <p className="text-sm text-(--danger)">
+          <p className="text-sm text-danger">
             We could not load jobs. {loadError} Please try again.
           </p>
           <button
             type="button"
-            className="min-h-11 px-4 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)"
+            className="min-h-11 px-4 rounded-(--radius-pill) border border-brand text-xs font-bold uppercase text-brand"
             onClick={() => setReloadKey((key) => key + 1)}
           >
             Retry
@@ -359,8 +359,8 @@ export const AdminJobs = () => {
         </div>
       )}
 
-      <div className="bg-white border border-(--border) rounded-(--radius-md)">
-        <div className="hidden md:grid grid-cols-[2fr_1fr_1fr_0.7fr_0.8fr_auto] gap-4 px-5 py-3 border-b border-(--border) text-xs font-bold uppercase text-(--muted)">
+      <div className="bg-white border border-border rounded-md">
+        <div className="hidden md:grid grid-cols-[2fr_1fr_1fr_0.7fr_0.8fr_auto] gap-4 px-5 py-3 border-b border-border text-xs font-bold uppercase text-muted">
           <span>Job title</span>
           <span>Department</span>
           <span>Location</span>
@@ -372,7 +372,7 @@ export const AdminJobs = () => {
         {loadState === 'loading' ? (
           <SkeletonList rows={5} avatar={false} label="Loading jobs…" />
         ) : loadState === 'ready' && jobList.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-(--muted)">
+          <p className="px-5 py-8 text-sm text-muted">
             No jobs yet. Use “Post job” to add the first one.
           </p>
         ) : (
@@ -380,17 +380,17 @@ export const AdminJobs = () => {
             {jobList.map((job) => (
               <li
                 key={job._id}
-                className="md:grid md:grid-cols-[2fr_1fr_1fr_0.7fr_0.8fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0"
+                className="md:grid md:grid-cols-[2fr_1fr_1fr_0.7fr_0.8fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-border last:border-b-0"
               >
                 <div className="md:contents">
                   <div className="mb-2 md:mb-0">
-                    <p className="font-bold text-(--ink)">{job.title}</p>
-                    <p className="text-xs text-(--muted) mt-0.5">
+                    <p className="font-bold text-ink">{job.title}</p>
+                    <p className="text-xs text-muted mt-0.5">
                       {job.type} · Posted {formatDate(job.createdAt)}
                     </p>
                   </div>
-                  <p className="text-sm text-(--ink) md:truncate">{job.department || '—'}</p>
-                  <p className="text-sm text-(--muted) md:truncate">{job.location || '—'}</p>
+                  <p className="text-sm text-ink md:truncate">{job.department || '—'}</p>
+                  <p className="text-sm text-muted md:truncate">{job.location || '—'}</p>
                   <div className="mt-2 md:mt-0 md:text-center">
                     <span className={`status ${job.status === 'open' ? 'status--success' : ''}`}>
                       {job.status === 'open' ? 'Open' : 'Closed'}
@@ -403,9 +403,9 @@ export const AdminJobs = () => {
                     }
                     aria-expanded={expandedJobId === job._id}
                     aria-controls={`job-applicants-${job._id}`}
-                    className="inline-flex items-center justify-end gap-1 min-h-11 mt-1 md:mt-0 px-2 rounded-(--radius-sm) text-sm font-bold text-(--brand) hover:bg-(--info-bg) tabular-nums"
+                    className="inline-flex items-center justify-end gap-1 min-h-11 mt-1 md:mt-0 px-2 rounded-sm text-sm font-bold text-brand hover:bg-(--info-bg) tabular-nums"
                   >
-                    <span className="md:hidden font-normal text-(--muted)">Applicants: </span>
+                    <span className="md:hidden font-normal text-muted">Applicants: </span>
                     {job.applicantCount ?? 0}
                     <IoIosArrowDown
                       size={16}
@@ -426,7 +426,7 @@ export const AdminJobs = () => {
                           if (a.label === 'Close') confirmAction(job, 'close')
                           if (a.label === 'Delete') confirmAction(job, 'delete')
                         }}
-                        className={`inline-flex items-center justify-center w-11 h-11 rounded-(--radius-sm) transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${a.className}`}
+                        className={`inline-flex items-center justify-center w-11 h-11 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${a.className}`}
                       >
                         <a.icon size={20} aria-hidden="true" />
                       </button>
@@ -436,17 +436,17 @@ export const AdminJobs = () => {
                 <div
                   id={`job-applicants-${job._id}`}
                   hidden={expandedJobId !== job._id}
-                  className="md:col-span-full mt-2 pt-(--space-16) border-t border-(--border)"
+                  className="md:col-span-full mt-2 pt-(--space-16) border-t border-border"
                 >
                   {expandedJobId === job._id && (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-(--space-8) mb-(--space-12)">
-                        <h3 className="text-xs font-bold uppercase text-(--muted)">
+                        <h3 className="text-xs font-bold uppercase text-muted">
                           Applicants for {job.title}
                         </h3>
                         <Link
                           to="/admin/applications"
-                          className="inline-flex items-center min-h-11 text-xs font-bold uppercase text-(--brand) hover:text-(--brand-deep)"
+                          className="inline-flex items-center min-h-11 text-xs font-bold uppercase text-brand hover:text-(--brand-deep)"
                         >
                           All applications
                         </Link>
@@ -455,19 +455,19 @@ export const AdminJobs = () => {
                         <SkeletonList rows={2} label="Loading applicants…" />
                       ) : applicantState === 'error' ? (
                         <div role="alert" className="flex flex-wrap items-center gap-(--space-16)">
-                          <p className="text-sm text-(--danger)">
+                          <p className="text-sm text-danger">
                             We could not load applicants. {applicantError}
                           </p>
                           <button
                             type="button"
                             onClick={() => setApplicantReloadKey((key) => key + 1)}
-                            className="min-h-11 px-4 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand) hover:bg-(--info-bg)"
+                            className="min-h-11 px-4 rounded-(--radius-pill) border border-brand text-xs font-bold uppercase text-brand hover:bg-(--info-bg)"
                           >
                             Retry
                           </button>
                         </div>
                       ) : applicantList.length === 0 ? (
-                        <p className="text-sm text-(--muted)">
+                        <p className="text-sm text-muted">
                           No one has applied for this job yet.
                         </p>
                       ) : (
@@ -476,7 +476,7 @@ export const AdminJobs = () => {
                             <li key={application._id}>
                               <Link
                                 to={`/admin/applications/${application._id}`}
-                                className="flex flex-wrap md:flex-nowrap items-center gap-(--space-8) min-h-11 px-(--space-12) py-(--space-8) rounded-(--radius-sm) border border-(--border) hover:bg-(--surface-muted) focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
+                                className="flex flex-wrap md:flex-nowrap items-center gap-(--space-8) min-h-11 px-(--space-12) py-(--space-8) rounded-sm border border-border hover:bg-(--surface-muted) focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
                               >
                                 <span
                                   aria-hidden="true"
@@ -485,17 +485,17 @@ export const AdminJobs = () => {
                                   {initialsOf(nameOf(application))}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="block font-bold text-(--ink) truncate">
+                                  <span className="block font-bold text-ink truncate">
                                     {nameOf(application) || 'Applicant'}
                                   </span>
-                                  <span className="block text-xs text-(--muted) truncate">
+                                  <span className="block text-xs text-muted truncate">
                                     {application.email || 'No email on file'}
                                   </span>
                                 </span>
                                 <span className={`status ${badgeForStatus(application.status)}`}>
                                   {application.status}
                                 </span>
-                                <span className="text-xs text-(--muted) whitespace-nowrap">
+                                <span className="text-xs text-muted whitespace-nowrap">
                                   {formatDate(application.createdAt)}
                                 </span>
                               </Link>

@@ -581,10 +581,10 @@ export const AdminApplications = () => {
   return (
     <div className="max-w-(--container-full) mx-auto px-(--space-16) sm:px-(--space-24) py-(--space-32)">
       <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-(--brand)">
+        <h1 className="text-2xl sm:text-3xl font-extrabold uppercase text-brand">
           Applications
         </h1>
-        <p className="text-sm text-(--muted) mt-1">
+        <p className="text-sm text-muted mt-1">
           {counts.total} total · {counts.new} new · {counts.interview} interviews scheduled
         </p>
       </div>
@@ -594,7 +594,7 @@ export const AdminApplications = () => {
           <IoIosSearch
             size={18}
             aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-(--muted) pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
           />
           <input
             type="search"
@@ -602,14 +602,14 @@ export const AdminApplications = () => {
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name or email"
             aria-label="Search by name or email"
-            className="w-full min-h-11 pl-10 pr-4 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
+            className="w-full min-h-11 pl-10 pr-4 text-sm border border-field-border rounded-sm bg-white outline-none focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2"
           />
         </div>
         <select
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(event) => changeStatusFilter(event.target.value)}
-          className="min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
+          className="min-h-11 px-3 text-sm border border-field-border rounded-sm bg-white outline-none focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2"
         >
           {statuses.map((status) => (
             <option key={status} value={status}>{status === 'All' ? 'All statuses' : status}</option>
@@ -619,7 +619,7 @@ export const AdminApplications = () => {
           aria-label="Filter by job"
           value={jobFilter}
           onChange={(event) => changeJobFilter(event.target.value)}
-          className="min-h-11 px-3 text-sm border border-(--field-border) rounded-(--radius-sm) bg-white outline-none focus-visible:outline-3 focus-visible:outline-(--brand) focus-visible:outline-offset-2"
+          className="min-h-11 px-3 text-sm border border-field-border rounded-sm bg-white outline-none focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2"
         >
           <option value="All jobs">All jobs</option>
           {jobFilter !== 'All jobs' &&
@@ -634,12 +634,12 @@ export const AdminApplications = () => {
 
       {loadState === 'error' && (
         <div role="alert" className="mb-6 flex flex-wrap items-center gap-4">
-          <p className="text-sm text-(--danger)">
+          <p className="text-sm text-danger">
             We could not load applications. {loadError} Please try again.
           </p>
           <button
             type="button"
-            className="min-h-11 px-4 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase text-(--brand)"
+            className="min-h-11 px-4 rounded-(--radius-pill) border border-brand text-xs font-bold uppercase text-brand"
             onClick={() => setReloadKey((key) => key + 1)}
           >
             Retry
@@ -648,8 +648,8 @@ export const AdminApplications = () => {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.7fr_1fr] gap-6 items-start">
-        <div className="bg-white border border-(--border) rounded-(--radius-md)">
-          <div className="hidden md:grid grid-cols-[1.5fr_1fr_0.9fr_auto] gap-4 px-5 py-3 border-b border-(--border) text-xs font-bold uppercase text-(--muted)">
+        <div className="bg-white border border-border rounded-md">
+          <div className="hidden md:grid grid-cols-[1.5fr_1fr_0.9fr_auto] gap-4 px-5 py-3 border-b border-border text-xs font-bold uppercase text-muted">
             <span>Applicant</span>
             <span>Job</span>
             <span className="text-center">Status</span>
@@ -658,7 +658,7 @@ export const AdminApplications = () => {
           {loadState === 'loading' ? (
             <SkeletonList rows={6} label="Loading applications…" />
           ) : loadState === 'ready' && items.length === 0 ? (
-            <p className="px-5 py-8 text-sm text-(--muted)">
+            <p className="px-5 py-8 text-sm text-muted">
               No applications match these filters.
             </p>
           ) : (
@@ -669,28 +669,28 @@ export const AdminApplications = () => {
                       type="button"
                       onClick={() => selectGroup(group)}
                       aria-current={group.key === selectedId ? 'true' : undefined}
-                      className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-(--border) last:border-b-0 transition-colors ${
+                      className={`block w-full text-left no-underline md:grid md:grid-cols-[1.5fr_1fr_0.9fr_auto] md:items-center md:gap-4 px-5 py-4 md:py-3.5 border-b border-border last:border-b-0 transition-colors ${
                         group.key === selectedId
-                          ? 'bg-(--info-bg) border-l-4 border-l-(--brand) pl-4'
-                          : 'hover:bg-(--surface-muted)'
+                          ? 'bg-info-bg border-l-4 border-l-brand pl-4'
+                          : 'hover:bg-surface-muted'
                       }`}
                     >
                       <div className="mb-2 md:mb-0 flex items-center gap-3">
                         <span
                           aria-hidden="true"
-                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-xs font-extrabold text-(--info)"
+                          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-(--radius-pill) bg-info-bg text-xs font-extrabold text-info"
                         >
                           {initialsOf(group.name)}
                         </span>
                         <span className="min-w-0">
-                          <span className="block font-bold text-(--ink)">{group.name}</span>
-                          <span className="block text-xs text-(--muted) truncate">{group.email}</span>
+                          <span className="block font-bold text-ink">{group.name}</span>
+                          <span className="block text-xs text-muted truncate">{group.email}</span>
                         </span>
                       </div>
-                      <p className="text-sm text-(--muted) md:truncate">
+                      <p className="text-sm text-muted md:truncate">
                         {group.positionSummary}
                         {group.applications.length > 1 && (
-                          <span className="block text-xs text-(--muted)">
+                          <span className="block text-xs text-muted">
                             {group.applications.length} roles applied
                           </span>
                         )}
@@ -710,7 +710,7 @@ export const AdminApplications = () => {
                           </div>
                         )}
                       </div>
-                      <p className="text-sm text-(--muted) mt-1 md:mt-0 md:text-right md:whitespace-nowrap">
+                      <p className="text-sm text-muted mt-1 md:mt-0 md:text-right md:whitespace-nowrap">
                         {formatDate(group.latest.createdAt)}
                       </p>
                     </button>
@@ -724,7 +724,7 @@ export const AdminApplications = () => {
             open={panelOpen && Boolean(selected)}
             onClose={() => setPanelOpen(false)}
             title="Application details"
-            className="bg-white border border-(--border) rounded-(--radius-md) p-5 lg:sticky lg:top-(--space-24)"
+            className="bg-white border border-border rounded-md p-5 lg:sticky lg:top-(--space-24)"
           >
           {selected && selectedGroup ? (
           <>
@@ -732,13 +732,13 @@ export const AdminApplications = () => {
               <div className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="inline-flex items-center justify-center w-12 h-12 shrink-0 rounded-(--radius-pill) bg-(--info-bg) text-sm font-extrabold text-(--info)"
+                  className="inline-flex items-center justify-center w-12 h-12 shrink-0 rounded-(--radius-pill) bg-info-bg text-sm font-extrabold text-info"
                 >
                   {initialsOf(nameOf(selected))}
                 </span>
                 <div>
-                  <h2 className="text-lg font-bold text-(--ink)">{nameOf(selected)}</h2>
-                  <p className="text-sm text-(--muted) mt-0.5">
+                  <h2 className="text-lg font-bold text-ink">{nameOf(selected)}</h2>
+                  <p className="text-sm text-muted mt-0.5">
                     {selectedGroup.applications.length > 1
                       ? `Applied for ${selectedGroup.applications.length} roles`
                       : `Applied for ${selected.position}`}
@@ -750,7 +750,7 @@ export const AdminApplications = () => {
 
             {selectedGroup.applications.length > 1 && (
               <div className="mt-5">
-                <p className="text-xs font-bold uppercase text-(--muted) mb-2">Roles applied for</p>
+                <p className="text-xs font-bold uppercase text-muted mb-2">Roles applied for</p>
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Roles applied for">
                   {selectedGroup.applications.map((application) => (
                     <button
@@ -760,8 +760,8 @@ export const AdminApplications = () => {
                       aria-pressed={application._id === selected._id}
                       className={`inline-flex min-h-11 items-center gap-2 px-3 rounded-(--radius-pill) border text-xs font-bold transition-colors ${
                         application._id === selected._id
-                          ? 'bg-(--info-bg) border-(--brand) text-(--brand)'
-                          : 'bg-white border-(--border) text-(--ink) hover:bg-(--surface-muted)'
+                          ? 'bg-info-bg border-brand text-brand'
+                          : 'bg-white border-border text-ink hover:bg-surface-muted'
                       }`}
                     >
                       <span>{application.position || 'Role'}</span>
@@ -774,35 +774,35 @@ export const AdminApplications = () => {
 
             <dl className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between gap-4">
-                <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <dt className="inline-flex items-center gap-2 text-muted">
                   <IoIosMail aria-hidden="true" /> Email
                 </dt>
-                <dd className="text-(--ink) font-medium break-all text-right">{selected.email}</dd>
+                <dd className="text-ink font-medium break-all text-right">{selected.email}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <dt className="inline-flex items-center gap-2 text-muted">
                   <IoIosPhonePortrait aria-hidden="true" /> Mobile
                 </dt>
-                <dd className="text-(--ink) font-medium">{selected.phone || '—'}</dd>
+                <dd className="text-ink font-medium">{selected.phone || '—'}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <dt className="inline-flex items-center gap-2 text-muted">
                   <IoIosTime aria-hidden="true" /> Received
                 </dt>
-                <dd className="text-(--ink) font-medium text-right">{formatDate(selected.createdAt)}</dd>
+                <dd className="text-ink font-medium text-right">{formatDate(selected.createdAt)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="inline-flex items-center gap-2 text-(--muted)">
+                <dt className="inline-flex items-center gap-2 text-muted">
                   <IoIosCheckmarkCircle aria-hidden="true" /> Privacy notice
                 </dt>
-                <dd className="text-(--ink) font-medium text-right">{selected.consentGivenAt ? formatDate(selected.consentGivenAt) : 'Not recorded'}</dd>
+                <dd className="text-ink font-medium text-right">{selected.consentGivenAt ? formatDate(selected.consentGivenAt) : 'Not recorded'}</dd>
               </div>
             </dl>
 
             {selected.note && (
               <div className="mt-5">
-                <p className="text-xs font-bold uppercase text-(--muted) mb-2">Applicant note</p>
-                <p className="text-sm text-(--ink) leading-relaxed max-w-[70ch] border-l-4 border-(--info) bg-(--info-bg) px-4 py-3 rounded-r-(--radius-sm)">
+                <p className="text-xs font-bold uppercase text-muted mb-2">Applicant note</p>
+                <p className="text-sm text-ink leading-relaxed max-w-[70ch] border-l-4 border-info bg-info-bg px-4 py-3 rounded-r-sm">
                   {selected.note}
                 </p>
               </div>
@@ -810,18 +810,18 @@ export const AdminApplications = () => {
 
             <ApplicationRemarks application={selected} />
 
-            <div className="mt-5 pt-5 border-t border-(--border)">
-              <p className="text-xs font-bold uppercase text-(--muted) mb-3">Progress</p>
+            <div className="mt-5 pt-5 border-t border-border">
+              <p className="text-xs font-bold uppercase text-muted mb-3">Progress</p>
               <ApplicationTimeline status={selected.status} />
               {message && (
-                <div role="status" className="mt-3 text-xs text-(--muted)">{message}</div>
+                <div role="status" className="mt-3 text-xs text-muted">{message}</div>
               )}
               {nextApplicationStage(selected.status) && (
                 <button
                   type="button"
                   onClick={proceedSelected}
                   disabled={proceedBusy || busy}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="mt-3 w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-brand text-white text-xs font-bold uppercase tracking-wide hover:bg-brand-deep transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <IoIosArrowForward aria-hidden="true" />
                   {proceedBusy
@@ -832,53 +832,53 @@ export const AdminApplications = () => {
             </div>
 
             {(selected.resume || selected.additionalFiles?.length > 0) && (
-              <div className="mt-5 pt-5 border-t border-(--border)">
-                <p className="text-xs font-bold uppercase text-(--muted) mb-2">Documents</p>
+              <div className="mt-5 pt-5 border-t border-border">
+                <p className="text-xs font-bold uppercase text-muted mb-2">Documents</p>
                 {selected.resume && (
-                  <div className="flex items-center gap-3 rounded-(--radius-sm) border border-(--border) p-3">
-                    <IoIosDocument size={22} className="text-(--brand) shrink-0" aria-hidden="true" />
+                  <div className="flex items-center gap-3 rounded-sm border border-border p-3">
+                    <IoIosDocument size={22} className="text-brand shrink-0" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-(--ink) truncate">
+                      <p className="text-sm font-medium text-ink truncate">
                         {selected.resumeName || 'Résumé'}
                       </p>
-                      <p className="text-xs text-(--muted)">Résumé</p>
+                      <p className="text-xs text-muted">Résumé</p>
                     </div>
                   </div>
                 )}
                 {(selected.additionalFiles || []).map((fileId, index) => (
-                  <div key={fileId} className="flex items-center gap-3 rounded-(--radius-sm) border border-(--border) p-3 mt-2">
-                    <IoIosDocument size={22} className="text-(--brand) shrink-0" aria-hidden="true" />
+                  <div key={fileId} className="flex items-center gap-3 rounded-sm border border-border p-3 mt-2">
+                    <IoIosDocument size={22} className="text-brand shrink-0" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-(--ink) truncate">
+                      <p className="text-sm font-medium text-ink truncate">
                         {selected.additionalFileNames?.[index] || `Attachment ${index + 1}`}
                       </p>
-                      <p className="text-xs text-(--muted)">Attachment {index + 1}</p>
+                      <p className="text-xs text-muted">Attachment {index + 1}</p>
                     </div>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="mt-5 pt-5 border-t border-(--border) space-y-4">
+            <div className="mt-5 pt-5 border-t border-border space-y-4">
               <button
                 type="button"
                 onClick={downloadResume}
                 disabled={!selected.resume || busy}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-(--brand) text-white text-xs font-bold uppercase tracking-wide hover:bg-(--brand-deep) transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) bg-brand text-white text-xs font-bold uppercase tracking-wide hover:bg-brand-deep transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <IoIosDownload aria-hidden="true" /> Download résumé
               </button>
               <button
                 type="button"
                 onClick={() => navigate(`/admin/applications/${selected._id}`)}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) border border-(--brand) text-xs font-bold uppercase tracking-wide text-(--brand) hover:bg-(--info-bg)"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-(--radius-pill) border border-brand text-xs font-bold uppercase tracking-wide text-brand hover:bg-info-bg"
               >
                 Show details <IoIosArrowForward aria-hidden="true" />
               </button>
             </div>
           </>
           ) : (
-            <p className="text-sm text-(--muted)">
+            <p className="text-sm text-muted">
               Select an application to view its details and credentials.
             </p>
           )}
