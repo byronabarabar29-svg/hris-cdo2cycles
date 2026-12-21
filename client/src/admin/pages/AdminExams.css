@@ -808,52 +808,78 @@
 .exam-admin-answers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-14);
+  gap: 0;
   margin: var(--space-16) 0 0;
   padding: 0;
   list-style: none;
 }
 
 .exam-admin-answer {
-  min-width: 0;
-  padding: var(--space-14);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--success);
-  border-radius: var(--radius-sm);
-}
-
-.exam-admin-answer.is-wrong {
-  background: var(--danger-bg);
-  border-left-color: var(--danger);
-}
-
-.exam-admin-answer__head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  margin-bottom: var(--space-8);
+  gap: var(--space-8) var(--space-16);
+  min-width: 0;
+  padding-block: var(--space-14);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.exam-admin-answer:first-child {
+  border-top: var(--border-width) solid var(--border);
+}
+
+.exam-admin-answer__question {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-meta);
+  line-height: 1.4;
 }
 
 .exam-admin-answer__number {
+  font-weight: 700;
+}
+
+.exam-admin-answer__choice {
+  min-width: 0;
   margin: 0;
-  color: var(--muted);
+  color: var(--ink);
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-admin-answer__result {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  white-space: nowrap;
   font-size: var(--font-size-small);
   font-weight: 700;
-  text-transform: uppercase;
 }
 
-.exam-admin-answer__answers {
-  display: grid;
-  gap: var(--space-8);
-  margin-top: var(--space-8);
+.exam-admin-answer__result svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
 }
 
-.exam-admin-answer__answers p {
-  margin: 0;
+.exam-admin-answer__result.is-correct {
+  color: var(--success);
+}
+
+.exam-admin-answer__result.is-wrong {
+  color: var(--danger);
+}
+
+.exam-admin-answer__result.is-unanswered {
+  color: var(--muted);
+}
+
+.exam-admin-answer__choice,
+.exam-admin-answer__question {
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 640px) {
@@ -872,10 +898,6 @@
   .exam-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .exam-admin-answer__answers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (min-width: 768px) {
@@ -885,6 +907,14 @@
 
   .exam-review-modal__overview {
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+
+  .exam-admin-answer {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .exam-admin-answer__question {
+    grid-column: auto;
   }
 
   .exam-review-modal__section + .exam-review-modal__section {
@@ -936,13 +966,6 @@
     width: auto;
   }
 
-  .exam-admin-answers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .exam-admin-answer__answers {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Six columns only fit once the full sidebar is alongside the content. Keep

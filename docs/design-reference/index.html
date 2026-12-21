@@ -638,7 +638,7 @@
     <!-- ANSWER SHEET DIALOG -->
     <section id="answer-sheet" class="ref-section" data-shot>
       <h2>Answer sheet view</h2>
-      <p class="ref-lead">The 50-question sheet is a view inside the exam review dialog in <code>AdminExams.jsx</code>. Esc and Close return focus to the Review button. Correct answers are HR-only; the applicant API never sends them.</p>
+      <p class="ref-lead">The 50-question sheet is a view inside the exam review dialog in <code>AdminExams.jsx</code>. Each compact row shows the question, selected letter and answer, then a check or x with a text label. Esc and Close return focus to the Review button; the applicant API never sends the review outcome.</p>
       <div class="demo" inert>
         <div class="admin-modal exam-review-modal" role="dialog" aria-label="Answer sheet specimen" style="position:static;inset:auto;margin:0;max-width:100%;max-height:none">
           <div class="admin-modal__head exam-review-modal__head">
@@ -661,30 +661,18 @@
           <div class="exam-review-modal__body">
             <p class="exam-review-modal__note">
               <span>24 correct · 21 wrong · 5 unanswered</span>
-              <span>Correct answers are shown to HR only.</span>
+              <span>Answer outcomes are shown to HR only.</span>
             </p>
             <ol class="exam-admin-answers">
               <li class="exam-admin-answer is-correct">
-                <div class="exam-admin-answer__head">
-                  <p class="exam-admin-answer__number">Question 1</p>
-                  <span class="status status--success">Correct</span>
-                </div>
-                <p class="text-sm font-bold text-(--ink)">Which service interval applies to this motorcycle?</p>
-                <div class="exam-admin-answer__answers">
-                  <p class="text-sm text-(--success)"><strong>Applicant:</strong> Every 3,000 km</p>
-                  <p class="text-sm text-(--muted)"><strong>Correct:</strong> Every 3,000 km</p>
-                </div>
+                <p class="exam-admin-answer__question"><span class="exam-admin-answer__number">1.</span> Which service interval applies to this motorcycle?</p>
+                <p class="exam-admin-answer__choice"><span aria-hidden="true">— </span>B (Every 3,000 km)</p>
+                <span class="exam-admin-answer__result is-correct"><span aria-hidden="true">—</span><span aria-hidden="true">✓</span> Correct</span>
               </li>
               <li class="exam-admin-answer is-wrong">
-                <div class="exam-admin-answer__head">
-                  <p class="exam-admin-answer__number">Question 2</p>
-                  <span class="status status--danger">Wrong</span>
-                </div>
-                <p class="text-sm font-bold text-(--ink)">How should a parts clerk verify a spare part?</p>
-                <div class="exam-admin-answer__answers">
-                  <p class="text-sm text-(--danger)"><strong>Applicant:</strong> By price only</p>
-                  <p class="text-sm text-(--muted)"><strong>Correct:</strong> Match the part number and model</p>
-                </div>
+                <p class="exam-admin-answer__question"><span class="exam-admin-answer__number">2.</span> How should a parts clerk verify a spare part?</p>
+                <p class="exam-admin-answer__choice"><span aria-hidden="true">— </span>A (By price only)</p>
+                <span class="exam-admin-answer__result is-wrong"><span aria-hidden="true">—</span><span aria-hidden="true">×</span> Wrong</span>
               </li>
             </ol>
           </div>

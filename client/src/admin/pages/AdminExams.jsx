@@ -1515,45 +1515,46 @@ export const AdminExams = () => {
                     {stats.correct} correct · {stats.wrong} wrong ·{" "}
                     {stats.blank} unanswered
                   </span>
-                  <span>Correct answers are shown to HR only.</span>
+                  <span>Answer outcomes are shown to HR only.</span>
                 </p>
                 <ol className="exam-admin-answers">
                   {detail.questions.map((question, index) => {
-                    const correct = question.selected === question.answer;
                     const unanswered = question.selected < 0;
+                    const correct =
+                      !unanswered && question.selected === question.answer;
+                    const selectedAnswer = unanswered
+                      ? "— (No answer)"
+                      : `${String.fromCharCode(65 + question.selected)} (${chosenLabel(question)})`;
                     return (
                       <li
                         key={question.id || index}
-                        className={`exam-admin-answer ${correct ? "is-correct" : "is-wrong"}`}
+                        className={`exam-admin-answer ${unanswered ? "is-unanswered" : correct ? "is-correct" : "is-wrong"}`}
                       >
-                        <div className="exam-admin-answer__head">
-                          <p className="exam-admin-answer__number">
-                            Question {index + 1}
-                          </p>
-                          <span
-                            className={`status ${unanswered ? "" : correct ? "status--success" : "status--danger"}`}
-                          >
-                            {unanswered
-                              ? "Unanswered"
-                              : correct
-                                ? "Correct"
-                                : "Wrong"}
-                          </span>
-                        </div>
-                        <p className="text-sm font-bold text-(--ink)">
+                        <p className="exam-admin-answer__question">
+                          <span className="exam-admin-answer__number">
+                            {index + 1}.
+                          </span>{" "}
                           {question.prompt}
                         </p>
-                        <div className="exam-admin-answer__answers">
-                          <p
-                            className={`text-sm ${correct ? "text-(--success)" : "text-(--danger)"}`}
-                          >
-                            <strong>Applicant:</strong> {chosenLabel(question)}
-                          </p>
-                          <p className="text-sm text-(--muted)">
-                            <strong>Correct:</strong>{" "}
-                            {question.options[question.answer]}
-                          </p>
-                        </div>
+                        <p className="exam-admin-answer__choice">
+                          <span aria-hidden="true"></span>
+                          {selectedAnswer}
+                        </p>
+                        <span
+                          className={`exam-admin-answer__result ${unanswered ? "is-unanswered" : correct ? "is-correct" : "is-wrong"}`}
+                        >
+                          <span aria-hidden="true"></span>
+                          {correct ? (
+                            <>
+                              <LuCircleCheck aria-hidden="true" /> Correct
+                            </>
+                          ) : (
+                            <>
+                              <LuX aria-hidden="true" />
+                              {unanswered ? "Unanswered" : "Wrong"}
+                            </>
+                          )}
+                        </span>
                       </li>
                     );
                   })}
