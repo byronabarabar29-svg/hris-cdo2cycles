@@ -75,6 +75,8 @@ accounts are bootstrapped from `ADMIN_*` on server startup.
 
 Notifications are not stored as a separate collection; the API derives them from
 recent application, exam, job and staff activity.
+Large list endpoints return a bounded page plus `total`, `page`, `limit`, and
+`pages` metadata; pass `page` and `limit` query parameters to browse further.
 
 Applicant data is personal data (Philippine Data Privacy Act): password hashes
 are excluded from queries and JSON, uploads are validated by type and size and
@@ -89,9 +91,12 @@ All errors are `{ "message": "..." }`. Writes that require authentication use
 `Authorization: Bearer <accessToken>`; `client/src/api.js` is an axios wrapper
 that handles tokens, refresh and downloads.
 
-Access tokens last 15 minutes; the refresh cookie lasts 7 days. Logout clears
-the browser cookie only — there is no server-side token revocation in this
-version.
+Access tokens last 15 minutes and are kept in browser memory only. The refresh
+token is an httpOnly, SameSite=Lax cookie, tracked by a hash on the account and
+rotated on every refresh. Access tokens are bound to that server-tracked session,
+so logout revokes access immediately. Password changes/resets and staff
+deactivation invalidate all sessions for the account. Up to 10 browser sessions
+are retained per account; logging in on an 11th device evicts the oldest session.
 
 Access levels: **public** (no token), **cookie** (refresh cookie, no Bearer
 token), **auth** (any signed-in account), **self/owner** (the account or
@@ -124,7 +129,7 @@ or RST Staff), **manager** (Sudo or RST Admin only).
 
 | Method | Path | Description | Access |
 | ------ | ---- | ----------- | ------ |
-| GET | `/api/users` | List applicant accounts | staff |
+| GET | `/api/users?page=1&limit=50` | List applicant accounts (paginated; max 100 per page) | staff |
 | GET | `/api/users/:id` | Get an applicant profile | self/staff |
 | PATCH / PUT | `/api/users/:id` | Update an applicant profile | self/staff |
 | PATCH / PUT | `/api/users/:id/credentials` | Update applicant credentials | self/staff |
@@ -151,7 +156,7 @@ or RST Staff), **manager** (Sudo or RST Admin only).
 | GET | `/api/applications/mine` | Current applicant’s applications | auth |
 | POST | `/api/applications/mine/:id/files` | Add documents to the applicant’s own application | auth |
 | PATCH | `/api/applications/mine/:id/position` | Update the applicant’s applied position | auth |
-| GET | `/api/applications?status=&q=&job=` | List applications + `counts` | staff |
+| GET | `/api/applications?status=&q=&job=&page=1&limit=50` | List applications + `counts` and pagination metadata (max 100 per page) | staff |
 | GET | `/api/applications/:id` | Get one application | staff |
 | PATCH / PUT | `/api/applications/:id` | Append an HR note | staff |
 | POST | `/api/applications/:id/status` | Change status after confirming staff password; records a timeline entry | staff |
@@ -179,7 +184,7 @@ authenticated download/preview routes.
 | POST | `/api/exams/applications/:id/allow-exam` | Allow exam access | staff |
 | GET | `/api/exams/applications/:id/credentials-review` | Get credential review details | staff |
 | GET | `/api/exams/applications/:id/attempts` | List attempts for an application | staff |
-| GET | `/api/exams/attempts` | List exam attempts | staff |
+| GET | `/api/exams/attempts?page=1&limit=50` | List exam attempts + summary counts (paginated; max 100 per page) | manager |
 | GET | `/api/exams/attempts/:id/review` | Review an attempt with answer sheet | staff |
 | POST | `/api/exams/attempts/:id/grant-retake` | Grant a retake | staff |
 
@@ -191,7 +196,7 @@ authenticated download/preview routes.
 | PATCH | `/api/admins/me` | Update current staff account | staff |
 | POST | `/api/admins/me/password` | Change current staff password | staff |
 | POST | `/api/admins/me/email` | Request a staff email change | staff |
-| GET | `/api/admins` | List HR accounts | staff |
+| GET | `/api/admins?page=1&limit=50` | List HR accounts (paginated; max 100 per page) | staff |
 | GET | `/api/admins/:id` | Get an HR account | staff |
 | POST | `/api/admins/invite` | Invite a staff account | manager |
 | PATCH | `/api/admins/:id` | Update a staff account | manager |

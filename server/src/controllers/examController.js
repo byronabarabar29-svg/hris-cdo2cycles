@@ -4,7 +4,7 @@ import { Exam } from '../models/Exam.js'
 import { User } from '../models/User.js'
 import { Admin } from '../models/Admin.js'
 import { ApiError } from '../middleware/error.js'
-import { cleanString } from '../utils/input.js'
+import { cleanString, pagination } from '../utils/input.js'
 import {
   examSettings,
   grade,
@@ -730,10 +730,34 @@ export async function listAttempts(req, res) {
 
 /** HR-wide exam list. Only summaries; answer sheets load on demand. */
 export async function listAllAttempts(req, res) {
-  const attempts = await ExamAttempt.find()
-    .populate({ path: 'application', select: 'firstName lastName position status review' })
-    .sort({ submittedAt: -1, startedAt: -1 })
-    .lean()
+  const { page, limit, skip } = pagination(req.query, { defaultLimit: 50 })
+  const [attempts, groupedCounts] = await Promise.all([
+    ExamAttempt.find()
+      .populate({ path: 'application', select: 'firstName lastName position status review' })
+      .sort({ submittedAt: -1, startedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    ExamAttempt.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          inProgress: { $sum: { $cond: [{ $eq: [{ $ifNull: ['$submittedAt', null] }, null] }, 1, 0] } },
+          needsReview: {
+            $sum: {
+              $cond: [
+                { $and: [{ $ne: [{ $ifNull: ['$submittedAt', null] }, null] }, { $eq: [{ $ifNull: ['$reviewedAt', null] }, null] }] },
+                1,
+                0,
+              ],
+            },
+          },
+          passed: { $sum: { $cond: ['$passed', 1, 0] } },
+        },
+      },
+    ]),
+  ])
 
   const items = attempts
     .filter((attempt) => attempt.application)
@@ -758,14 +782,25 @@ export async function listAllAttempts(req, res) {
       secondChanceGranted: Boolean(attempt.application.review?.exam?.secondChance?.granted),
     }))
 
-  const counts = {
-    total: items.length,
-    inProgress: items.filter((item) => !item.submittedAt).length,
-    needsReview: items.filter((item) => item.submittedAt && !item.reviewedAt).length,
-    passed: items.filter((item) => item.passed).length,
-  }
+  const counts = groupedCounts[0]
+    ? {
+        total: groupedCounts[0].total,
+        inProgress: groupedCounts[0].inProgress,
+        needsReview: groupedCounts[0].needsReview,
+        passed: groupedCounts[0].passed,
+      }
+    : { total: 0, inProgress: 0, needsReview: 0, passed: 0 }
+  const total = counts.total
 
-  res.json({ settings: examSettings(), counts, items })
+  res.json({
+    settings: examSettings(),
+    counts,
+    items,
+    total,
+    page,
+    limit,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  })
 }
 
 /** Applicant state: eligibility, resume data and latest result. */

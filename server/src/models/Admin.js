@@ -55,6 +55,15 @@ const adminSchema = new mongoose.Schema(
     emailChange: { type: tokenSchema, select: false },
     passwordReset: { type: tokenSchema, select: false },
     tokenVersion: { type: Number, default: 0 },
+    refreshSessions: {
+      type: [{
+        sessionId: { type: String, required: true },
+        tokenHash: { type: String, required: true },
+        expiresAt: { type: Date, required: true },
+      }],
+      default: () => [],
+      select: false,
+    },
     passwordChangedAt: { type: Date },
     // Notifications newer than this are "unread" for this staff member.
     notificationsReadAt: { type: Date, select: false },
@@ -87,6 +96,7 @@ adminSchema.set('toJSON', {
     delete ret.invite
     delete ret.emailChange
     delete ret.passwordReset
+    delete ret.refreshSessions
     delete ret.pendingEmail
     delete ret.tokenVersion
     delete ret.notificationsReadAt

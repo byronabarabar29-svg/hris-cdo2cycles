@@ -98,7 +98,11 @@ async function buildNotifications(auth) {
   if (manager) {
     const stale = new Date(now - NO_APPLICANT_DAYS * DAY)
     const [openJobs, joined] = await Promise.all([
-      Job.find({ status: 'open', createdAt: { $lte: stale } }).select('title createdAt').lean(),
+      Job.find({ status: 'open', createdAt: { $lte: stale } })
+        .sort({ createdAt: -1 })
+        .limit(MAX_ITEMS)
+        .select('title createdAt')
+        .lean(),
       Admin.find({ status: 'active', createdAt: { $gte: since }, passwordChangedAt: { $exists: true }, _id: { $ne: auth.id } })
         .select('firstName lastName role passwordChangedAt')
         .limit(MAX_ITEMS)

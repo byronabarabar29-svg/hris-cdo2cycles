@@ -159,6 +159,9 @@ export const AdminExams = () => {
   const triggerRef = useRef(null);
 
   const [items, setItems] = useState([]);
+  const [attemptPage, setAttemptPage] = useState(1);
+  const [attemptPages, setAttemptPages] = useState(1);
+  const [attemptTotal, setAttemptTotal] = useState(0);
   const [settings, setSettings] = useState(null);
   const [counts, setCounts] = useState({
     total: 0,
@@ -225,10 +228,12 @@ export const AdminExams = () => {
     setLoadError("");
 
     api
-      .listExamAttempts()
+      .listExamAttempts(`?page=${attemptPage}&limit=50`)
       .then((data) => {
         if (!active) return;
         setItems(data.items);
+        setAttemptPages(data.pages || 1);
+        setAttemptTotal(data.total ?? data.items.length);
         setSettings(data.settings);
         setCounts(data.counts);
         setLoadState("ready");
@@ -242,7 +247,7 @@ export const AdminExams = () => {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, attemptPage]);
 
   // The URL owns the selected attempt so deep links open the same review dialog.
   useEffect(() => {
@@ -998,7 +1003,7 @@ export const AdminExams = () => {
                 <h2 id="exam-attempts-heading">Attempts / results</h2>
                 <p className="exam-page__count">
                   {filtered.length} applicant{filtered.length === 1 ? "" : "s"}{" "}
-                  · {filteredAttempts.length} of {items.length} attempts
+                  · {filteredAttempts.length} matching attempts on this page ({items.length} loaded of {attemptTotal})
                 </p>
               </div>
               <div className="exam-page__filters">
@@ -1154,6 +1159,15 @@ export const AdminExams = () => {
                   </tbody>
                 </table>
               </div>
+            )}
+            {loadState === "ready" && attemptPages > 1 && (
+              <nav aria-label="Exam attempt pages" className="flex items-center justify-between gap-3 py-(--space-16)">
+                <span className="text-sm text-muted">Page {attemptPage} of {attemptPages} · {attemptTotal} attempts total</span>
+                <div className="flex gap-2">
+                  <button type="button" className={reviewButtonClass} onClick={() => setAttemptPage((current) => Math.max(1, current - 1))} disabled={attemptPage <= 1}>Previous</button>
+                  <button type="button" className={reviewButtonClass} onClick={() => setAttemptPage((current) => Math.min(attemptPages, current + 1))} disabled={attemptPage >= attemptPages}>Next</button>
+                </div>
+              </nav>
             )}
           </section>
         </>

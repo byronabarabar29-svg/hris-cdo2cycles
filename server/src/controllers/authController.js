@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { Admin } from '../models/Admin.js'
 import { User } from '../models/User.js'
 import { env } from '../config/env.js'
@@ -25,6 +26,7 @@ import {
 } from '../utils/tokens.js'
 
 const REFRESH_COOKIE = 'cdo2cycles.refreshToken'
+const MAX_REFRESH_SESSIONS = 10
 const cookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
@@ -55,9 +57,43 @@ async function findAccount(identifier) {
   return null
 }
 
-export function issueSession(res, account) {
-  const accessToken = signAccessToken(account)
-  const refreshToken = signRefreshToken(account)
+export async function issueSession(res, account, previousSession = null) {
+  const sessionId = previousSession?.sessionId || crypto.randomBytes(16).toString('hex')
+  const accessToken = signAccessToken(account, sessionId)
+  const refreshToken = signRefreshToken(account, sessionId)
+  const tokenHash = hashToken(refreshToken)
+  const Model = isStaffRole(account.role) ? Admin : User
+  const now = new Date()
+  const expiresAt = new Date(now.getTime() + parseDuration(env.jwt.refreshTtl))
+  const filter = { _id: account._id }
+  let update
+
+  if (previousSession?.tokenHash) {
+    filter.tokenVersion = account.tokenVersion || 0
+    filter.refreshSessions = {
+      $elemMatch: {
+        sessionId,
+        tokenHash: previousSession.tokenHash,
+        expiresAt: { $gt: now },
+      },
+    }
+    update = { $set: { 'refreshSessions.$': { sessionId, tokenHash, expiresAt } } }
+  } else {
+    update = {
+      $set: { tokenVersion: account.tokenVersion || 0 },
+      $push: {
+        refreshSessions: {
+          $each: [{ sessionId, tokenHash, expiresAt }],
+          $slice: -MAX_REFRESH_SESSIONS,
+        },
+      },
+    }
+  }
+
+  const stored = await Model.updateOne(filter, update)
+  if (stored.modifiedCount !== 1) {
+    throw new ApiError(401, 'Your session ended. Please sign in again.')
+  }
   res.cookie(REFRESH_COOKIE, refreshToken, cookieOptions)
   return { accessToken, user: account.toJSON() }
 }
@@ -105,7 +141,7 @@ export async function login(req, res) {
     throw new ApiError(401, 'Incorrect username or password.')
   }
 
-  res.json(issueSession(res, found.account))
+  res.json(await issueSession(res, found.account))
 }
 
 export async function register(req, res) {
@@ -133,7 +169,7 @@ export async function register(req, res) {
     consentGivenAt: new Date(),
   })
 
-  res.status(201).json(issueSession(res, user))
+  res.status(201).json(await issueSession(res, user))
 }
 
 export async function refresh(req, res) {
@@ -143,6 +179,7 @@ export async function refresh(req, res) {
   let payload
   try {
     payload = verifyRefreshToken(token)
+    if (!payload.sid) throw new Error('Refresh token has no session.')
   } catch {
     clearRefreshCookie(res)
     throw new ApiError(401, 'Your session expired. Please sign in again.')
@@ -158,11 +195,47 @@ export async function refresh(req, res) {
     throw new ApiError(401, 'Your session ended. Please sign in again.')
   }
 
-  res.json(issueSession(res, account))
+  try {
+    res.json(await issueSession(res, account, {
+      sessionId: payload.sid,
+      tokenHash: hashToken(token),
+    }))
+  } catch (error) {
+    if (error.status === 401) clearRefreshCookie(res)
+    throw error
+  }
 }
 
 export async function logout(req, res) {
-  clearRefreshCookie(res)
+  const token = req.cookies?.[REFRESH_COOKIE]
+  let payload = null
+  if (token) {
+    try {
+      payload = verifyRefreshToken(token)
+      if (!payload.sid) payload = null
+    } catch {
+      // Invalid or expired cookies cannot identify a session to revoke.
+    }
+  }
+
+  try {
+    if (payload) {
+      const Model = isStaffRole(payload.role) ? Admin : User
+      await Model.updateOne(
+        { _id: payload.sub },
+        {
+          $pull: {
+            refreshSessions: {
+              sessionId: payload.sid,
+              tokenHash: hashToken(token),
+            },
+          },
+        }
+      )
+    }
+  } finally {
+    clearRefreshCookie(res)
+  }
   res.json({ ok: true })
 }
 
@@ -215,7 +288,7 @@ export async function acceptInvite(req, res) {
   admin.passwordChangedAt = new Date()
   await admin.save()
 
-  res.status(201).json(issueSession(res, admin))
+  res.status(201).json(await issueSession(res, admin))
 }
 
 // ---------------------------------------------------------------------------

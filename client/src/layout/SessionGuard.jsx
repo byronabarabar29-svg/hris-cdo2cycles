@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { api, getAccessToken } from '../api.js'
+import { api } from '../api.js'
 import { notifyRestricted } from '../utils/notify.js'
 import { isManager, isStaff } from '../utils/roles.js'
 
@@ -20,13 +20,6 @@ export function useSession() {
   useEffect(() => {
     if (shared) return undefined
     let active = true
-
-    if (!getAccessToken()) {
-      setLocal({ status: 'ready', user: null })
-      return () => {
-        active = false
-      }
-    }
 
     api.me()
       .then((data) => {

@@ -190,6 +190,8 @@ const applicationSchema = new mongoose.Schema(
   { timestamps: true }
 )
 
+applicationSchema.index({ createdAt: -1, _id: -1 })
+
 applicationSchema.virtual('name').get(function name() {
   return `${this.firstName} ${this.lastName}`.trim()
 })

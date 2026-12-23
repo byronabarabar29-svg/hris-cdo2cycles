@@ -13,17 +13,25 @@ function payloadOf(user) {
   }
 }
 
-export function signAccessToken(user) {
-  return jwt.sign(payloadOf(user), env.jwt.accessSecret, {
+export function signAccessToken(user, sessionId) {
+  return jwt.sign({
+    ...payloadOf(user),
+    sid: sessionId,
+    tv: user.tokenVersion || 0,
+  }, env.jwt.accessSecret, {
     ...options,
     expiresIn: env.jwt.accessTtl,
   })
 }
 
-// `tv` (token version) lets the server revoke refresh tokens: it is bumped when
-// a staff password changes or an account is disabled.
-export function signRefreshToken(user) {
-  return jwt.sign({ ...payloadOf(user), tv: user.tokenVersion || 0 }, env.jwt.refreshSecret, {
+// `tv` revokes all account sessions after password changes; `sid` allows a
+// single browser session to be revoked immediately.
+export function signRefreshToken(user, sessionId) {
+  return jwt.sign({
+    ...payloadOf(user),
+    sid: sessionId,
+    tv: user.tokenVersion || 0,
+  }, env.jwt.refreshSecret, {
     ...options,
     expiresIn: env.jwt.refreshTtl,
   })

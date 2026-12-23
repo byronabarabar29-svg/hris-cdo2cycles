@@ -37,6 +37,7 @@ const examAttemptSchema = new mongoose.Schema(
 
 // Unique per exam step (General/IQ/Role) so each step can have attempt 1-2.
 examAttemptSchema.index({ application: 1, step: 1, attempt: 1 }, { unique: true })
+examAttemptSchema.index({ submittedAt: -1, startedAt: -1 })
 
 examAttemptSchema.set('toJSON', {
   virtuals: true,

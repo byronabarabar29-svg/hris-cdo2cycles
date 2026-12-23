@@ -21,6 +21,7 @@ import {
   escapeRegex,
   isValidEmail,
   lowerEmail,
+  pagination,
 } from '../utils/input.js'
 import { isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
@@ -390,6 +391,7 @@ function sourceValue(value) {
 }
 
 export async function listApplications(req, res) {
+  const { page, limit, skip } = pagination(req.query, { defaultLimit: 50 })
   const filter = {}
   const q = cleanString(req.query.q, 120)
   const status = cleanString(req.query.status, 40)
@@ -407,8 +409,9 @@ export async function listApplications(req, res) {
     ]
   }
 
-  const [applications, totals] = await Promise.all([
-    Application.find(filter).sort({ createdAt: -1 }).limit(200),
+  const [applications, total, totals] = await Promise.all([
+    Application.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
+    Application.countDocuments(filter),
     Application.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ])
 
@@ -419,7 +422,14 @@ export async function listApplications(req, res) {
     counts.All += row.count
   }
 
-  res.json({ applications: applications.map((application) => application.toJSON()), counts })
+  res.json({
+    applications: applications.map((application) => application.toJSON()),
+    counts,
+    total,
+    page,
+    limit,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  })
 }
 
 export async function getApplication(req, res) {

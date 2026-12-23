@@ -1,13 +1,12 @@
 /*
  * Axios wrapper for the Express API.
  *
- * Access tokens are kept in localStorage; the refresh token is an httpOnly
- * cookie set by /api/auth/login. All callers use the `api` object below so
+ * Access tokens stay in memory; the refresh token is an httpOnly cookie.
+ * All callers use the `api` object below so
  * token handling, error messages and downloads stay in one place.
  */
 import axios from 'axios'
 
-const TOKEN_KEY = 'cdo2cycles.accessToken'
 const REFRESH_PATH = '/auth/refresh'
 const NO_REFRESH_PATHS = new Set([
   '/auth/login',
@@ -17,21 +16,20 @@ const NO_REFRESH_PATHS = new Set([
   '/auth/email/confirm',
 ])
 
+let accessToken = null
+
+try {
+  window.localStorage.removeItem('cdo2cycles.accessToken')
+} catch {
+  // Storage may be unavailable; access tokens are intentionally memory-only.
+}
+
 export function getAccessToken() {
-  try {
-    return window.localStorage.getItem(TOKEN_KEY)
-  } catch {
-    return null
-  }
+  return accessToken
 }
 
 export function setAccessToken(token) {
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token)
-    else window.localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    // Storage can be disabled (private mode); the in-memory request still works.
-  }
+  accessToken = typeof token === 'string' && token ? token : null
 }
 
 export function clearAccessToken() {
@@ -54,15 +52,18 @@ let refreshPromise = null
 
 function refreshAccessToken() {
   if (!refreshPromise) {
-    refreshPromise = http
-      .post(REFRESH_PATH)
-      .then((data) => {
-        setAccessToken(data?.accessToken)
-        return data
-      })
-      .finally(() => {
-        refreshPromise = null
-      })
+    const rotate = async () => {
+      const data = await http.post(REFRESH_PATH)
+      setAccessToken(data?.accessToken)
+      return data
+    }
+    const coordinatedRotate = () =>
+      typeof navigator !== 'undefined' && navigator.locks?.request
+        ? navigator.locks.request('cdo2cycles-refresh-token', rotate)
+        : rotate()
+    refreshPromise = coordinatedRotate().finally(() => {
+      refreshPromise = null
+    })
   }
   return refreshPromise
 }
@@ -205,7 +206,7 @@ export const api = {
   allowRoleExam: (id) => http.post(`/exams/applications/${id}/allow-role-exam`),
   getCredentialsReview: (id) => http.get(`/exams/applications/${id}/credentials-review`),
   getExamAttempts: (id) => http.get(`/exams/applications/${id}/attempts`),
-  listExamAttempts: () => http.get('/exams/attempts'),
+  listExamAttempts: (params = '') => http.get(`/exams/attempts${params}`),
   getMyExam: (id) => http.get(`/exams/applications/${id}`),
   startExam: (id, step) => http.post(`/exams/applications/${id}/start`, step ? { step } : {}),
 

@@ -310,6 +310,9 @@ export const AdminApplications = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const [items, setItems] = useState([])
   const [counts, setCounts] = useState({ total: 0, new: 0, interview: 0 })
+  const [page, setPage] = useState(1)
+  const [pages, setPages] = useState(1)
+  const [total, setTotal] = useState(0)
   const [jobs, setJobs] = useState([])
   const [loadState, setLoadState] = useState('loading')
   const [loadError, setLoadError] = useState('')
@@ -332,7 +335,10 @@ export const AdminApplications = () => {
 
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search), 300)
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 300)
     return () => window.clearTimeout(timer)
   }, [search])
 
@@ -350,17 +356,21 @@ export const AdminApplications = () => {
 
   const changeStatusFilter = (value) => {
     setStatusFilter(value)
+    setPage(1)
     syncFilterParam('status', value, 'All')
   }
 
   const changeJobFilter = (value) => {
     setJobFilter(value)
+    setPage(1)
     syncFilterParam('job', value, 'All jobs')
   }
 
   useEffect(() => {
     let active = true
     const params = new URLSearchParams()
+    params.set('page', String(page))
+    params.set('limit', '50')
     if (debouncedSearch) params.set('q', debouncedSearch)
     if (statusFilter !== 'All') params.set('status', statusFilter)
     if (jobFilter !== 'All jobs') params.set('job', jobFilter)
@@ -377,6 +387,8 @@ export const AdminApplications = () => {
         const applicationItems = data.applications || data.items || []
         const rawCounts = data.counts || {}
         setItems(applicationItems)
+        setTotal(data.total ?? applicationItems.length)
+        setPages(data.pages ?? 1)
         setCounts({
           total: rawCounts.All ?? rawCounts.total ?? applicationItems.length,
           new: rawCounts.New ?? rawCounts.new ?? 0,
@@ -395,7 +407,7 @@ export const AdminApplications = () => {
     return () => {
       active = false
     }
-  }, [reloadKey, debouncedSearch, statusFilter, jobFilter])
+  }, [reloadKey, debouncedSearch, statusFilter, jobFilter, page])
 
   const jobOptions = useMemo(() => {
     const options = new Map(jobs.map((job) => [job._id, job.title]))
@@ -718,6 +730,31 @@ export const AdminApplications = () => {
                 ))}
               </ul>
             )}
+          {loadState === 'ready' && pages > 1 && (
+            <nav aria-label="Application pages" className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+              <span className="text-sm text-muted">
+                Page {page} of {pages} · {total} applications
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="min-h-11 rounded-(--radius-pill) border border-border px-4 text-sm font-semibold text-ink disabled:opacity-50"
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  disabled={page <= 1}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-(--radius-pill) border border-border px-4 text-sm font-semibold text-ink disabled:opacity-50"
+                  onClick={() => setPage((current) => Math.min(pages, current + 1))}
+                  disabled={page >= pages}
+                >
+                  Next
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
 
         <ResponsivePanel

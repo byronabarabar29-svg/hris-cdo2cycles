@@ -329,6 +329,9 @@ export const AdminStaff = () => {
   const { user: actor } = useSession()
   const highlightId = useSearchParams()[0].get('highlight')
   const [staff, setStaff] = useState([])
+  const [page, setPage] = useState(1)
+  const [pages, setPages] = useState(1)
+  const [total, setTotal] = useState(0)
   const [loadState, setLoadState] = useState('loading')
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -340,10 +343,12 @@ export const AdminStaff = () => {
     let active = true
     setLoadState('loading')
     api
-      .listAdmins()
+      .listAdmins(`?page=${page}&limit=50`)
       .then((data) => {
         if (!active) return
-        setStaff(data)
+        setStaff(data.items || data)
+        setPages(data.pages || 1)
+        setTotal(data.total ?? (data.items || data).length)
         setLoadState('ready')
       })
       .catch((error) => {
@@ -354,7 +359,7 @@ export const AdminStaff = () => {
     return () => {
       active = false
     }
-  }, [reloadKey])
+  }, [reloadKey, page])
 
   const replace = (updated) => setStaff((list) => list.map((item) => (item.id === updated.id ? updated : item)))
 
@@ -417,6 +422,15 @@ export const AdminStaff = () => {
                 />
               ))}
             </ul>
+          )}
+          {pages > 1 && (
+            <nav aria-label="Staff pages" className="flex items-center justify-between gap-3 border-t border-(--border) px-4 py-3">
+              <span className="text-sm text-(--muted)">Page {page} of {pages} · {total} staff</span>
+              <div className="flex gap-2">
+                <button type="button" className="admin-modal__btn" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>Previous</button>
+                <button type="button" className="admin-modal__btn" onClick={() => setPage((current) => Math.min(pages, current + 1))} disabled={page >= pages}>Next</button>
+              </div>
+            </nav>
           )}
         </section>
       )}

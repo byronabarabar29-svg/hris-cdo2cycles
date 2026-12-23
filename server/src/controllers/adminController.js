@@ -3,7 +3,7 @@ import { Admin } from '../models/Admin.js'
 import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
 import { RANK, ROLE_LABELS, STAFF_ROLES, assignableRoles, canManage, createdTime } from '../config/roles.js'
-import { cleanString, isValidEmail, lowerEmail } from '../utils/input.js'
+import { cleanString, isValidEmail, lowerEmail, pagination } from '../utils/input.js'
 import {
   EMAIL_CHANGE_TTL_MS,
   INVITE_TTL_MS,
@@ -86,10 +86,44 @@ async function inviterName(id) {
 // team (all staff can view)
 
 export async function listAdmins(req, res) {
-  const admins = await Admin.find()
-  // Highest role first, then most senior first (matches who can manage whom).
-  admins.sort((a, b) => RANK[b.role] - RANK[a.role] || createdTime(a) - createdTime(b))
-  res.json(admins.map((admin) => admin.toJSON()))
+  const { page, limit, skip } = pagination(req.query, { defaultLimit: 50 })
+  const rankBranches = Object.entries(RANK).map(([role, rank]) => ({
+    case: { $eq: ['$role', role] },
+    then: rank,
+  }))
+  const [result] = await Admin.aggregate([
+    {
+      $facet: {
+        items: [
+          { $addFields: { roleRank: { $switch: { branches: rankBranches, default: 0 } } } },
+          { $sort: { roleRank: -1, createdAt: 1, _id: 1 } },
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $project: {
+              _id: 1,
+              firstName: 1,
+              middleName: 1,
+              lastName: 1,
+              suffix: 1,
+              username: 1,
+              email: 1,
+              role: 1,
+              status: 1,
+              avatar: 1,
+              dateHired: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          },
+        ],
+        total: [{ $count: 'count' }],
+      },
+    },
+  ])
+  const admins = (result?.items || []).map((admin) => Admin.hydrate(admin).toJSON())
+  const total = result?.total?.[0]?.count || 0
+  res.json({ items: admins, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) })
 }
 
 export async function getAdmin(req, res) {
@@ -262,7 +296,7 @@ export async function changeMyPassword(req, res) {
 
   await sendPasswordChangedNotice({ to: admin.email, firstName: admin.firstName }).catch(() => {})
   // Other sessions are now revoked; give this one a fresh refresh token.
-  res.json(issueSession(res, admin))
+  res.json(await issueSession(res, admin))
 }
 
 export async function requestEmailChange(req, res) {

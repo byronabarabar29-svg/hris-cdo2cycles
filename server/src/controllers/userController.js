@@ -1,7 +1,7 @@
 ﻿import { User } from '../models/User.js'
 import { ApiError } from '../middleware/error.js'
 import { deleteStoredFile, sendStoredFile, storeRequestFile } from '../services/fileStore.js'
-import { cleanString, lowerEmail, pick } from '../utils/input.js'
+import { cleanString, lowerEmail, pagination, pick } from '../utils/input.js'
 import { USER_STATUSES, isStaffRole } from '../config/roles.js'
 import { isReservedEmail, RESERVED_EMAIL_MESSAGE } from '../config/reservedEmails.js'
 
@@ -91,8 +91,18 @@ async function removeFile(filename) {
 }
 
 export async function listUsers(req, res) {
-  const users = await User.find().sort({ createdAt: -1 }).lean()
-  res.json(users.map((user) => new User(user).toJSON()))
+  const { page, limit, skip } = pagination(req.query)
+  const [users, total] = await Promise.all([
+    User.find().sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+    User.countDocuments(),
+  ])
+  res.json({
+    items: users.map((user) => new User(user).toJSON()),
+    total,
+    page,
+    limit,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  })
 }
 
 export async function getUser(req, res) {

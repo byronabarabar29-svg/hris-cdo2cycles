@@ -64,6 +64,15 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 8, maxlength: 72, select: false },
     position: { type: String, trim: true, maxlength: 120 },
     consentGivenAt: { type: Date },
+    refreshSessions: {
+      type: [{
+        sessionId: { type: String, required: true },
+        tokenHash: { type: String, required: true },
+        expiresAt: { type: Date, required: true },
+      }],
+      default: () => [],
+      select: false,
+    },
     // `role` is the login type (JWT). `status` is where the person is in the
     // company: applicant -> employee -> former_employee (set by Sudo / RST Admin).
     role: { type: String, enum: ['applicant'], default: 'applicant' },
@@ -103,12 +112,14 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
 }
 
 userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true })
+userSchema.index({ createdAt: -1, _id: -1 })
 
 userSchema.set('toJSON', {
   virtuals: true,
   transform(doc, ret) {
     delete ret.password
     delete ret.passwordReset
+    delete ret.refreshSessions
     delete ret.__v
     ret.id = String(doc._id)
     return ret
