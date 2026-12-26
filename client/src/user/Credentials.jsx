@@ -7,6 +7,9 @@ import { ProfilePhotoPicker } from './ProfilePhotoPicker.jsx'
 import './User.css'
 import { DatePicker, thisMonthISO, todayISO } from '../components/DatePicker.jsx'
 import './Credentials.css'
+import AddCapabilities from './AddCapabilities.jsx'
+
+
 
 const capabilityOptions = [
   'Valid driver’s license',
@@ -110,6 +113,7 @@ const Detail = ({ label, value, wide = false }) => (
 )
 
 export const Credentials = () => {
+  
   const { user, setUser } = useOutletContext()
   const { id: routeId } = useParams()
   const [credentials, setCredentials] = useState(() => fromUser(user))
@@ -118,6 +122,21 @@ export const Credentials = () => {
   const [notice, setNotice] = useState({ text: '', error: false })
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(() => !hasSavedCredentials(user))
+  const [isOpen, setIsOpen] = useState(false)
+  const [capabilities, setCapabilities] = useState(capabilityOptions)
+
+  const setOpen = () => setIsOpen((isOpen) => !isOpen)
+
+  const addCapability = (value) => {
+    setCapabilities((previous) => (previous.includes(value) ? previous : [...previous, value]))
+    setCredentials((current) => ({
+      ...current,
+      capabilities: current.capabilities.includes(value)
+        ? current.capabilities
+        : [...current.capabilities, value],
+    }))
+  }
+
 
   useEffect(() => {
     setCredentials(fromUser(user))
@@ -243,6 +262,13 @@ export const Credentials = () => {
 
   return (
     <div className="user-page creds-page">
+
+      <AddCapabilities 
+      isOpen={isOpen}
+      OnClose={() => setIsOpen(false)}
+      onAdd={addCapability}
+      capabilities={capabilityOptions}/>
+
       <header className="creds-header">
         <div>
           <p className="user-eyebrow">My account</p>
@@ -368,7 +394,7 @@ export const Credentials = () => {
                     <span className="user-count">{credentials.capabilities.length} selected</span>
                   </div>
                   <div className="creds-checks">
-                    {capabilityOptions.map((capability) => (
+                    {capabilities.map((capability) => (
                       <label key={capability} className="creds-check">
                         <input
                           type="checkbox"
@@ -379,7 +405,9 @@ export const Credentials = () => {
                       </label>
                     ))}
                   </div>
+                  <button type='button' className='btn' onClick={() => setOpen()}>Add Capability</button>
                 </section>
+
 
                 <section id="work" className="user-panel creds-section" aria-labelledby="other-heading">
                   <div className="creds-section__head">

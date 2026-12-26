@@ -261,6 +261,7 @@ export const UserIndex = () => {
       (a, b) => new Date(a.at || 0) - new Date(b.at || 0)
     )
     const stages = entries.map((entry, index) => ({
+      key: entry._id || `${entry.status}-${entry.at || index}-${index}`,
       label: entry.status,
       detail: formatDate(entry.at),
       state: index === entries.length - 1 && !['Hired', 'Rejected'].includes(entry.status) ? 'current' : 'done',
@@ -270,6 +271,7 @@ export const UserIndex = () => {
     const currentIndex = STAGES.indexOf(application.status)
     if (currentIndex >= 0 && currentIndex < STAGES.length - 1 && !stages.some((s) => s.label === STAGES[currentIndex + 1])) {
       stages.push({
+        key: `upcoming-${STAGES[currentIndex + 1]}`,
         label: STAGES[currentIndex + 1],
         detail: 'Not yet reached',
         state: 'upcoming',
@@ -622,7 +624,7 @@ export const UserIndex = () => {
               {timeline.length > 0 && (
                 <ol className="user-timeline">
                   {timeline.map((step) => (
-                    <li key={step.label} className={`user-timeline__item is-${step.state}`}>
+                    <li key={step.key} className={`user-timeline__item is-${step.state}`}>
                       <span className="user-timeline__marker">
                         <step.icon size={18} aria-hidden="true" />
                       </span>
